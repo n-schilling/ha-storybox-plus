@@ -228,7 +228,7 @@ async def test_boxes_summary(hass: HomeAssistant, setup_entry: MockConfigEntry) 
     (box,) = state.attributes["boxes"]
     assert box["entity_id"] == player
     assert box["name"] == "Kinderzimmer"
-    assert set(box) == {"name", "entity_id", "picture"}
+    assert set(box) == {"name", "entity_id"}
 
     # A media player with another entity ID, a box given another name in Home Assistant
     er.async_get(hass).async_update_entity(player, new_entity_id="media_player.kids")
@@ -301,16 +301,16 @@ async def test_player_attributes(
     assert "media_track" in attributes
 
 
-async def test_player_names_the_box_picture_and_the_chapters(
+async def test_player_names_the_chapters(
     hass: HomeAssistant, push: PushChannels, setup_entry: MockConfigEntry
 ) -> None:
-    """A dashboard reads the chapters of the figure and the box's picture from the player."""
+    """A dashboard reads the chapters of the figure from the player; the picture of the box is an entity."""
     push.last.online(True)
     tonie = setup_entry.runtime_data.coordinator.tonie(TONIE_ID)
     # Until the box reports what it plays, the figure the cloud names counts
     assert _player(hass).attributes["media_album_name"] == TONIE_NAME
     assert _player(hass).attributes["chapters"] == len(tonie.chapters)
-    assert "box_picture" in _player(hass).attributes
+    assert "box_picture" not in _player(hass).attributes
     push.last.playback(TONIE_ID, chapter=0)
     assert _player(hass).attributes["chapters"] == len(tonie.chapters)
     push.last.removed()

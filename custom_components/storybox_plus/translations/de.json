@@ -169,6 +169,40 @@
             "name": "Grund"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Kreativ-Figur",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Umgewandelt",
+              "nearly_full": "Fast voll"
+            }
+          },
+          "tonie_id": {
+            "name": "Figuren-ID"
+          },
+          "tonie": {
+            "name": "Figur"
+          },
+          "chapters": {
+            "name": "Kapitel"
+          },
+          "minutes_left": {
+            "name": "Freie Minuten"
+          },
+          "chapters_left": {
+            "name": "Freie Kapitel"
+          },
+          "failed": {
+            "name": "Fehlgeschlagen"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Bild"
       }
     }
   },

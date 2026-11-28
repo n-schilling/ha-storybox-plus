@@ -169,6 +169,40 @@
             "name": "Reden"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Creatieve Tonie",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Geconverteerd",
+              "nearly_full": "Bijna vol"
+            }
+          },
+          "tonie_id": {
+            "name": "Figuur-ID"
+          },
+          "tonie": {
+            "name": "Figuur"
+          },
+          "chapters": {
+            "name": "Hoofdstukken"
+          },
+          "minutes_left": {
+            "name": "Vrije minuten"
+          },
+          "chapters_left": {
+            "name": "Vrije hoofdstukken"
+          },
+          "failed": {
+            "name": "Mislukt"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Afbeelding"
       }
     }
   },

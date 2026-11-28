@@ -79,7 +79,9 @@ async def test_setup_creates_devices_and_entities(
         f"{BOX_ID}_sleep_timer",
         f"{BOX_ID}_next_alarm",
         f"{BOX_ID}_figure",
+        f"{BOX_ID}_picture",
         "notification",
+        "creative_figure",
         "live_channel",
         "boxes",
     }

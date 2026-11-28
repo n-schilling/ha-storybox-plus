@@ -33,7 +33,7 @@ The REST API is read every 5 minutes: households, boxes, figures and chapters, a
 
 | Device | What Home Assistant gets |
 |---|---|
-| Toniebox 2 | online state, battery, charging, headphones, media player, figure event, sleep timer, next alarm and whether it rings, night mode; on the page also listening times, battery cycles, favourite chapters, repeat, bedtimes and the wake-up light |
+| Toniebox 2 | online state, battery, charging, headphones, media player, figure event, sleep timer, next alarm and whether it rings, night mode, the picture of the box; on the page also listening times, battery cycles, favourite chapters, repeat, bedtimes and the wake-up light |
 | Toniebox 1 | no entities: the Toniebox 1 reports nothing live to the cloud, not even whether it is online; nothing is simulated or guessed. Its settings are on the page. With a presence entity of your own (see [Settings of a box](#settings-of-a-box)) the page shows whether it is online. |
 
 Both generations can be mixed in one account. Figures (bought figures, creative figures, discs) belong to the household, not to a box; the page shows them that way.
@@ -47,6 +47,8 @@ A single failed poll keeps the last values; after three failed polls in a row th
 The cloud names the chapters of bought figures but not their lengths; the lengths are learned from a Toniebox 2 the first time the figure plays on it, and kept. A box that knows nothing yet is asked again an hour later or when the figure is placed anew. Creative figures are always shown as the cloud describes them.
 
 The chapters of a creative figure are changed on the page: audio files are uploaded as new chapters, and in the edit mode chapters are moved and removed. All changes go to the cloud together when saved, because every change makes the cloud convert the figure anew and a box download it again. While the cloud converts, the page reads the figure again every 15 seconds; chapters the cloud dropped (unsupported format, more than 90 minutes in total) are named.
+
+For automations, an event entity of the account (`event.<account>_creative_figure`) fires `converted` once the cloud has converted a creative figure, after a change from the page, an action or the app, and `nearly_full` once a creative figure has less than 10 minutes left; it fires that again only after the figure had more room. Both are seen with the next poll, so up to 5 minutes late. What happens while Home Assistant is down fires nothing afterwards: the figures as they are at the start count as the starting point.
 
 A chapter can also come from a video link: the page takes the link, the Media Fetcher app fetches the audio, and the integration uploads it as a chapter named after the video while the page shows the progress.
 

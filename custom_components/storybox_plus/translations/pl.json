@@ -169,6 +169,40 @@
             "name": "Powód"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Kreatywny Tonie",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Przekonwertowano",
+              "nearly_full": "Prawie pełny"
+            }
+          },
+          "tonie_id": {
+            "name": "ID figurki"
+          },
+          "tonie": {
+            "name": "Figurka"
+          },
+          "chapters": {
+            "name": "Rozdziały"
+          },
+          "minutes_left": {
+            "name": "Wolne minuty"
+          },
+          "chapters_left": {
+            "name": "Wolne rozdziały"
+          },
+          "failed": {
+            "name": "Nieudane"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Obraz"
       }
     }
   },

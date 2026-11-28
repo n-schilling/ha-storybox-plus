@@ -169,6 +169,40 @@
             "name": "Motivo"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Tonie creativo",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Convertito",
+              "nearly_full": "Quasi pieno"
+            }
+          },
+          "tonie_id": {
+            "name": "ID del personaggio"
+          },
+          "tonie": {
+            "name": "Personaggio"
+          },
+          "chapters": {
+            "name": "Capitoli"
+          },
+          "minutes_left": {
+            "name": "Minuti liberi"
+          },
+          "chapters_left": {
+            "name": "Capitoli liberi"
+          },
+          "failed": {
+            "name": "Non riusciti"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Immagine"
       }
     }
   },

@@ -42,6 +42,14 @@ ATTR_KIND = "kind"
 ATTR_TEXT = "text"
 ATTR_TIME = "time"
 ATTR_REASON = "reason"
+EVENT_CONVERTED = "converted"
+EVENT_NEARLY_FULL = "nearly_full"
+ATTR_CHAPTERS = "chapters"
+ATTR_MINUTES_LEFT = "minutes_left"
+ATTR_CHAPTERS_LEFT = "chapters_left"
+ATTR_FAILED = "failed"
+# A creative figure with less room than this is nearly full
+NEARLY_FULL_SECONDS = 600
 
 # Actions of the media player
 SERVICE_SET_SLEEP_TIMER = "set_sleep_timer"

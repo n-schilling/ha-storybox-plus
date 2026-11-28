@@ -23,6 +23,9 @@
       },
       "notification": {
         "default": "mdi:bell-badge"
+      },
+      "creative_figure": {
+        "default": "mdi:music-box-multiple"
       }
     },
     "sensor": {

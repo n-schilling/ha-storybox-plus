@@ -135,8 +135,8 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
     _attr_media_content_type = MediaType.MUSIC
     _attr_media_image_remotely_accessible = False
     _attr_name = None
-    # The address of a picture is no history, nor are the names of the chapters
-    _unrecorded_attributes = frozenset({"box_picture", "chapter_list"})
+    # The names of the chapters are no history
+    _unrecorded_attributes = frozenset({"chapter_list"})
     _attr_supported_features = (
         MediaPlayerEntityFeature.PLAY
         | MediaPlayerEntityFeature.PAUSE
@@ -167,8 +167,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        """Return what a dashboard shows beside the player: the box's picture, the chapters."""
-        box_state = self.box_state
+        """Return what a dashboard shows beside the player: the chapters and the favourite."""
         tonie = self._tonie
         playback = self._playback
         favourite: bool | None = None
@@ -177,7 +176,6 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         if stars is not None and playback is not None and playback.chapter is not None:
             favourite = playback.chapter in stars
         return {
-            "box_picture": self.coordinator.box_picture(box_state.box) if box_state else None,
             "chapters": len(tonie.chapters) if tonie else None,
             # Whether the chapter that plays is a favourite; None while no chapter is known
             "favourite": favourite,

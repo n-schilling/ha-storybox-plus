@@ -1,4 +1,4 @@
-"""Events: the figure on a Toniebox 2 changes, and the cloud has a notification."""
+"""Events: the figure on a Toniebox 2 changes, the cloud has a notification, a creative figure."""
 
 from __future__ import annotations
 
@@ -7,17 +7,24 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .cloud import CloudNotice
+from .cloud import CloudNotice, Tonie, TonieKind
 from .const import (
+    ATTR_CHAPTERS,
+    ATTR_CHAPTERS_LEFT,
+    ATTR_FAILED,
     ATTR_KIND,
+    ATTR_MINUTES_LEFT,
     ATTR_REASON,
     ATTR_TEXT,
     ATTR_TIME,
     ATTR_TONIE,
     ATTR_TONIE_ID,
+    EVENT_CONVERTED,
     EVENT_FIGURE_PLACED,
     EVENT_FIGURE_REMOVED,
+    EVENT_NEARLY_FULL,
     EVENT_NOTICE,
+    NEARLY_FULL_SECONDS,
 )
 from .coordinator import BoxState, StoryboxConfigEntry, StoryboxCoordinator
 from .entity import BoxEntity, account_device_info, async_follow_boxes
@@ -38,7 +45,7 @@ async def async_setup_entry(
         return [FigureEvent(coordinator, box_state.box.id)]
 
     async_follow_boxes(entry, async_add_entities, _factory)
-    async_add_entities([NoticeEvent(entry)])
+    async_add_entities([NoticeEvent(entry), CreativeFigureEvent(entry)])
 
 
 class FigureEvent(BoxEntity, EventEntity):
@@ -113,3 +120,88 @@ class NoticeEvent(EventEntity):
             },
         )
         self.async_write_ha_state()
+
+
+def _minutes(seconds: float | None) -> int | None:
+    """Whole minutes, rounded down: the room a chapter may still take."""
+    return None if seconds is None else int(seconds // 60)
+
+
+class CreativeFigureEvent(EventEntity):
+    """Fires when a creative figure is converted, and when it is nearly full.
+
+    It compares each poll with the one before. The first data after a start
+    is the baseline, so a restart repeats nothing and also misses what
+    happened while Home Assistant was down. A conversion counts once the
+    cloud no longer converts and the chapters differ from before or it was
+    converting before: a change made in the app may be converted between
+    two polls.
+    """
+
+    _attr_event_types = [EVENT_CONVERTED, EVENT_NEARLY_FULL]
+    _attr_has_entity_name = True
+    _attr_translation_key = "creative_figure"
+
+    def __init__(self, entry: StoryboxConfigEntry) -> None:
+        """Initialize for the account."""
+        self._coordinator = entry.runtime_data.coordinator
+        self._attr_unique_id = f"{entry.entry_id}_creative_figure"
+        self._attr_device_info = account_device_info(entry)
+        # Per creative figure: its chapters, whether it converts, whether it is nearly full
+        self._seen: dict[str, tuple[tuple[str, ...], bool, bool]] | None = None
+
+    async def async_added_to_hass(self) -> None:
+        """Take the figures as they are now as the baseline, then follow them."""
+        await super().async_added_to_hass()
+        self._seen = self._snapshot()
+        self.async_on_remove(self._coordinator.async_add_listener(self._compare))
+
+    def _creative(self) -> list[Tonie]:
+        data = self._coordinator.data
+        tonies = data.tonies.values() if data else ()
+        return [t for t in tonies if t.kind is TonieKind.CREATIVE]
+
+    def _snapshot(self) -> dict[str, tuple[tuple[str, ...], bool, bool]]:
+        return {
+            t.id: (
+                tuple(c.id for c in t.chapters),
+                t.transcoding,
+                t.seconds_remaining is not None and t.seconds_remaining < NEARLY_FULL_SECONDS,
+            )
+            for t in self._creative()
+        }
+
+    @callback
+    def _compare(self) -> None:
+        # Each event is written on its own, so none hides another
+        before = self._seen or {}
+        now = self._snapshot()
+        self._seen = now
+        tonies = {t.id: t for t in self._creative()}
+        for tonie_id, (chapters, converting, full) in now.items():
+            if (was := before.get(tonie_id)) is None:
+                continue
+            tonie = tonies[tonie_id]
+            if not converting and (was[1] or chapters != was[0]):
+                self._trigger_event(
+                    EVENT_CONVERTED,
+                    {
+                        ATTR_TONIE_ID: tonie_id,
+                        ATTR_TONIE: tonie.name,
+                        ATTR_CHAPTERS: len(tonie.chapters),
+                        ATTR_MINUTES_LEFT: _minutes(tonie.seconds_remaining),
+                        ATTR_FAILED: list(tonie.transcoding_errors),
+                    },
+                )
+                self.async_write_ha_state()
+            if full and not was[2]:
+                self._trigger_event(
+                    EVENT_NEARLY_FULL,
+                    {
+                        ATTR_TONIE_ID: tonie_id,
+                        ATTR_TONIE: tonie.name,
+                        ATTR_MINUTES_LEFT: _minutes(tonie.seconds_remaining),
+                        ATTR_CHAPTERS_LEFT: tonie.chapters_remaining,
+                    },
+                )
+                self.async_write_ha_state()

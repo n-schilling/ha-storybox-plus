@@ -169,6 +169,40 @@
             "name": "Motivo"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Tonie criativo",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Convertido",
+              "nearly_full": "Quase cheio"
+            }
+          },
+          "tonie_id": {
+            "name": "ID do Tonie"
+          },
+          "tonie": {
+            "name": "Tonie"
+          },
+          "chapters": {
+            "name": "Capítulos"
+          },
+          "minutes_left": {
+            "name": "Minutos livres"
+          },
+          "chapters_left": {
+            "name": "Capítulos livres"
+          },
+          "failed": {
+            "name": "Com falha"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Imagem"
       }
     }
   },

@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-11-28
+
+### Added
+
+- An image entity per Toniebox 2 with the picture of the box in its colour (`image.<box>_picture`).
+- An event entity of the account for creative figures (`event.<account>_creative_figure`): `converted` once the cloud has converted one, with its chapters, the minutes left and what failed, and `nearly_full` once one has less than 10 minutes left.
+
+### Removed
+
+- **Breaking:** the picture of a box is no longer an address in attributes. The media player's attribute `box_picture` and the key `picture` in the boxes listed by `sensor.<account>_tonieboxes_2` are gone; use the image entity `image.<box>_picture` instead, for example in a picture card. The dashboard card reads the image entity.
+
 ## [1.7.1] - 2026-11-28
 
 ### Fixed

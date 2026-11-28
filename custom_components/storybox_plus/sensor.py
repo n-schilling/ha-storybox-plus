@@ -157,7 +157,7 @@ class BoxesSensor(CoordinatorEntity[StoryboxCoordinator], SensorEntity):
     """How many Tonieboxes 2 the account has, and which: the list a dashboard shows.
 
     The attribute names every box with a media player by its name in Home
-    Assistant, the media player's entity ID and the box's picture, so a card
+    Assistant and the media player's entity ID, so a card
     lists the boxes without searching the registry. It follows the registry:
     a media player that is registered or renamed, a device given another name.
     """
@@ -214,7 +214,6 @@ class BoxesSensor(CoordinatorEntity[StoryboxCoordinator], SensorEntity):
                 {
                     "name": name or box_state.box.name,
                     "entity_id": player,
-                    "picture": self.coordinator.box_picture(box_state.box),
                 }
             )
         return sorted(found, key=lambda box: str(box["name"]).lower())

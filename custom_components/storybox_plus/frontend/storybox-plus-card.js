@@ -24,7 +24,7 @@ const ACTIONS = [
   "storybox_plus.set_favourite", "media_player.play_media",
 ];
 // The entities of a box the card reads beside its media player, by the integration's own keys
-const KEYS = ["connectivity", "battery", "charging", "headphones", "night_mode", "sleep_timer", "next_alarm", "alarm_ringing"];
+const KEYS = ["connectivity", "battery", "charging", "headphones", "night_mode", "sleep_timer", "next_alarm", "alarm_ringing", "picture"];
 // The next alarm as the shared drawing takes it, from its sensor's attributes
 const alarmOf = (s) => {
   const a = s.attributes;
@@ -346,7 +346,8 @@ if (!customElements.get(CARD)) {
         id: player,
         name: named?.name_by_user || named?.name || a.friendly_name || player,
         generation: "toniebox_2",
-        image_url: a.box_picture,
+        // The picture as Home Assistant serves it from the image entity
+        image_url: of("picture")?.attributes.entity_picture ? hass.hassUrl(of("picture").attributes.entity_picture) : null,
         online,
         word,
         battery: number(of("battery")?.state),

@@ -28,6 +28,7 @@ from .conftest import BOX_ID, TONIE_ID, TONIE_NAME, FakeCloud, PushChannels
 PLAYER = "media_player.kinderzimmer"
 FIGURE = "event.kinderzimmer_figure"
 NOTIFICATION = "event.familie_muster_cloud_notification"
+CREATIVE = "event.familie_muster_creative_figure"
 # What Home Assistant adds to every event entity; the rest is the event data
 EVENT_BASE = {"event_type", "event_types", "friendly_name"}
 
@@ -71,9 +72,11 @@ async def test_entities(hass: HomeAssistant, setup_entry: MockConfigEntry) -> No
         "sensor.kinderzimmer_sleep_timer": (f"{BOX_ID}_sleep_timer", "sleep_timer", True),
         "sensor.kinderzimmer_next_alarm": (f"{BOX_ID}_next_alarm", "next_alarm", True),
         "event.kinderzimmer_figure": (f"{BOX_ID}_figure", "figure", True),
+        "image.kinderzimmer_picture": (f"{BOX_ID}_picture", "picture", True),
         "binary_sensor.familie_muster_live_channel": ("live_channel", "live_channel", True),
         "sensor.familie_muster_tonieboxes_2": ("boxes", "boxes", True),
         "event.familie_muster_cloud_notification": ("notification", "notification", True),
+        "event.familie_muster_creative_figure": ("creative_figure", "creative_figure", True),
     }
 
 
@@ -95,7 +98,6 @@ async def test_attributes(
     assert {
         "chapters",
         "chapter_list",
-        "box_picture",
         "favourite",
         "tonie_id",
         "media_album_name",
@@ -120,7 +122,7 @@ async def test_attributes(
     assert boxes is not None
     assert boxes.state == "1"
     (box,) = boxes.attributes["boxes"]
-    assert set(box) == {"name", "entity_id", "picture"}
+    assert set(box) == {"name", "entity_id"}
     assert (box["name"], box["entity_id"]) == ("Kinderzimmer", PLAYER)
 
 
@@ -134,6 +136,9 @@ async def test_events(
     notification = hass.states.get(NOTIFICATION)
     assert notification is not None
     assert notification.attributes["event_types"] == ["notification"]
+    creative = hass.states.get(CREATIVE)
+    assert creative is not None
+    assert creative.attributes["event_types"] == ["converted", "nearly_full"]
 
     push.last.playback(tonie_id=TONIE_ID)
     push.last.removed()

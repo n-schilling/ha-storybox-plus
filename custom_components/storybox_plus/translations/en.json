@@ -169,6 +169,40 @@
             "name": "Reason"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Creative figure",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Converted",
+              "nearly_full": "Nearly full"
+            }
+          },
+          "tonie_id": {
+            "name": "Figure ID"
+          },
+          "tonie": {
+            "name": "Figure"
+          },
+          "chapters": {
+            "name": "Chapters"
+          },
+          "minutes_left": {
+            "name": "Minutes left"
+          },
+          "chapters_left": {
+            "name": "Chapters left"
+          },
+          "failed": {
+            "name": "Failed"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Picture"
       }
     }
   },

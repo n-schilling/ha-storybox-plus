@@ -169,6 +169,40 @@
             "name": "Motif"
           }
         }
+      },
+      "creative_figure": {
+        "name": "Tonie créatif",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "converted": "Converti",
+              "nearly_full": "Presque plein"
+            }
+          },
+          "tonie_id": {
+            "name": "ID de la figurine"
+          },
+          "tonie": {
+            "name": "Figurine"
+          },
+          "chapters": {
+            "name": "Chapitres"
+          },
+          "minutes_left": {
+            "name": "Minutes restantes"
+          },
+          "chapters_left": {
+            "name": "Chapitres restants"
+          },
+          "failed": {
+            "name": "Échecs"
+          }
+        }
+      }
+    },
+    "image": {
+      "picture": {
+        "name": "Image"
       }
     }
   },
