@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-28
+
 ### Added
 
 - A button for the wake-up light in the player of a Toniebox 2, on the page and on the dashboard card, while the box is online. Its icon shows whether a wake-up light is set; its small dialog shows the one set with a button to clear it, and sets one in 10, 15, 20 or 30 minutes or any other number of minutes typed in, ringing as the box's last wake-up light did.
