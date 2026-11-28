@@ -27,13 +27,13 @@ flowchart LR
     entities --> automations["Your automations"]
 ```
 
-The REST API is read every 5 minutes: households, boxes, figures and chapters, and when the Toniebox 1 was last seen. A Toniebox 2 reports live through the push channel: online state, battery, playback, volume, sleep timer. Everything to the right of the entities is up to your automations.
+The REST API is read every 5 minutes: households, boxes, figures and chapters, and when the Toniebox 1 was last seen. A Toniebox 2 reports live through the push channel: online state, battery, playback, volume, headphones, the sleep timer with its alarm, and when the alarm rings. Everything to the right of the entities is up to your automations.
 
 ## Boxes
 
 | Device | What Home Assistant gets |
 |---|---|
-| Toniebox 2 | online state, battery, charging, media player, figure event, listening times, battery cycles, favourite chapters, repeat |
+| Toniebox 2 | online state, battery, charging, headphones, media player, figure event, sleep timer, next alarm and whether it rings, night mode; on the page also listening times, battery cycles, favourite chapters, repeat, bedtimes and the wake-up light |
 | Toniebox 1 | no entities: the Toniebox 1 reports nothing live to the cloud, not even whether it is online; nothing is simulated or guessed. Its settings are on the page. With a presence entity of your own (see [Settings of a box](#settings-of-a-box)) the page shows whether it is online. |
 
 Both generations can be mixed in one account. Figures (bought figures, creative figures, discs) belong to the household, not to a box; the page shows them that way.
@@ -180,7 +180,7 @@ It acts on the change only, not on every poll: a brightness set in the app in be
 
 ## Bedtimes and the alarm
 
-A Toniebox 2 knows bedtimes, as the app keeps them in the cloud: a name, the days, the time to sleep and the time to wake up, and whether an alarm rings then, with its tone, volume and the sunrise light. The page lists them on the box's card with a switch each; they are added, changed and deleted there.
+A Toniebox 2 knows bedtimes, as the app keeps them in the cloud: a name, the days, the time to sleep and the time to wake up, and whether an alarm rings then, with its tone, volume and the sunrise light. The page lists them in a box's tab **Bedtimes** with a switch each; they are added, changed and deleted there.
 
 The box keeps one timer, and the alarm rings when that timer ends; the app sets it only once, so a bedtime alone makes no box ring again. Storybox Plus sets it itself:
 
@@ -198,7 +198,7 @@ flowchart LR
 - The days of a bedtime are the days of the wake-up; the times are the box's own time zone.
 - The timer counts at most 18 hours (an unsigned 16-bit number of seconds), so the alarm is set from the afternoon before, as soon as the box is online. A box that stays off until the morning gets no alarm that night.
 - What counts as set is what the box reports back, never what was sent. A box that does not confirm is asked three times, then again when it comes online anew; the log says so once.
-- An alarm set by the integration for a wake-up no bedtime wants any more, because a bedtime was switched off, changed or deleted, is cleared. An alarm set in the app is left alone until a bedtime's alarm is due.
+- An alarm set by the integration for a wake-up no bedtime wants any more, because a bedtime was switched off, changed or deleted, is cleared. An alarm set in the app is left alone until an alarm of the integration (a bedtime's or the wake-up light) is due.
 - While an alarm is due, the sleep timer actions and switching the box off are refused with the time of the alarm: each would replace the alarm.
 - The box takes an alarm only at least 5 minutes ahead and drops a closer one, as the app says too. A box that comes online less than 5 minutes before the wake-up gets none.
 - The box says the moment its alarm starts and stops ringing, also when it is stopped with an ear: the binary sensor `alarm_ringing` follows it, and the box's card on the page shows it as a band in the colours of a sunrise. The sunrise light begins two to three minutes before the tone; the box reports nothing for it.
@@ -225,7 +225,7 @@ How long a charge lasts: every discharge from leaving the charger to the next ch
 
 - The password is used once for the sign-in; only the refresh token is stored, and the cloud rotates it with every refresh. A refused token asks for a new sign-in of the same account.
 - No e-mail address, WLAN name or MAC address appears in a state or attribute. Diagnostics contain no tokens, names, addresses or listening data; the log never contains tokens, the password or a request's body, and IDs in it are cut short.
-- Changes to the account (chapters, settings, how favourites play) are offered only on the page, which is for administrators only; the WebSocket commands refuse everybody else. The one thing every user may change is the star of a chapter of the figure on a box, through the action of the media player. Uploaded files are deleted from Home Assistant as soon as they are in the cloud.
+- Changes to the account (chapters, settings, how favourites play) are offered on the page and as actions for administrators only; the WebSocket commands refuse everybody else. Every user may operate a Toniebox 2 through its media player: play, volume, the sleep timer, the wake-up light and the star of a chapter of the figure on it. Uploaded files are deleted from Home Assistant as soon as they are in the cloud.
 - A link is fetched by the Media Fetcher app inside your Home Assistant, which the integration finds through the Supervisor's list of apps and reaches in the app network without a token; only audio is taken from it, and the file is deleted from the app once it is in the cloud. Whether a video may be copied onto a figure is between you, its owner and the platform's terms; the integration does not check that.
 
 ## Chapters from text

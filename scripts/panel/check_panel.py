@@ -750,6 +750,10 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             expect(part in living, f"{part!r} missing in the Toniebox 1 card: {living}")
         expect(await page.locator(f"{PANEL} img.box-pic").count() == 1, "box picture missing")
         if shots is not None:
+            # The picture shows the alarm as the box carries it, once the demo box confirmed it
+            await _until(
+                lambda: _has_text(cards.nth(0), "set on the box"), "the alarm set on the box", 60
+            )
             await page.set_viewport_size({"width": 1200, "height": 900})
             await page.wait_for_timeout(400)
             await page.screenshot(path=str(shots / "boxes.png"))
@@ -2289,6 +2293,11 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             expect(sum(channels) < 200, f"dark mode background is {background}")
             if shots is not None:
                 await _goto(phone, instance, "boxes/overview", ".batt-btn")
+                await _until(
+                    lambda: _has_text(phone.locator(f"{PANEL} .fact.alarm"), "set on the box"),
+                    "the alarm set on the box",
+                    60,
+                )
                 await phone.wait_for_timeout(600)
                 await phone.screenshot(path=str(shots / "boxes-phone-dark.png"))
         finally:

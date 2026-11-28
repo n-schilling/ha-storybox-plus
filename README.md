@@ -9,6 +9,7 @@ What it is for, for example:
 
 - a sleep timer of 45 minutes as soon as the bedtime figure is placed;
 - bedtimes with an alarm that rings on the chosen days: Home Assistant sets it on the box every evening, which the app does only once;
+- a wake-up light as in the app, also in 15 or 30 minutes with one button, and a sensor that says when the alarm rings;
 - favourite chapters: a figure starts with the chapters everybody loves, or plays only those;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
 - the settings of a box, such as its name, maximum volume, light ring and tapping, changed on the page;
@@ -21,9 +22,9 @@ This project is not affiliated with or endorsed by tonies GmbH. "Toniebox" and "
 
 ## Screenshots
 
-The boxes with their live state; the Toniebox 2 with its bedtimes, its battery and the charge history, made up for these pictures:
+The boxes with their live state, made up for these pictures:
 
-<img src="docs/screenshots/boxes.png" alt="The area Boxes with the areas as tabs in the header, the stamp, refresh and the integration button: a Toniebox 2 with its volume and battery in the head, headphones and the next alarm below, playing chapter 3 of 8 of a figure, and buttons for chapters, the chapter list, repeat and volume; beside it a Toniebox 1 as a small card with its settings in a line, last seen two hours ago" width="700">
+<img src="docs/screenshots/boxes.png" alt="The area Boxes with the areas as tabs in the header, the stamp, refresh and the integration button: a Toniebox 2 with its volume and battery in the head, headphones and the next alarm below, set on the box, with its tone, volume and sunrise light, playing chapter 3 of 8 of a figure, and buttons for chapters, the chapter list, repeat and volume; beside it a Toniebox 1 as a small card with its settings in a line, last seen two hours ago" width="700">
 
 The dashboard card of a Toniebox 2, here seen by a user without administrator rights:
 
@@ -39,7 +40,7 @@ More pictures of the page are in [The page and the dashboard card](docs/page-and
 
 | Document | What it holds |
 |---|---|
-| [What it does](docs/features.md) | How the integration is built, and each topic in turn: boxes, figures and chapters, favourites, repeat, bedtimes and the alarm, the night mode, listening times, sign-in and privacy. |
+| [What it does](docs/features.md) | How the integration is built, and each topic in turn: boxes, figures and chapters, favourites, repeat, bedtimes, the alarm and the wake-up light, the night mode, listening times, sign-in and privacy. |
 | [The page and the dashboard card](docs/page-and-card.md) | The page in the sidebar with its areas, the languages, and the dashboard card with its options and sizes. |
 | [Automations and interface](docs/automations.md) | Example automations, and what automations, dashboards and scripts may build on: entities, actions, WebSocket commands, stores. |
 | [Development](docs/development.md) | Setting up, the checks, the screenshots and how a release is made. |
@@ -63,7 +64,7 @@ More pictures of the page are in [The page and the dashboard card](docs/page-and
 - **A new sign-in is asked for**: the refresh token was refused, for example after a password change. Sign in again with the same account.
 - **The link button is grey**: the Media Fetcher app is not installed or not started.
 - **The alarm stays "set as soon as the box is online"**: the box is off or did not confirm; the log says when it did not. Switch the box on.
-- **"An alarm of a bedtime rings at …" from the sleep timer**: a bedtime's alarm is due; switch its alarm off on the page first.
+- **"An alarm (of a bedtime or the wake-up light) rings at …" from the sleep timer**: an alarm is due and the box keeps only one timer; switch that alarm off on the page first.
 - **The page looks old after an update**: the script's address carries a hash of its content, so a restart of Home Assistant brings the new page; the companion app may need its frontend cache reset.
 - **What happened with the cloud**: Setup → Log shows the integration's latest 500 lines, newest first, with buttons to copy them and to download every line kept. The log level (Debug, Info, Warning, Error; Info by default) is set there and kept across restarts, like the log level of an app. The lines are written to one file per day under `.storage/storybox_plus_log` and kept for 7 days by default (0 to 90; 0 writes nothing and the page shows the lines since the start only); older days are deleted, and removing the integration deletes them all. Info logs every change sent to the cloud (chapters, Tunes, settings) with its answer and time, and every Tune that came onto a figure or left it between two polls, also when the app did it; Debug adds every read, every push message and the token refreshes. A refused change is a warning. IDs are cut to their first six characters. The same lines go to Home Assistant's log; Home Assistant's own **Enable debug logging** on the integration's page still works and wins until it is turned off. To learn what the Tonieboxes 2 report, the live channel can be recorded there for 24 or 48 hours: every message of every box raw, the app's commands included, as lines of the source `live` (about one or two thousand per box and day). They stay out of Home Assistant's log, and the recording ends by itself, also across restarts.
 
