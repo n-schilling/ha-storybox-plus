@@ -52,6 +52,7 @@ async def _upload(hass_client: ClientSessionGenerator) -> str:
 def no_pause(monkeypatch: pytest.MonkeyPatch) -> None:
     """The Tunes are read again at once in tests."""
     monkeypatch.setattr(coordinator_module, "TUNE_CONFIRM_PAUSE", 0)
+    monkeypatch.setattr(coordinator_module, "CHAPTER_CONFIRM_PAUSE", 0)
 
 
 def test_short_ids() -> None:
@@ -366,6 +367,27 @@ async def test_no_chapter_while_a_tune_lies_on_the_figure(
     assert result["error"]["code"] == "tune_on"
     assert "Bakabu" in result["error"]["message"]
     assert cloud.upload_tickets == 0
+
+
+async def test_a_chapter_the_cloud_shows_late_counts(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_client: ClientSessionGenerator,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The cloud answers with the figure as it was; read again, the chapter is there."""
+    cloud.main.chapters_late = True
+    file_id = await _upload(hass_client)
+    client = await hass_ws_client(hass)
+    result = await _ask(
+        client, {"type": f"{DOMAIN}/chapters/add", "tonie_id": CREATIVE_ID, "file_id": file_id}
+    )
+    assert result["success"], result
+    assert len(result["result"]["chapters"]) == 2
+    assert "after 1 more reads" in caplog.text
 
 
 async def test_a_chapter_the_cloud_drops_is_an_error(

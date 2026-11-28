@@ -310,6 +310,8 @@ class Account:
     chapters_error: tuple[int, dict[str, Any]] | None = None
     # The cloud answers an added chapter without keeping it
     chapters_dropped: bool = False
+    # The cloud answers an added chapter with the figure as it was, and keeps it
+    chapters_late: bool = False
     # Changing chapters answers without a body
     chapters_no_body: bool = False
     # Reading the bedtime schedules answers this status
@@ -703,6 +705,7 @@ class FakeCloud:
             self.chapter_adds.append((household, tonie_id, data))
             if account.chapters_dropped:
                 return _json(method, url, 200, tonie)
+            before = {**tonie, "chapters": list(tonie["chapters"])}
             tonie["chapters"].append(
                 {
                     "id": f"ch-{data['file']}",
@@ -723,6 +726,8 @@ class FakeCloud:
         else:
             return _json(method, url, 405, {"message": "method not allowed"})
         tonie["transcoding"] = True
+        if chapters_path and account.chapters_late:
+            return _json(method, url, 200, before)
         if account.chapters_no_body:
             return AiohttpClientMockResponse(method=method, url=url, status=204)
         return _json(method, url, 200, tonie)

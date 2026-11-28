@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-11-28
+
+### Fixed
+
+- Adding a chapter no longer reports it as missing when the cloud answers with the figure as it was and shows the chapter a moment later: the figure is read again for up to 10 seconds first.
+
 ## [2.0.0] - 2026-11-28
 
 ### Added

@@ -125,6 +125,11 @@ class BoxError(HomeAssistantError):
 # this many seconds apart, before the change counts as not done
 TUNE_CONFIRM_TRIES = 6
 TUNE_CONFIRM_PAUSE = 2.0
+# The cloud may answer an added chapter with the figure as it was and show the
+# chapter a moment later: the figure is read again this often, this many
+# seconds apart, before the chapter counts as missing
+CHAPTER_CONFIRM_TRIES = 5
+CHAPTER_CONFIRM_PAUSE = 2.0
 
 
 class ChapterError(HomeAssistantError):
@@ -1885,9 +1890,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
 
         A figure a Tune lies on takes no chapters: the cloud would answer, but
         the chapter would not play and could be lost. The Tunes are read anew
-        first, since a Tune may have been laid on in the app. The figure the
-        cloud answers with must have the new chapter, or the upload counts as
-        failed.
+        first, since a Tune may have been laid on in the app. The figure must
+        have the new chapter: in the cloud's answer, or read again a few times,
+        since the cloud may answer with the figure as it was and show the
+        chapter a moment later; else the upload counts as failed.
         """
         tonie = self._creative(tonie_id)
         await self.async_refuse_tune(tonie_id)
@@ -1895,9 +1901,20 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         file_id = await self.client.async_upload_file(data, filename, content_type)
         answer = await self.client.async_add_chapter(tonie.household_id, tonie_id, title, file_id)
         figure = await self._async_take_creative(tonie, answer)
-        if not any(c.file == file_id for c in figure.chapters) and len(figure.chapters) <= len(
-            tonie.chapters
-        ):
+
+        def has_it(figure: Tonie) -> bool:
+            return any(c.file == file_id for c in figure.chapters) or len(figure.chapters) > len(
+                tonie.chapters
+            )
+
+        tries = 0
+        while not has_it(figure) and tries < CHAPTER_CONFIRM_TRIES:
+            tries += 1
+            await asyncio.sleep(CHAPTER_CONFIRM_PAUSE)
+            figure = await self._async_take_creative(tonie, None)
+        if tries and has_it(figure):
+            _LOGGER.info("The cloud showed chapter %r after %s more reads", title, tries)
+        if not has_it(figure):
             _LOGGER.warning(
                 "The cloud answered chapter %r of %s without it: %s chapters before, %s after",
                 title,
