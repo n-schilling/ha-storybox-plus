@@ -2090,7 +2090,20 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await light_dialog.locator(".light-clear").click()
             await _until(lambda: _attr(light, "aria-pressed", "false"), "the card's light cleared")
             expect(await card.locator("ha-alert[alert-type=error]").count() == 0, "a light failed")
-            slim = user.locator("storybox-plus-card ha-card").nth(1)
+            # Without any alarm the next alarm's sensor is unknown; the button stays, to set one
+            without = await user.locator("storybox-plus-card").first.evaluate(
+                """(card) => {
+                  const hass = card._hass;
+                  const id = Object.keys(hass.states).find((e) => e.endsWith('_next_alarm'));
+                  const states = { ...hass.states, [id]: { ...hass.states[id], state: 'unknown' } };
+                  const b = card._read.call(Object.assign(Object.create(card), { _hass: { ...hass, states } }),
+                    card._config?.entity || hass.states[Object.keys(hass.states).find(
+                      (e) => e.startsWith('media_player.'))].entity_id);
+                  return [!!b.bedtime, b.bedtime?.next_alarm ?? null];
+                }"""
+            )
+            expect(without == [True, None], f"the light's button without an alarm: {without}")
+            slim =user.locator("storybox-plus-card ha-card").nth(1)
             await slim.locator(".card-header").wait_for()
             slim_text = await slim.inner_text()
             expect("Next alarm" not in slim_text and "The Clever Fox" in slim_text, slim_text)

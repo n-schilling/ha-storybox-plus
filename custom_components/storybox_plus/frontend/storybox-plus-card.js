@@ -355,9 +355,11 @@ if (!customElements.get(CARD)) {
         volume_percent: level === null ? null : Math.round(level * 100),
         headphones: phones?.state === "on" ? { connected: true, battery: number(phones.attributes.battery) } : null,
         sleep_timer: of("sleep_timer") ? { state: "on", until: of("sleep_timer").state } : null,
-        // The card knows the wake-up light only while it is the next alarm
-        bedtime: of("next_alarm") ? { next_alarm: alarmOf(of("next_alarm")),
-          wake_up_light: of("next_alarm").attributes.wake_up_light === true ? alarmOf(of("next_alarm")) : null } : null,
+        // A box with the sensor of the next alarm rings alarms, also while none is set;
+        // the card knows the wake-up light only while it is the next alarm
+        bedtime: hass.states[ids.next_alarm] && hass.states[ids.next_alarm].state !== "unavailable" ? {
+          next_alarm: of("next_alarm") ? alarmOf(of("next_alarm")) : null,
+          wake_up_light: of("next_alarm")?.attributes.wake_up_light === true ? alarmOf(of("next_alarm")) : null } : null,
         // The tone that rings now, by its name in the actions
         ringing: of("alarm_ringing")?.state === "on" ? of("alarm_ringing").attributes.tone || "" : null,
         night: of("night_mode")?.state === "on" ? { mode: { enabled: true }, phase: "night" } : null,

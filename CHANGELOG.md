@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-11-28
+
+### Fixed
+
+- The dashboard card shows the wake-up light's button also while no alarm is set; it showed it only while a next alarm was known.
+
 ## [1.7.0] - 2026-11-28
 
 ### Added
