@@ -396,6 +396,7 @@ export default {
   "alarmPending": "programado assim que a caixa estiver online",
   "alarmRinging": "O alarme está tocando",
   "alarmLater": "programado na noite anterior",
+  "lightLater": "programado na caixa 18 horas antes",
   "alarmHint": "Uma hora de dormir com alarme acorda a criança nos dias escolhidos. O Home Assistant programa o alarme na caixa toda noite, assim que a caixa estiver online; o app o programa uma única vez. Enquanto há um alarme previsto, o timer de sono e desligar a caixa são recusados, porque a caixa guarda só um timer.",
   "f_name": "Nome",
   "f_days": "Dias do despertar",

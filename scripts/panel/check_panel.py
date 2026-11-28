@@ -769,7 +769,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         views = await page.locator(f"{PANEL} #views ha-tab-group-tab").all_inner_texts()
         expect(
             [v.strip() for v in views]
-            == ["Settings", "Night mode", "Bedtimes", "Battery", "Automations"],
+            == ["Settings", "Night mode", "Wake-up light", "Bedtimes", "Battery", "Automations"],
             str(views),
         )
         await _rows_have_help(page)
@@ -940,9 +940,16 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
     await checks.run("bedtimes: next alarm, a switch per row, added and deleted", bedtimes)
 
     async def wake_up_light() -> None:
+        # A tab of its own beside the bedtimes, which no longer show it
         await _goto(
             page, instance, f"boxes/overview?key={demo_cloud.KIDS_BOX}&view=bedtimes", ".item"
         )
+        expect(
+            await page.locator(f"{PANEL} ha-card", has_text="Wake-up light").count() == 0,
+            "the wake-up light among the bedtimes",
+        )
+        await page.locator(f"{PANEL} ha-tab-group-tab", has_text="Wake-up light").click()
+        await page.wait_for_url("**view=wakeup**")
         card = page.locator(f"{PANEL} ha-card", has_text="Wake-up light")
         expect("No wake-up light set." in await card.inner_text(), await card.inner_text())
         await card.locator("ha-button[data-act^='ledit:']").click()
@@ -962,6 +969,10 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         light = await _wake_up_light(api, instance)
         expect(light["tone"] == "alarmLoop1.opus" and light["morning_light"], str(light))
         await _until(lambda: _has_text(card, "Morning Glow"), "the wake-up light's row")
+        # The row says whether the box carries it (the demo box confirms at once)
+        await _until(lambda: _has_text(card, "set on the box"), "the wake-up light set on the box")
+        if shots is not None:
+            await card.screenshot(path=str(shots / "wake-up-light.png"))
         # The row opens its form by keyboard; delete clears it
         row = card.locator(".item .main")
         await row.focus()

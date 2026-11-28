@@ -39,7 +39,7 @@ if (!customElements.get("storybox-plus-panel")) {
   // The addresses of before the areas (#tab), as bookmarks still have them
   const OLD_HASH = { boxes: "boxes/overview", figures: "figures/list", listening: "listening/summary", preferences: "setup/preferences" };
   // The views of a box and of a figure: view, text
-  const BOX_VIEWS = [["settings", "vSettings"], ["night", "vNight"], ["bedtimes", "vBedtimes"], ["battery", "vBattery"], ["automations", "vAutomations"]];
+  const BOX_VIEWS = [["settings", "vSettings"], ["night", "vNight"], ["wakeup", "wakeUpLight"], ["bedtimes", "vBedtimes"], ["battery", "vBattery"], ["automations", "vAutomations"]];
   const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
   const KINDS = ["all", "content", "creative", "disc"];
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
@@ -1068,7 +1068,7 @@ if (!customElements.get("storybox-plus-panel")) {
 
     _boxViews(b) {
       return BOX_VIEWS.filter(([v]) => (v === "settings" && b.settings) || (v === "night" && b.night) ||
-        (v === "bedtimes" && b.bedtime) || (v === "battery" && b.battery_stats) || (v === "automations" && b.entities?.player));
+        ((v === "bedtimes" || v === "wakeup") && b.bedtime) || (v === "battery" && b.battery_stats) || (v === "automations" && b.entities?.player));
     }
 
     _figViews(f) {
@@ -1292,7 +1292,7 @@ if (!customElements.get("storybox-plus-panel")) {
       return parts.length ? cap(parts.join(" · ")) : t.noSettings;
     }
 
-    // A box opened: its settings, night mode, bedtimes or battery
+    // A box opened: its settings, night mode, wake-up light, bedtimes or battery
     _boxPage() {
       const t = this._t;
       if (!this._overview) return this._overviewState();
@@ -1301,6 +1301,7 @@ if (!customElements.get("storybox-plus-panel")) {
       switch (this._boxView) {
         case "settings": return this._boxSettings(b);
         case "night": return this._nightView(b);
+        case "wakeup": return this._wakeUpLight(b);
         case "bedtimes": return this._bedtimes(b);
         case "battery": return this._battery(b);
         case "automations": return this._automationView(this._boxSnippets(b));
@@ -1404,7 +1405,6 @@ if (!customElements.get("storybox-plus-panel")) {
         const what = next.schedule_id === null ? ` (${t.wakeUpLight})` : "";
         html += `<ha-alert alert-type="${next.armed ? "success" : "info"}" class="alarm-next">${esc(`${fill(t.nextAlarm, { t: when })}${what} · ${state}`)}</ha-alert>`;
       }
-      html += this._wakeUpLight(b);
       if (!bt.schedules) return html + this._section(t.bedtimes, this._alertHelp("warning", t.schedulesUnknown, t.schedulesUnknownHelp), { help: t.alarmHint });
       let rows = bt.schedules.map((s) => {
         if (editing?.id === s.id) return this._scheduleForm(editing);
@@ -1433,6 +1433,9 @@ if (!customElements.get("storybox-plus-panel")) {
         const when = new Date(time(light.at)).toLocaleString(this._lang, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", ...timeOptions(this._hass) });
         const facts = [this._toneName(light.tone), `${light.volume} %`];
         if (light.morning_light) facts.push(t.f_alarm_morning_light);
+        // Whether the box carries it already; a bedtime's alarm that rings first goes before it
+        const next = b.bedtime.next_alarm;
+        if (next?.schedule_id === null) facts.push(next.armed ? t.alarmArmed : next.due ? t.alarmPending : t.lightLater);
         rows = `<div class="item"><div class="main" role="button" tabindex="0" data-act="ledit:${esc(b.id)}" aria-label="${esc(`${t.edit}: ${t.wakeUpLight}`)}">` +
           `<div class="text"><span class="headline">${esc(when)} <span class="alarm-mark">${icon("alarm")}</span></span>` +
           `<span class="supporting">${esc(facts.join(" · "))}</span></div>${icon("pencil")}</div></div>`;
