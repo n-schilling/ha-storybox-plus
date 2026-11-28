@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Poner despertador de luz",
-      "description": "Hace sonar la caja una vez a una hora propia, con un tono, un volumen y la luz de amanecer, como el despertador de luz de la app. Un despertador de luz anterior se reemplaza. Se activa en cuanto falten menos de 18 horas y la caja esté en línea. Necesita una hora con al menos 5 minutos de antelación; la caja descarta una alarma más cercana.",
+      "description": "Hace sonar la caja una vez a una hora propia, con un tono, un volumen y la luz de amanecer, como el despertador de luz de la app. Un despertador de luz anterior se reemplaza; lo que se omite suena como el último despertador de luz de la caja. Se activa en cuanto falten menos de 18 horas y la caja esté en línea. Necesita una hora con al menos 5 minutos de antelación; la caja descarta una alarma más cercana.",
       "fields": {
         "time": {
           "name": "Hora",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Fecha y hora",
-          "description": "Una fecha con hora, en la zona horaria de la caja. Usa esto o la hora."
+          "description": "Una fecha con hora, en la zona horaria de la caja. Usa la hora, la fecha y hora o los minutos."
+        },
+        "minutes": {
+          "name": "Minutos",
+          "description": "Dentro de esos minutos, al menos 5."
         },
         "tone": {
           "name": "Tono",

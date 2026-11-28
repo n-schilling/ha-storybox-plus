@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Lichtwecker stellen",
-      "description": "Lässt die Box einmal zu einer eigenen Zeit klingeln, mit Ton, Lautstärke und Sonnenaufgangs-Licht, wie der Lichtwecker der App. Ein früherer Lichtwecker wird ersetzt. Er wird gestellt, sobald er weniger als 18 Stunden entfernt ist und die Box online ist. Er braucht eine Zeit mindestens 5 Minuten im Voraus; einen näheren Wecker verwirft die Box.",
+      "description": "Lässt die Box einmal zu einer eigenen Zeit klingeln, mit Ton, Lautstärke und Sonnenaufgangs-Licht, wie der Lichtwecker der App. Ein früherer Lichtwecker wird ersetzt; was fehlt, klingt wie beim letzten Lichtwecker der Box. Er wird gestellt, sobald er weniger als 18 Stunden entfernt ist und die Box online ist. Er braucht eine Zeit mindestens 5 Minuten im Voraus; einen näheren Wecker verwirft die Box.",
       "fields": {
         "time": {
           "name": "Uhrzeit",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Datum und Uhrzeit",
-          "description": "Ein Datum mit Uhrzeit, in der Zeitzone der Box. Entweder dies oder die Uhrzeit."
+          "description": "Ein Datum mit Uhrzeit, in der Zeitzone der Box. Entweder Uhrzeit, Datum und Uhrzeit oder Minuten."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "So viele Minuten ab jetzt, mindestens 5."
         },
         "tone": {
           "name": "Weckton",

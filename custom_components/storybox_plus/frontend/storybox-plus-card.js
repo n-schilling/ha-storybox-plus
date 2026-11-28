@@ -20,6 +20,7 @@ const DOMAIN = "storybox_plus";
 const ACTIONS = [
   "media_player.media_play", "media_player.media_pause", "media_player.media_next_track", "media_player.media_previous_track",
   "media_player.volume_up", "media_player.volume_down", "storybox_plus.set_sleep_timer", "storybox_plus.clear_sleep_timer",
+  "storybox_plus.set_wake_up_light", "storybox_plus.clear_wake_up_light",
   "storybox_plus.set_favourite", "media_player.play_media",
 ];
 // The entities of a box the card reads beside its media player, by the integration's own keys
@@ -75,7 +76,7 @@ const CARD_STYLE = `
     .box-pic { width: 32px; height: 32px; }
     .facts { gap: 4px 16px; margin-bottom: 8px; }
     .progress { margin-top: 6px; }
-    .controls { margin: 2px 0 0; --mdc-icon-button-size: 40px; }
+    .controls { margin: 2px 0 0; --mdc-icon-button-size: 40px; --ha-icon-button-size: 40px; }
     .card-content { padding-bottom: 8px; }
   }
   @container (max-width: 299px) {
@@ -243,6 +244,7 @@ if (!customElements.get(CARD)) {
         if (kind === "ctl") {
           // A time chosen in the sleep timer's dialog closes it
           if (command === "sleep") this._sleepFor = null;
+          if (command.startsWith("light")) this._lightFor = null;
           this._command(player, command, value);
         }
         // The sleep timer's dialog, and the minutes typed into its field
@@ -255,6 +257,17 @@ if (!customElements.get(CARD)) {
           if (minutes === null) return;
           this._sleepFor = null;
           this._command(player, "sleep", minutes);
+        }
+        // The wake-up light's dialog, and the minutes typed into its field
+        if (kind === "lightset") {
+          this._lightFor = player;
+          this._renderOverlay();
+        }
+        if (kind === "lightown") {
+          const minutes = this._lightOwn(this.shadowRoot.getElementById("light"));
+          if (minutes === null) return;
+          this._lightFor = null;
+          this._command(player, "light", minutes);
         }
         // The star of the chapter that plays, or of one in the list: the chapter it was
         // drawn for (its index from 0) and the state it does not show yet
@@ -342,7 +355,9 @@ if (!customElements.get(CARD)) {
         volume_percent: level === null ? null : Math.round(level * 100),
         headphones: phones?.state === "on" ? { connected: true, battery: number(phones.attributes.battery) } : null,
         sleep_timer: of("sleep_timer") ? { state: "on", until: of("sleep_timer").state } : null,
-        bedtime: of("next_alarm") ? { next_alarm: alarmOf(of("next_alarm")) } : null,
+        // The card knows the wake-up light only while it is the next alarm
+        bedtime: of("next_alarm") ? { next_alarm: alarmOf(of("next_alarm")),
+          wake_up_light: of("next_alarm").attributes.wake_up_light === true ? alarmOf(of("next_alarm")) : null } : null,
         // The tone that rings now, by its name in the actions
         ringing: of("alarm_ringing")?.state === "on" ? of("alarm_ringing").attributes.tone || "" : null,
         night: of("night_mode")?.state === "on" ? { mode: { enabled: true }, phase: "night" } : null,
@@ -379,6 +394,9 @@ if (!customElements.get(CARD)) {
         volume_down: ["media_player.volume_down", {}],
         sleep: ["storybox_plus.set_sleep_timer", { minutes: Number(value) }],
         sleep_clear: ["storybox_plus.clear_sleep_timer", {}],
+        // Rings as the box's last wake-up light did
+        light: ["storybox_plus.set_wake_up_light", { minutes: Number(value) }],
+        light_clear: ["storybox_plus.clear_wake_up_light", {}],
         // The chapter counted from 1, and whether it gets the star or loses it
         star: ["storybox_plus.set_favourite", { chapter: Number(value?.chapter) + 1, favourite: !!value?.favourite }],
         // The media ID names the figure, so a chapter of a figure taken off meanwhile is refused
@@ -413,6 +431,11 @@ if (!customElements.get(CARD)) {
       if (sleep && (this._sleepFor || sleep.firstElementChild)) {
         this._renderSleep(sleep, this._sleepFor && this._hass?.states[this._sleepFor] ? this._read(this._sleepFor) : null);
       }
+      // The wake-up light's dialog
+      const light = this.shadowRoot.getElementById("light");
+      if (light && (this._lightFor || light.firstElementChild)) {
+        this._renderLight(light, this._lightFor && this._hass?.states[this._lightFor] ? this._read(this._lightFor) : null);
+      }
     }
 
     _render() {
@@ -430,7 +453,7 @@ if (!customElements.get(CARD)) {
       if (!card) {
         // The frame stays: a new ha-card shows its content only once it has drawn
         // itself, so what is measured right after creating it would be nothing
-        root.innerHTML = `<style>${STYLE}${CARD_STYLE}</style><ha-card><div class="content"></div></ha-card><div id="overlay"></div><div id="sleep"></div>`;
+        root.innerHTML = `<style>${STYLE}${CARD_STYLE}</style><ha-card><div class="content"></div></ha-card><div id="overlay"></div><div id="sleep"></div><div id="light"></div>`;
         card = root.querySelector("ha-card");
         this._watch();
         card.updateComplete?.then(() => {

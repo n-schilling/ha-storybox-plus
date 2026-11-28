@@ -95,19 +95,26 @@ async def async_setup_entry(
         probatio.All(
             cv.make_entity_service_schema(
                 {
-                    # Exactly one: a time of day (the next one) or a date with a time
+                    # Exactly one: a time of day (the next one), a date with a time,
+                    # or that many minutes from now
                     probatio.Exclusive(ATTR_TIME, "when"): cv.time,
                     probatio.Exclusive(ATTR_DATETIME, "when"): cv.datetime,
-                    probatio.Optional(ATTR_TONE, default=bedtime.TONE_NAMES[0]): probatio.In(
-                        bedtime.TONE_NAMES
+                    probatio.Exclusive(ATTR_MINUTES, "when"): probatio.All(
+                        probatio.Coerce(int),
+                        probatio.Range(
+                            min=round(bedtime.LEAD.total_seconds() / 60),
+                            max=SLEEP_TIMER_MAX_MINUTES,
+                        ),
                     ),
-                    probatio.Optional(ATTR_VOLUME, default=100): probatio.All(
+                    # Left out: as the box's last wake-up light rang
+                    probatio.Optional(ATTR_TONE): probatio.In(bedtime.TONE_NAMES),
+                    probatio.Optional(ATTR_VOLUME): probatio.All(
                         probatio.Coerce(int), probatio.Range(min=0, max=100)
                     ),
-                    probatio.Optional(ATTR_MORNING_LIGHT, default=True): cv.boolean,
+                    probatio.Optional(ATTR_MORNING_LIGHT): cv.boolean,
                 }
             ),
-            cv.has_at_least_one_key(ATTR_TIME, ATTR_DATETIME),
+            cv.has_at_least_one_key(ATTR_TIME, ATTR_DATETIME, ATTR_MINUTES),
         ),
         "async_set_wake_up_light",
     )
@@ -499,13 +506,17 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
 
     async def async_set_wake_up_light(
         self,
-        tone: str,
-        volume: int,
-        morning_light: bool,
+        tone: str | None = None,
+        volume: int | None = None,
+        morning_light: bool | None = None,
         time: time | None = None,
         datetime: datetime | None = None,
+        minutes: int | None = None,
     ) -> None:
-        """Set the wake-up light: one alarm at that time, in the box's own time zone."""
+        """Set the wake-up light: one alarm at that time, in the box's own time zone.
+
+        What is left out rings as the box's last wake-up light did.
+        """
         box_state = self.box_state
         if box_state is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="box_unknown")
@@ -514,11 +525,18 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             at = bedtime.next_at(time, now)
         elif datetime is not None:
             at = datetime if datetime.tzinfo else datetime.replace(tzinfo=now.tzinfo)
+        elif minutes is not None:
+            at = bedtime.in_minutes(minutes, now)
         else:  # pragma: no cover - the schema asks for one of them
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="alarm_too_soon"
             )
-        alarm = Alarm(bedtime.TONE_BY_NAME[tone], volume, morning_light)
+        last = self.coordinator.preferences.light_alarm(self._box_id)
+        alarm = Alarm(
+            last.tone if tone is None else bedtime.TONE_BY_NAME[tone],
+            last.volume if volume is None else volume,
+            last.morning_light if morning_light is None else morning_light,
+        )
         try:
             await self.coordinator.async_set_wake_up_light(self._box_id, at, alarm)
         except BoxError as err:

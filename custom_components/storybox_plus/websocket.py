@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Coroutine
-from datetime import timedelta
 import logging
 import mimetypes
 from pathlib import Path
@@ -1139,12 +1138,7 @@ async def websocket_set_wake_up_light(
     coordinator = entry.runtime_data.coordinator
     box = coordinator.data.boxes[msg["box_id"]].box
     if "in_minutes" in msg:
-        # On a whole minute, never sooner than asked
-        now = dt_util.utcnow()
-        start = now.replace(second=0, microsecond=0)
-        if start < now:
-            start += timedelta(minutes=1)
-        at = start + timedelta(minutes=msg["in_minutes"])
+        at = bedtime.in_minutes(msg["in_minutes"], dt_util.utcnow())
     else:
         local = dt_util.parse_datetime(msg.get("at") or "")
         if local is None:

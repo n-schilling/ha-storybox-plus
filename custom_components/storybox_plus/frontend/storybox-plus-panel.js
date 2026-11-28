@@ -828,6 +828,11 @@ if (!customElements.get("storybox-plus-panel")) {
             this._sleepFor = null;
             this._update();
           }
+          // So does one in the wake-up light's dialog
+          if (command.startsWith("light") && this._lightFor) {
+            this._lightFor = null;
+            this._update();
+          }
           this._command(boxId, command, value);
           return;
         }
@@ -842,6 +847,18 @@ if (!customElements.get("storybox-plus-panel")) {
           this._sleepFor = null;
           this._update();
           this._command(arg, "sleep", minutes);
+          return;
+        }
+        case "lightset":
+          this._lightFor = arg;
+          this._update();
+          return;
+        case "lightown": {
+          const minutes = this._lightOwn(this.shadowRoot.getElementById("light"));
+          if (minutes === null) return;
+          this._lightFor = null;
+          this._update();
+          this._command(arg, "light", minutes);
           return;
         }
         case "repeat": {
@@ -1120,6 +1137,7 @@ if (!customElements.get("storybox-plus-panel")) {
         </hass-tabs-subpage>
         <div id="overlay"></div>
         <div id="sleep"></div>
+        <div id="light"></div>
         <input type="file" id="upload" accept="${AUDIO_TYPES}" multiple hidden>`;
       const frame = this.shadowRoot.getElementById("frame");
       frame.hass = this._hass;
@@ -1140,6 +1158,7 @@ if (!customElements.get("storybox-plus-panel")) {
       this._renderTracks(host, this._tracks && this._area === "boxes" && !this._sub ? this._boxById(this._tracks) : null,
         { busy: !!this._ctlBusy || !!this._starBusy, error: this._note });
       this._renderSleep(this.shadowRoot.getElementById("sleep"), this._sleepFor && this._area === "boxes" && !this._sub ? this._boxById(this._sleepFor) : null);
+      this._renderLight(this.shadowRoot.getElementById("light"), this._lightFor && this._area === "boxes" && !this._sub ? this._boxById(this._lightFor) : null);
     }
 
     _update() {
@@ -1690,6 +1709,19 @@ if (!customElements.get("storybox-plus-panel")) {
       this._ctlBusy = boxId;
       this._ctlError = null;
       this._render();
+      // The wake-up light is kept by Home Assistant; its answer is the box as it is then
+      if (command === "light" || command === "light_clear") {
+        try {
+          this._replaceBox(await this._hass.callWS(command === "light"
+            ? { type: "storybox_plus/alarm/set", box_id: boxId, in_minutes: Number(value) }
+            : { type: "storybox_plus/alarm/clear", box_id: boxId }));
+        } catch (err) {
+          this._ctlError = { id: boxId, err };
+        }
+        this._ctlBusy = null;
+        this._update();
+        return;
+      }
       const msg = { type: "storybox_plus/box/command", box_id: boxId, command };
       if (value !== undefined && value !== "") msg.value = Number(value);
       try {

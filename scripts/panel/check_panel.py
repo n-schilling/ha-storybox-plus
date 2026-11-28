@@ -992,7 +992,52 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await page.locator(f"{PANEL} ha-button[data-act=ldel]").click()
         await _until(lambda: light_is(None), "the shortcut's light cleared")
 
-    await checks.run("wake-up light: set through the form, shown, cleared", wake_up_light)
+        # The player's button: its dialog sets one some minutes from now, ringing as the
+        # last one did; once set, its icon says so and the dialog shows and clears it
+        await _goto(page, instance, "boxes/overview", ".controls")
+        player = page.locator(f"{PANEL} .grid > ha-card:not(.mini-box)").nth(0)
+        opener = player.locator("ha-icon-button.light-open")
+        expect(await opener.count() == 1, "no wake-up light button in the player")
+        expect(await opener.get_attribute("aria-pressed") == "false", "a light shown as set")
+        await opener.click()
+        dialog = page.locator(f"{PANEL} #light ha-dialog")
+        await dialog.locator(".sleep-quick ha-button").first.wait_for(timeout=5000)
+        quick = [
+            q.strip() for q in await dialog.locator(".sleep-quick ha-button").all_inner_texts()
+        ]
+        expect(quick == ["In 10 min", "In 15 min", "In 20 min", "In 30 min"], f"times: {quick}")
+        expect(await dialog.locator(".light-clear").count() == 0, "clear without a light")
+        # Fewer minutes than the box takes start nothing
+        await dialog.locator(".light-own").fill("3")
+        await dialog.locator(".light-start").click()
+        await page.wait_for_timeout(300)
+        expect(await dialog.count() == 1, "the dialog closed with too few minutes")
+        await dialog.locator(".sleep-quick ha-button").nth(2).click()
+        await _until(lambda: _gone(dialog), "the wake-up light's dialog after a time chosen")
+        await _until(lambda: light_is(60), "the wake-up light from the player")
+        await _until(
+            lambda: _attr(opener, "aria-pressed", "true"), "the player's button showing it set"
+        )
+        label = await opener.get_attribute("label") or ""
+        expect(label.startswith("Wake-up light at "), f"the button's label: {label}")
+        await opener.click()
+        await dialog.locator(".light-now").wait_for(timeout=5000)
+        now = await dialog.locator(".light-now").inner_text()
+        expect("Rings" in now and "60 %" in now, f"the light in the dialog: {now}")
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "wake-up-light-dialog.png"))
+        await dialog.locator(".light-clear").click()
+        await _until(lambda: _gone(dialog), "the dialog after clearing")
+        await _until(lambda: light_is(None), "the player's light cleared")
+        await _until(
+            lambda: _attr(opener, "aria-pressed", "false"), "the player's button showing none"
+        )
+
+    await checks.run(
+        "wake-up light: set through the form, the shortcuts and the player, cleared",
+        wake_up_light,
+    )
 
     async def alarm_in_the_player() -> None:
         await _goto(page, instance, "boxes/overview", ".batt-btn")
@@ -1900,7 +1945,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             acts = await card.locator("[data-act]").evaluate_all(
                 """els => els.map((el) => {
                   const parts = el.getAttribute('data-act').split(':');
-                  return ['star', 'tracks', 'sleepset'].includes(parts[0]) ? parts[0] : parts[2];
+                  return ['star', 'tracks', 'sleepset', 'lightset'].includes(parts[0]) ? parts[0] : parts[2];
                 })"""
             )
             expect(
@@ -1915,6 +1960,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                     "sleep",
                     "sleepset",
                     "sleep_clear",
+                    "lightset",
                     "star",
                     "tracks",
                 },
@@ -2029,6 +2075,21 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                   card._render();
                 }"""
             )
+            # The wake-up light's button: any user sets one some minutes from now and
+            # clears it again; the icon follows the next alarm's sensor
+            light = card.locator("ha-icon-button.light-open")
+            await light.wait_for(timeout=10000)
+            await light.click()
+            light_dialog = user.locator("storybox-plus-card #light ha-dialog")
+            await light_dialog.locator(".sleep-quick ha-button").nth(1).click()
+            await _until(lambda: _gone(light_dialog), "the card's wake-up light dialog")
+            await _until(
+                lambda: _attr(light, "aria-pressed", "true"), "the card's light shown as set"
+            )
+            await light.click()
+            await light_dialog.locator(".light-clear").click()
+            await _until(lambda: _attr(light, "aria-pressed", "false"), "the card's light cleared")
+            expect(await card.locator("ha-alert[alert-type=error]").count() == 0, "a light failed")
             slim = user.locator("storybox-plus-card ha-card").nth(1)
             await slim.locator(".card-header").wait_for()
             slim_text = await slim.inner_text()
@@ -2149,7 +2210,9 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                     await user.locator("#card-size").screenshot(path=str(shots / "card-wide.png"))
                 await user.evaluate("document.getElementById('card-size').remove()")
                 expect(size["columns"] == columns, f"{width} px: {size}")
-                expect(size["buttons"] == 6, f"{width} px without its buttons: {size}")
+                # Six of the media player, and the wake-up light's (the sleep timer's steps
+                # aside for the demo's due alarm)
+                expect(size["buttons"] == 7, f"{width} px without its buttons: {size}")
                 if height:
                     expect(size["content"] <= height, f"{width} x {height} px overflows: {size}")
             if shots is not None:

@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Set wake-up light",
-      "description": "Lets the box ring once at a time of its own, with a tone, a volume and the sunrise light, like the app's wake-up light. A former wake-up light is replaced. It is armed as soon as it is less than 18 hours away and the box is online. It needs a time at least 5 minutes ahead; the box drops a closer alarm.",
+      "description": "Lets the box ring once at a time of its own, with a tone, a volume and the sunrise light, like the app's wake-up light. A former wake-up light is replaced; what is left out rings as the box's last wake-up light did. It is armed as soon as it is less than 18 hours away and the box is online. It needs a time at least 5 minutes ahead; the box drops a closer alarm.",
       "fields": {
         "time": {
           "name": "Time",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Date and time",
-          "description": "A date with a time, in the box's time zone. Use either this or the time."
+          "description": "A date with a time, in the box's time zone. Use one of time, date and time, or minutes."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "That many minutes from now, at least 5."
         },
         "tone": {
           "name": "Tone",

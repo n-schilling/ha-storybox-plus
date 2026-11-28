@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Régler le réveil lumineux",
-      "description": "Fait sonner la boîte une fois à une heure choisie, avec une sonnerie, un volume et la lumière du lever du soleil, comme le réveil lumineux de l'application. Un réveil lumineux précédent est remplacé. Il est armé dès qu'il est à moins de 18 heures et que la boîte est en ligne. Il faut une heure au moins 5 minutes à l'avance ; la boîte ignore une alarme plus proche.",
+      "description": "Fait sonner la boîte une fois à une heure choisie, avec une sonnerie, un volume et la lumière du lever du soleil, comme le réveil lumineux de l'application. Un réveil lumineux précédent est remplacé ; ce qui est omis sonne comme le dernier réveil lumineux de la boîte. Il est armé dès qu'il est à moins de 18 heures et que la boîte est en ligne. Il faut une heure au moins 5 minutes à l'avance ; la boîte ignore une alarme plus proche.",
       "fields": {
         "time": {
           "name": "Heure",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Date et heure",
-          "description": "Une date avec une heure, dans le fuseau horaire de la boîte. Utilisez soit ceci, soit l'heure."
+          "description": "Une date avec une heure, dans le fuseau horaire de la boîte. Utilisez l'heure, la date et l'heure, ou les minutes."
+        },
+        "minutes": {
+          "name": "Minutes",
+          "description": "Dans ce nombre de minutes, au moins 5."
         },
         "tone": {
           "name": "Sonnerie",

@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Lichtwekker zetten",
-      "description": "Laat de box één keer afgaan op een eigen tijd, met een toon, een volume en het zonsopkomstlicht, zoals de lichtwekker van de app. Een eerdere lichtwekker wordt vervangen. Hij wordt gezet zodra hij minder dan 18 uur weg is en de box online is. Hij heeft een tijd minstens 5 minuten vooruit nodig; een dichterbij liggende wekker negeert de box.",
+      "description": "Laat de box één keer afgaan op een eigen tijd, met een toon, een volume en het zonsopkomstlicht, zoals de lichtwekker van de app. Een eerdere lichtwekker wordt vervangen; wat ontbreekt, klinkt zoals de laatste lichtwekker van de box. Hij wordt gezet zodra hij minder dan 18 uur weg is en de box online is. Hij heeft een tijd minstens 5 minuten vooruit nodig; een dichterbij liggende wekker negeert de box.",
       "fields": {
         "time": {
           "name": "Tijd",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Datum en tijd",
-          "description": "Een datum met tijd, in de tijdzone van de box. Gebruik dit of de tijd."
+          "description": "Een datum met tijd, in de tijdzone van de box. Gebruik de tijd, datum en tijd of de minuten."
+        },
+        "minutes": {
+          "name": "Minuten",
+          "description": "Over zoveel minuten, minstens 5."
         },
         "tone": {
           "name": "Wektoon",

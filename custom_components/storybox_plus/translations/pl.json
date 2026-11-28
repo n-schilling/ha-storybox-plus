@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Ustaw budzik świetlny",
-      "description": "Box zadzwoni raz o wybranej godzinie, z dźwiękiem, głośnością i światłem wschodu słońca, jak budzik świetlny w aplikacji. Wcześniejszy budzik świetlny zostanie zastąpiony. Zostanie nastawiony, gdy do niego zostanie mniej niż 18 godzin, a box będzie online. Wymaga godziny co najmniej 5 minut naprzód; bliższy budzik box odrzuca.",
+      "description": "Box zadzwoni raz o wybranej godzinie, z dźwiękiem, głośnością i światłem wschodu słońca, jak budzik świetlny w aplikacji. Wcześniejszy budzik świetlny zostanie zastąpiony; to, czego brakuje, zabrzmi jak ostatni budzik świetlny boxa. Zostanie nastawiony, gdy do niego zostanie mniej niż 18 godzin, a box będzie online. Wymaga godziny co najmniej 5 minut naprzód; bliższy budzik box odrzuca.",
       "fields": {
         "time": {
           "name": "Godzina",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Data i godzina",
-          "description": "Data z godziną, w strefie czasowej boxa. Użyj tego albo godziny."
+          "description": "Data z godziną, w strefie czasowej boxa. Użyj godziny, daty z godziną albo minut."
+        },
+        "minutes": {
+          "name": "Minuty",
+          "description": "Za tyle minut, co najmniej 5."
         },
         "tone": {
           "name": "Dźwięk",

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, time, timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
+import probatio
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import WebSocketGenerator
@@ -350,6 +351,32 @@ async def test_shortcuts_ring_as_the_last_light(
     for msg in ({"in_minutes": 4}, {"in_minutes": 15, "at": "2026-11-10 07:00"}):
         await client.send_json_auto_id({"type": f"{DOMAIN}/alarm/set", "box_id": BOX_ID, **msg})
         assert not (await client.receive_json())["success"]
+
+
+async def test_action_in_minutes_rings_as_the_last_light(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Minutes from now on a whole minute; what is left out rings as the last light did."""
+    await _setup(hass, cloud, config_entry, freezer, schedules=[])
+    coordinator = config_entry.runtime_data.coordinator
+    freezer.tick(timedelta(seconds=20))
+    # Before any wake-up light: the app's defaults
+    await _set(hass, minutes=10)
+    light = coordinator.preferences.wake_up_light[BOX_ID]
+    assert light.at == datetime(2026, 11, 9, 18, 11, tzinfo=BERLIN)
+    assert light.alarm == Alarm()
+    await _set(hass, time="21:00", tone="birdsong", volume=40, morning_light=False)
+    await _set(hass, minutes=20, volume=60)
+    light = coordinator.preferences.wake_up_light[BOX_ID]
+    assert light.at == datetime(2026, 11, 9, 18, 21, tzinfo=BERLIN)
+    assert light.alarm == Alarm(bedtime.TONE_BY_NAME["birdsong"], 60, False)
+    # Fewer than five minutes, or minutes beside a time, are refused by the schema
+    for data in ({"minutes": 4}, {"minutes": 15, "time": "21:00"}):
+        with pytest.raises(probatio.Invalid):
+            await _set(hass, **data)
 
 
 async def test_page_commands_need_an_admin(

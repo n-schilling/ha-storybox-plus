@@ -9,7 +9,7 @@ What it is for, for example:
 
 - a sleep timer of 45 minutes as soon as the bedtime figure is placed;
 - bedtimes with an alarm that rings on the chosen days: Home Assistant sets it on the box every evening, which the app does only once;
-- a wake-up light as in the app, also in 15 or 30 minutes with one button, and a sensor that says when the alarm rings;
+- a wake-up light as in the app, also some minutes from now right from the player, and a sensor that says when the alarm rings;
 - favourite chapters: a figure starts with the chapters everybody loves, or plays only those;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
 - the settings of a box, such as its name, maximum volume, light ring and tapping, changed on the page;

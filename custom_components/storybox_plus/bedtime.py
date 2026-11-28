@@ -111,6 +111,14 @@ def next_at(clock: time, now: datetime) -> datetime:
     return at if at > now else at + timedelta(days=1)
 
 
+def in_minutes(minutes: int, now: datetime) -> datetime:
+    """Return that many minutes from now, on a whole minute and never sooner."""
+    start = now.replace(second=0, microsecond=0)
+    if start < now:
+        start += timedelta(minutes=1)
+    return start + timedelta(minutes=minutes)
+
+
 def asleep(schedules: tuple[BedtimeSchedule, ...] | None, now: datetime) -> bool:
     """Return whether now lies within a bedtime: from the sleep time to the wake-up of an enabled schedule.
 

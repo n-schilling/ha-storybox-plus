@@ -261,6 +261,8 @@ export const TEXTS = {
     ctlTracks: "Chapters", tracksTitle: "Chapters",
     ctlPrev: "Previous chapter", ctlNext: "Next chapter", ctlPlay: "Play", ctlPause: "Pause", ctlLouder: "Louder", ctlQuieter: "Quieter",
     ctlSleep: "Sleep timer {m} min", ctlSleepTitle: "Sleep timer", sleepMin: "{m} min", sleepOwn: "Other duration in minutes", sleepStart: "Start", ctlSleepOff: "Cancel the sleep timer",
+    ctlLightAt: "Wake-up light at {t}", lightAt: "Rings {t}", lightOwn: "Other time in minutes", lightClear: "Cancel the wake-up light",
+    lightHint: "Rings as the last wake-up light did; a wake-up light set before is replaced.",
     boxSettingsOf: "Settings of the box", settingsPending: "Waiting for the box", offlineMode: "Offline mode",
     offlineHelp: "The box is set to work without the cloud; it takes changes only once it is back online.",
     noSettings: "The cloud names no settings of this box.",
@@ -532,6 +534,8 @@ export const TEXTS = {
     ctlTracks: "Kapitel", tracksTitle: "Kapitel",
     ctlPrev: "Vorheriges Kapitel", ctlNext: "Nächstes Kapitel", ctlPlay: "Abspielen", ctlPause: "Pausieren", ctlLouder: "Lauter", ctlQuieter: "Leiser",
     ctlSleep: "Schlaf-Timer {m} Min.", ctlSleepTitle: "Schlaf-Timer", sleepMin: "{m} Min.", sleepOwn: "Andere Dauer in Minuten", sleepStart: "Starten", ctlSleepOff: "Schlaf-Timer abbrechen",
+    ctlLightAt: "Lichtwecker um {t}", lightAt: "Klingelt {t}", lightOwn: "Andere Zeit in Minuten", lightClear: "Lichtwecker löschen",
+    lightHint: "Klingt wie der letzte Lichtwecker; ein schon gestellter wird ersetzt.",
     boxSettingsOf: "Einstellungen der Box", settingsPending: "Wartet auf die Box", offlineMode: "Offline-Modus",
     offlineHelp: "Die Box ist auf Betrieb ohne Cloud gestellt; Änderungen übernimmt sie erst, wenn sie wieder online ist.",
     noSettings: "Die Cloud nennt keine Einstellungen dieser Box.",
@@ -665,6 +669,9 @@ export const parseDay = (key) => {
 // The times the sleep timer's dialog offers, and the longest the box takes
 const SLEEP_MINUTES = [15, 30, 45, 60];
 const SLEEP_MAX_MINUTES = 1092;
+// The times the wake-up light's dialog offers, and the soonest the box takes
+const LIGHT_MINUTES = [10, 15, 20, 30];
+const LIGHT_MIN_MINUTES = 5;
 export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 // "HH:MM" from Home Assistant's time field, which adds seconds
 export const clock = (v) => (typeof v === "string" && /^\d{1,2}:\d{2}/.test(v) ? v.split(":").slice(0, 2).map((x) => x.padStart(2, "0")).join(":") : null);
@@ -817,6 +824,8 @@ ha-icon-button.fav-all.on { color: var(--primary-color); }
 .tracks .len { flex: none; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
 ha-icon-button.repeat.on { color: var(--primary-color); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 8px 0 4px; }
+/* Home Assistant sizes its buttons by this variable, 48 px unless set */
+.controls ha-icon-button { --ha-icon-button-size: 40px; }
 .ctl-gap { width: 12px; }
 .sleep-set { display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
 .sleep-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -825,6 +834,10 @@ ha-icon-button.repeat.on { color: var(--primary-color); }
 .sleep-free span { flex: 1 1 auto; }
 .sleep-own { flex: none; width: 72px; box-sizing: border-box; padding: 8px 10px; font: inherit; text-align: right; color: var(--primary-text-color);
   background: var(--secondary-background-color); border: 1px solid var(--divider-color); border-radius: 8px; }
+.light-now { display: flex; align-items: center; gap: 12px; color: var(--primary-text-color); }
+.light-now > ha-svg-icon { flex: none; color: var(--success-color); }
+ha-icon-button.light-open.on { color: var(--success-color); }
+.light-now .alarm-text { flex: 1 1 auto; }
 .sleep-own:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 1px; }
 .box-pic { width: 40px; height: 40px; object-fit: contain; flex: none; margin-right: 4px; }
 .box-pic.broken { display: none; }
@@ -1071,6 +1084,14 @@ export const BoxView = (Base) => class extends Base {
           // How long is chosen in a small dialog
           : iconButton("sleep", t.ctlSleepTitle, `class="sleep-open" data-act="sleepset:${esc(b.id)}"${busy ? " disabled" : ""}`);
       }
+      // The wake-up light of a box that rings alarms, set and changed in a small dialog;
+      // its icon says whether one is set
+      if (b.bedtime) {
+        const light = b.bedtime.wake_up_light;
+        const label = light ? fill(t.ctlLightAt, { t: this._lightWhen(light) }) : t.wakeUpLight;
+        html += iconButton(light ? "alarmCheck" : "alarmPlus", label,
+          `class="light-open${light ? " on" : ""}" aria-pressed="${!!light}" data-act="lightset:${esc(b.id)}"${busy ? " disabled" : ""}`);
+      }
       html += `</div>`;
       if (this._ctlError?.id === b.id) html += this._errHtml(this._error(this._ctlError.err));
       return html;
@@ -1179,6 +1200,72 @@ export const BoxView = (Base) => class extends Base {
       if (!input) return null;
       if (!input.reportValidity()) return null;
       return Number(input.value);
+    }
+
+    // The wake-up light of a box in Home Assistant's dialog inside `host`: the one set, a
+    // few times from now and a field for any other; it rings as the last one did.
+    // this._lightFor names the box it is open for
+    _renderLight(host, b) {
+      if (!host) return;
+      const t = this._t;
+      let dialog = host.firstElementChild;
+      // Gone with the box, or with a box that rings no alarms
+      if (!b || b.online !== true || !b.bedtime) {
+        this._lightFor = null;
+        if (dialog) dialog.open = false;
+        return;
+      }
+      if (!dialog) {
+        dialog = document.createElement("ha-dialog");
+        this._lightHtml = null;
+        dialog.addEventListener("closed", () => {
+          this._lightFor = null;
+          dialog.remove();
+        });
+        // Enter in the field sets it
+        dialog.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && e.target?.classList?.contains("light-own")) dialog.querySelector(".light-start")?.click();
+        });
+        host.append(dialog);
+      }
+      dialog.width = "small";
+      dialog.headerTitle = t.wakeUpLight;
+      dialog.headerSubtitle = b.name || b.id;
+      const light = b.bedtime.wake_up_light;
+      let html = `<div class="sleep-set">`;
+      if (light) {
+        const how = [this._toneName(light.tone), Number.isFinite(light.volume) ? `${this._fmt(light.volume)} %` : "",
+          light.morning_light ? t.f_alarm_morning_light : ""].filter(Boolean);
+        html += `<div class="light-now">${icon("alarmCheck")}<span class="alarm-text"><span>${esc(fill(t.lightAt, { t: this._lightWhen(light) }))}</span>` +
+          `${how.length ? `<span class="alarm-how">${esc(how.join(" · "))}</span>` : ""}</span>` +
+          iconButton("remove", t.lightClear, `class="light-clear" data-act="ctl:${esc(b.id)}:light_clear"`) + `</div>`;
+      }
+      html += `<div class="sleep-quick">${LIGHT_MINUTES.map((m) =>
+        `<ha-button appearance="filled" data-act="ctl:${esc(b.id)}:light:${m}">${esc(fill(t.wakeUpIn, { n: this._fmt(m) }))}</ha-button>`).join("")}</div>` +
+        `<div class="sleep-free"><label><span>${esc(t.lightOwn)}</span>` +
+        `<input class="sleep-own light-own" type="number" inputmode="numeric" min="${LIGHT_MIN_MINUTES}" max="${SLEEP_MAX_MINUTES}" step="1" required></label>` +
+        `<ha-button class="light-start" data-act="lightown:${esc(b.id)}">${esc(t.setWakeUpLight)}</ha-button></div>` +
+        `<div class="muted small">${esc(t.lightHint)}</div></div>`;
+      if (html !== this._lightHtml) {
+        this._lightHtml = html;
+        dialog.innerHTML = html;
+      }
+      dialog.open = true;
+    }
+
+    // The minutes typed into the wake-up light's field, as the sleep timer's
+    _lightOwn(host) {
+      const input = host?.querySelector(".light-own");
+      if (!input) return null;
+      if (!input.reportValidity()) return null;
+      return Number(input.value);
+    }
+
+    // When a wake-up light rings, short: the weekday only when it is not today
+    _lightWhen(light) {
+      const at = new Date(time(light.at));
+      const today = at.toDateString() === new Date().toDateString();
+      return at.toLocaleString(this._lang, { ...(today ? {} : { weekday: "short" }), hour: "2-digit", minute: "2-digit", ...timeOptions(this._hass) });
     }
 
     // While the favourites steer the figure on the box: a button that lets it play

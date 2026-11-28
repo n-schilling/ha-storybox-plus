@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Definir despertador luminoso",
-      "description": "Faz a caixa tocar uma vez em um horário próprio, com um toque, um volume e a luz do amanhecer, como o despertador luminoso do app. Um despertador luminoso anterior é substituído. Ele é armado assim que faltarem menos de 18 horas e a caixa estiver online. Ele precisa de um horário com pelo menos 5 minutos de antecedência; a caixa descarta um alarme mais próximo.",
+      "description": "Faz a caixa tocar uma vez em um horário próprio, com um toque, um volume e a luz do amanhecer, como o despertador luminoso do app. Um despertador luminoso anterior é substituído; o que for omitido toca como o último despertador luminoso da caixa. Ele é armado assim que faltarem menos de 18 horas e a caixa estiver online. Ele precisa de um horário com pelo menos 5 minutos de antecedência; a caixa descarta um alarme mais próximo.",
       "fields": {
         "time": {
           "name": "Horário",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Data e hora",
-          "description": "Uma data com horário, no fuso horário da caixa. Use isto ou o horário."
+          "description": "Uma data com horário, no fuso horário da caixa. Use o horário, a data e hora ou os minutos."
+        },
+        "minutes": {
+          "name": "Minutos",
+          "description": "Daqui a tantos minutos, pelo menos 5."
         },
         "tone": {
           "name": "Toque",

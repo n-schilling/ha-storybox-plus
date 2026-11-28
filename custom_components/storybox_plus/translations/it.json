@@ -266,7 +266,7 @@
     },
     "set_wake_up_light": {
       "name": "Imposta sveglia luminosa",
-      "description": "Fa suonare il box una volta a un orario scelto, con un suono, un volume e la luce dell'alba, come la sveglia luminosa dell'app. Una sveglia luminosa precedente viene sostituita. Viene attivata appena mancano meno di 18 ore e il box è online. Richiede un orario con almeno 5 minuti di anticipo; il box scarta una sveglia più vicina.",
+      "description": "Fa suonare il box una volta a un orario scelto, con un suono, un volume e la luce dell'alba, come la sveglia luminosa dell'app. Una sveglia luminosa precedente viene sostituita; ciò che manca suona come l'ultima sveglia luminosa del box. Viene attivata appena mancano meno di 18 ore e il box è online. Richiede un orario con almeno 5 minuti di anticipo; il box scarta una sveglia più vicina.",
       "fields": {
         "time": {
           "name": "Ora",
@@ -274,7 +274,11 @@
         },
         "datetime": {
           "name": "Data e ora",
-          "description": "Una data con orario, nel fuso orario del box. Usa questo oppure l'ora."
+          "description": "Una data con orario, nel fuso orario del box. Usa l'ora, la data e ora oppure i minuti."
+        },
+        "minutes": {
+          "name": "Minuti",
+          "description": "Tra questi minuti, almeno 5."
         },
         "tone": {
           "name": "Suono",

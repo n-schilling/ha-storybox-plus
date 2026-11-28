@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A button for the wake-up light in the player of a Toniebox 2, on the page and on the dashboard card, while the box is online. Its icon shows whether a wake-up light is set; its small dialog shows the one set with a button to clear it, and sets one in 10, 15, 20 or 30 minutes or any other number of minutes typed in, ringing as the box's last wake-up light did.
+- The action `storybox_plus.set_wake_up_light` takes `minutes` (5 to 1092 from now) in place of a time.
+
+### Changed
+
+- `storybox_plus.set_wake_up_light` rings with the tone, volume and sunrise light of the box's last wake-up light where they are left out, instead of Morning Glow at 100 % with the sunrise light.
+
+### Fixed
+
+- The buttons of the player are 40 px again, on the page and on the dashboard card at every width; Home Assistant 2026.11 sizes its buttons by another variable, so they had grown to 48 px and a full row broke onto a second line.
+
 ## [1.6.0] - 2026-11-28
 
 ### Added

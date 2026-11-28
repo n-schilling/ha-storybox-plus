@@ -108,6 +108,8 @@ ACTIONS = {
     "media_player.volume_down",
     "storybox_plus.set_sleep_timer",
     "storybox_plus.clear_sleep_timer",
+    "storybox_plus.set_wake_up_light",
+    "storybox_plus.clear_wake_up_light",
     "storybox_plus.set_favourite",
     "media_player.play_media",
 }

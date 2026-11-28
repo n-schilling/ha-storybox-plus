@@ -35,9 +35,17 @@ set_wake_up_light:
       example: "2026-12-24 07:30:00"
       selector:
         datetime:
+    minutes:
+      required: false
+      example: 15
+      selector:
+        number:
+          min: 5
+          max: 1092
+          unit_of_measurement: min
+          mode: box
     tone:
       required: false
-      default: morning_glow
       selector:
         select:
           translation_key: tone
@@ -49,7 +57,6 @@ set_wake_up_light:
             - good_morning_beat
     volume:
       required: false
-      default: 100
       selector:
         number:
           min: 0
@@ -57,7 +64,6 @@ set_wake_up_light:
           unit_of_measurement: "%"
     morning_light:
       required: false
-      default: true
       selector:
         boolean:
 
