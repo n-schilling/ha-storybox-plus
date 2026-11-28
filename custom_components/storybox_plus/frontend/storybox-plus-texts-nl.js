@@ -410,6 +410,7 @@ export default {
   "wakeUpLight": "Lichtwekker",
   "wakeUpLightHint": "Eén wekker op een eigen tijd, zoals de lichtwekker van de app: met een wektoon, een volume en het zonsopkomstlicht. Hij heeft een tijd minstens 5 minuten vooruit nodig. Home Assistant zet hem op de box zodra hij minder dan 18 uur weg is en de box online is; komt de box minder dan 5 minuten ervoor online, dan valt hij uit. Gaat de wekker van een bedtijd eerder af, dan wordt die eerst gezet en de lichtwekker daarna. Is hij afgegaan, dan is hij weg.",
   "noWakeUpLight": "Geen lichtwekker gezet.",
+  "wakeUpIn": "Over {n} min",
   "setWakeUpLight": "Zetten",
   "f_at": "Datum en tijd",
   "f_tone": "Wektoon",

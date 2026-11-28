@@ -7,7 +7,7 @@ from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import WebSocketGenerator
 
 from homeassistant.const import STATE_UNKNOWN
@@ -298,6 +298,58 @@ async def test_page_sets_and_clears_it(
     await client.send_json_auto_id({"type": f"{DOMAIN}/alarm/clear", "box_id": "nobox"})
     result = await client.receive_json()
     assert result["error"]["code"] == "unknown_box"
+
+
+async def test_shortcuts_ring_as_the_last_light(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+) -> None:
+    """In 15 or 30 minutes, on a whole minute, with the tone, volume and light of the last wake-up light."""
+    client = await _setup(hass, cloud, config_entry, freezer, ws=hass_ws_client, schedules=[])
+
+    async def shortcut(minutes: int) -> dict[str, Any]:
+        await client.send_json_auto_id(
+            {"type": f"{DOMAIN}/alarm/set", "box_id": BOX_ID, "in_minutes": minutes}
+        )
+        result = await client.receive_json()
+        assert result["success"], result
+        light: dict[str, Any] = result["result"]["bedtime"]["wake_up_light"]
+        return light
+
+    # Before any wake-up light: the app's defaults; 18:00 sharp plus 15 minutes
+    assert await shortcut(15) == {
+        "at": "2026-11-09T18:15:00+01:00",
+        "tone": "alarmLoop1.opus",
+        "volume": 100,
+        "morning_light": True,
+    }
+    await _set(hass, time="21:00", tone="wake_up_call", volume=35, morning_light=False)
+    freezer.tick(timedelta(seconds=20))
+    light = await shortcut(30)
+    # 18:00:20 is rounded up to the next whole minute
+    assert light["at"] == "2026-11-09T18:31:00+01:00"
+    assert (light["tone"], light["volume"], light["morning_light"]) == (
+        "alarmLoop4.opus",
+        35,
+        False,
+    )
+    # Kept for the next start, also once the light rang
+    await hass.async_block_till_done()
+    freezer.tick(timedelta(seconds=3))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    stored = hass_storage[f"{DOMAIN}.{config_entry.entry_id}.settings"]["data"]["light_alarm"]
+    assert stored == {BOX_ID: {"tone": "alarmLoop4.opus", "volume": 35, "morning_light": False}}
+
+    # Fewer than five minutes, or a time and minutes together, are refused
+    for msg in ({"in_minutes": 4}, {"in_minutes": 15, "at": "2026-11-10 07:00"}):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/alarm/set", "box_id": BOX_ID, **msg})
+        assert not (await client.receive_json())["success"]
 
 
 async def test_page_commands_need_an_admin(

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Shortcuts in the tab Wake-up light: In 15 min and In 30 min set the wake-up light that far ahead, on a whole minute, with the tone, volume and sunrise light of the box's last wake-up light (the app's defaults before the first).
+
 ## [1.5.1] - 2026-11-28
 
 ### Changed

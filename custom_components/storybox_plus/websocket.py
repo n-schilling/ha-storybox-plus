@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Coroutine
+from datetime import timedelta
 import logging
 import mimetypes
 from pathlib import Path
@@ -1112,11 +1113,18 @@ async def websocket_night_mode(
     {
         probatio.Required("type"): f"{DOMAIN}/alarm/set",
         probatio.Required("box_id"): str,
-        # The box's own time: "YYYY-MM-DDTHH:MM", as the schedules are local to the box
-        probatio.Required("at"): probatio.Match(r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$"),
-        probatio.Required("tone"): probatio.In(ALARM_TONES),
-        probatio.Required("volume"): probatio.All(int, probatio.Range(min=0, max=100)),
-        probatio.Required("morning_light"): bool,
+        # The box's own time: "YYYY-MM-DDTHH:MM", as the schedules are local to the box;
+        # or that many minutes from now (the page's shortcuts)
+        probatio.Exclusive("at", "when"): probatio.Match(
+            r"^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2})?$"
+        ),
+        probatio.Exclusive("in_minutes", "when"): probatio.All(
+            int, probatio.Range(min=5, max=SLEEP_TIMER_MAX_MINUTES)
+        ),
+        # Left out: as the box's last wake-up light rang
+        probatio.Optional("tone"): probatio.In(ALARM_TONES),
+        probatio.Optional("volume"): probatio.All(int, probatio.Range(min=0, max=100)),
+        probatio.Optional("morning_light"): bool,
     }
 )
 @async_response
@@ -1130,12 +1138,25 @@ async def websocket_set_wake_up_light(
         return
     coordinator = entry.runtime_data.coordinator
     box = coordinator.data.boxes[msg["box_id"]].box
-    local = dt_util.parse_datetime(msg["at"])
-    if local is None:
-        connection.send_error(msg["id"], "invalid_format", "No valid time")
-        return
-    at = local.replace(tzinfo=coordinator.now_at(box).tzinfo)
-    alarm = Alarm(msg["tone"], msg["volume"], msg["morning_light"])
+    if "in_minutes" in msg:
+        # On a whole minute, never sooner than asked
+        now = dt_util.utcnow()
+        start = now.replace(second=0, microsecond=0)
+        if start < now:
+            start += timedelta(minutes=1)
+        at = start + timedelta(minutes=msg["in_minutes"])
+    else:
+        local = dt_util.parse_datetime(msg.get("at") or "")
+        if local is None:
+            connection.send_error(msg["id"], "invalid_format", "No valid time")
+            return
+        at = local.replace(tzinfo=coordinator.now_at(box).tzinfo)
+    last = coordinator.preferences.light_alarm(box.id)
+    alarm = Alarm(
+        msg.get("tone", last.tone),
+        msg.get("volume", last.volume),
+        msg.get("morning_light", last.morning_light),
+    )
     await _answer_with_box(
         connection, msg, entry, coordinator.async_set_wake_up_light(box.id, at, alarm)
     )

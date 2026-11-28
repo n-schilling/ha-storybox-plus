@@ -410,6 +410,7 @@ export default {
   "wakeUpLight": "Réveil lumineux",
   "wakeUpLightHint": "Une alarme à une heure choisie, comme le réveil lumineux de l'application : avec une sonnerie, un volume et la lumière du lever du soleil. Elle demande une heure au moins 5 minutes à l'avance. Home Assistant la règle sur la boîte dès qu'elle est à moins de 18 heures et que la boîte est en ligne ; une boîte en ligne moins de 5 minutes avant la manque. Si le réveil d'un coucher sonne plus tôt, celui-ci est réglé d'abord, le réveil lumineux ensuite. Une fois sonné, il disparaît.",
   "noWakeUpLight": "Aucun réveil lumineux réglé.",
+  "wakeUpIn": "Dans {n} min",
   "setWakeUpLight": "Régler",
   "f_at": "Date et heure",
   "f_tone": "Sonnerie",

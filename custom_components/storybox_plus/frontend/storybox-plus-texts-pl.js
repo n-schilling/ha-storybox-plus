@@ -410,6 +410,7 @@ export default {
   "wakeUpLight": "Budzik świetlny",
   "wakeUpLightHint": "Jeden budzik o wybranej godzinie, jak budzik świetlny w aplikacji: z dźwiękiem, głośnością i światłem wschodu słońca. Wymaga godziny co najmniej 5 minut naprzód. Home Assistant nastawia go na boxie, gdy zostanie mniej niż 18 godzin, a box jest online; jeśli box połączy się później niż 5 minut przed, budzik przepada. Jeśli budzik pory snu zadzwoni wcześniej, najpierw nastawiany jest on, a budzik świetlny po nim. Po zadzwonieniu znika.",
   "noWakeUpLight": "Brak nastawionego budzika świetlnego.",
+  "wakeUpIn": "Za {n} min",
   "setWakeUpLight": "Nastaw",
   "f_at": "Data i godzina",
   "f_tone": "Dźwięk",

@@ -37,7 +37,7 @@ The next alarm on a box's card, set on the box, and the same box while its alarm
 
 The wake-up light of a Toniebox 2 in its own tab, set on the box:
 
-<img src="screenshots/wake-up-light.png" alt="The tab Wake-up light of a Toniebox 2: one row with the date and time, an alarm mark, and below it Morning Glow, 60 percent, sunrise light, set on the box; a pencil to change it" width="400">
+<img src="screenshots/wake-up-light.png" alt="The tab Wake-up light of a Toniebox 2: one row with the date and time, an alarm mark, and below it Morning Glow, 60 percent, sunrise light, set on the box; a pencil to change it, and the buttons In 15 min and In 30 min" width="400">
 
 A new bedtime with its days, times and alarm:
 

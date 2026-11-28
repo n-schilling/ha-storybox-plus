@@ -410,6 +410,7 @@ export default {
   "wakeUpLight": "Despertador luminoso",
   "wakeUpLightHint": "Um alarme em um horário próprio, como o despertador luminoso do app: com um toque, um volume e a luz do amanhecer. Ele precisa de um horário com pelo menos 5 minutos de antecedência. O Home Assistant o arma na caixa assim que faltarem menos de 18 horas e a caixa estiver online; se a caixa ficar online menos de 5 minutos antes, ele é perdido. Se o alarme de uma hora de dormir tocar antes, ele é armado primeiro e o despertador luminoso depois. Depois de tocar, ele some.",
   "noWakeUpLight": "Nenhum despertador luminoso definido.",
+  "wakeUpIn": "Em {n} min",
   "setWakeUpLight": "Definir",
   "f_at": "Data e hora",
   "f_tone": "Toque",

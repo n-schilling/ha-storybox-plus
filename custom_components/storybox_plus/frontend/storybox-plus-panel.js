@@ -60,6 +60,8 @@ if (!customElements.get("storybox-plus-panel")) {
   // How the favourites of a figure play on a Toniebox 2
   const FAV_MODES = ["first", "random", "only", "bedtime", "off"];
   // How long listening sums are kept (days, 0: all) and the bounds of the file size from the app (MB)
+  // The shortcuts of the wake-up light: minutes from now
+  const QUICK_LIGHT = [15, 30];
   const ANALYTICS_DAYS = ["365", "730", "1825", "0"];
   const FETCH_MB = [10, 2000];
   // The choice of the engine's own default voice; a select shows an empty value as none
@@ -911,7 +913,7 @@ if (!customElements.get("storybox-plus-panel")) {
           break;
       }
       if (/^s(add|edit|save|cancel|del|delok|delno|on)$/.test(verb)) this._scheduleAction(verb, arg);
-      else if (/^l(edit|save|cancel|del)$/.test(verb)) this._lightAction(verb, arg);
+      else if (/^l(edit|save|cancel|del|quick)$/.test(verb)) this._lightAction(verb, arg);
       else this._chapterAction(verb, arg);
     }
 
@@ -1440,7 +1442,11 @@ if (!customElements.get("storybox-plus-panel")) {
           `<div class="text"><span class="headline">${esc(when)} <span class="alarm-mark">${icon("alarm")}</span></span>` +
           `<span class="supporting">${esc(facts.join(" · "))}</span></div>${icon("pencil")}</div></div>`;
       } else rows = `<div class="item muted">${esc(t.noWakeUpLight)}</div>`;
-      const actions = editing || light || this._sched ? "" : this._btn(`ledit:${b.id}`, t.setWakeUpLight, "plus");
+      // Shortcuts ring as the last wake-up light did; a light set replaces the one there
+      const busy = this._lightBusy === b.id;
+      const actions = editing || this._sched ? "" :
+        QUICK_LIGHT.map((m) => this._btn(`lquick:${b.id}:${m}`, fill(t.wakeUpIn, { n: this._fmt(m) }), "alarmPlus", { disabled: busy })).join("") +
+        (light ? "" : this._btn(`ledit:${b.id}`, t.setWakeUpLight, "plus", { disabled: busy }));
       return this._section(t.wakeUpLight, rows, { help: t.wakeUpLightHint, cls: "list", actions });
     }
 
@@ -1476,6 +1482,9 @@ if (!customElements.get("storybox-plus-panel")) {
             data: { at, tone: light?.tone ?? TONES[0], volume: light?.volume ?? 100, morning_light: light?.morning_light ?? true } };
           break;
         }
+        case "lquick":
+          this._quickLight(arg);
+          return;
         case "lcancel":
           if (edit?.saving) return;
           this._light = null;
@@ -1489,6 +1498,18 @@ if (!customElements.get("storybox-plus-panel")) {
         default:
           return;
       }
+      this._render();
+    }
+
+    // A wake-up light that many minutes from now, ringing as the last one did
+    async _quickLight(arg) {
+      const [box, minutes] = String(arg).split(":");
+      if (!this._hass || this._lightBusy || this._light || this._sched) return;
+      this._lightBusy = box;
+      this._note = null;
+      this._render();
+      await this._sendSchedule({ type: "storybox_plus/alarm/set", box_id: box, in_minutes: Number(minutes) });
+      this._lightBusy = null;
       this._render();
     }
 

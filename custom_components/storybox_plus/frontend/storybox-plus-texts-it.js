@@ -410,6 +410,7 @@ export default {
   "wakeUpLight": "Sveglia luminosa",
   "wakeUpLightHint": "Una sveglia a un orario scelto, come la sveglia luminosa dell'app: con un suono, un volume e la luce dell'alba. Richiede un orario con almeno 5 minuti di anticipo. Home Assistant la imposta sul box appena mancano meno di 18 ore e il box è online; se il box va online meno di 5 minuti prima, la perde. Se la sveglia di un'ora della nanna suona prima, viene impostata prima quella e la sveglia luminosa dopo. Una volta suonata, sparisce.",
   "noWakeUpLight": "Nessuna sveglia luminosa impostata.",
+  "wakeUpIn": "Tra {n} min",
   "setWakeUpLight": "Imposta",
   "f_at": "Data e ora",
   "f_tone": "Suono",

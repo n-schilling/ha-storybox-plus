@@ -410,6 +410,7 @@ export default {
   "wakeUpLight": "Despertador de luz",
   "wakeUpLightHint": "Una alarma a una hora propia, como el despertador de luz de la app: con un tono, un volumen y la luz de amanecer. Necesita una hora con al menos 5 minutos de antelación. Home Assistant la pone en la caja en cuanto falten menos de 18 horas y la caja esté en línea; si la caja se conecta menos de 5 minutos antes, se pierde. Si la alarma de una hora de dormir suena antes, se pone esa primero y el despertador de luz después. Una vez que ha sonado, desaparece.",
   "noWakeUpLight": "Ningún despertador de luz puesto.",
+  "wakeUpIn": "En {n} min",
   "setWakeUpLight": "Poner",
   "f_at": "Fecha y hora",
   "f_tone": "Tono",

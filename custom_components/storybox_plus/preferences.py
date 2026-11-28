@@ -38,6 +38,9 @@ Three preferences, each per account:
 - wake_up_light (none by default): per Toniebox 2 the one alarm at a time of
   its own (the app's "Lichtwecker") with its tone, volume and morning light;
   forgotten once its time has passed (see bedtime).
+- light_alarm (the app's defaults): per Toniebox 2 the tone, volume and
+  morning light of the last wake-up light set; the shortcuts "in 15 minutes"
+  and "in 30 minutes" ring with them.
 
 The figures that were already in the account when the integration first ran
 count as known: whether they are locked stays as it was.
@@ -96,6 +99,7 @@ class Preferences:
         self._presence_lag: dict[str, int] = {}
         # box_id -> the wake-up light
         self.wake_up_light: dict[str, OneTimeAlarm] = {}
+        self._light_alarm: dict[str, Alarm] = {}
         self._known: set[str] = set()
         # None until the figures of the first run were taken as known
         self._started = False
@@ -162,6 +166,11 @@ class Preferences:
                 box: light
                 for box, item in lights.items()
                 if (light := _read_light(item)) is not None
+            }
+        alarms = raw.get("light_alarm")
+        if isinstance(alarms, dict):
+            self._light_alarm = {
+                box: alarm for box, item in alarms.items() if (alarm := _read_alarm(item))
             }
         known = raw.get("known")
         if isinstance(known, list):
@@ -255,7 +264,12 @@ class Preferences:
                 return
         else:
             self.wake_up_light[box_id] = light
+            self._light_alarm[box_id] = light.alarm
         self._store.async_delay_save(self._data, 2)
+
+    def light_alarm(self, box_id: str) -> Alarm:
+        """Return how the last wake-up light of a box rang; the app's defaults before the first."""
+        return self._light_alarm.get(box_id, Alarm())
 
     def presence_lag(self, box_id: str) -> int:
         """Return the minutes taken off each stretch of active time of a Toniebox 1."""
@@ -323,6 +337,14 @@ class Preferences:
                 }
                 for box, light in self.wake_up_light.items()
             },
+            "light_alarm": {
+                box: {
+                    "tone": alarm.tone,
+                    "volume": alarm.volume,
+                    "morning_light": alarm.morning_light,
+                }
+                for box, alarm in self._light_alarm.items()
+            },
             "known": sorted(self._known),
         }
 
@@ -332,15 +354,23 @@ def _read_light(item: Any) -> OneTimeAlarm | None:
     if not isinstance(item, dict):
         return None
     at = dt_util.parse_datetime(str(item.get("at", "")))
+    alarm = _read_alarm(item)
+    if not isinstance(at, datetime) or at.tzinfo is None or alarm is None:
+        return None
+    return OneTimeAlarm(at, alarm)
+
+
+def _read_alarm(item: Any) -> Alarm | None:
+    """Read a stored tone, volume and morning light; anything odd is dropped."""
+    if not isinstance(item, dict):
+        return None
     volume = item.get("volume")
     if (
-        not isinstance(at, datetime)
-        or at.tzinfo is None
-        or item.get("tone") not in ALARM_TONES
+        item.get("tone") not in ALARM_TONES
         or not isinstance(volume, int)
         or isinstance(volume, bool)
         or not 0 <= volume <= 100
         or not isinstance(item.get("morning_light"), bool)
     ):
         return None
-    return OneTimeAlarm(at, Alarm(item["tone"], volume, item["morning_light"]))
+    return Alarm(item["tone"], volume, item["morning_light"])

@@ -253,6 +253,7 @@ async def test_stores(
                 "voice",
                 "voice_language",
                 "wake_up_light",
+                "light_alarm",
             },
         ),
         "shuffle": (1, {"last", "tonies"}),

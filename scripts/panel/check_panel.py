@@ -979,6 +979,14 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await page.keyboard.press("Enter")
         await page.locator(f"{PANEL} ha-button[data-act=ldel]").click()
         await _until(lambda: light_is(None), "the wake-up light cleared")
+        # A shortcut sets one in 15 minutes, ringing as the last one did (60 %)
+        await card.locator("ha-button[data-act$=':15']", has_text="In 15 min").click()
+        await _until(lambda: light_is(60), "the wake-up light in 15 minutes")
+        await _until(lambda: _has_text(card, "60 %"), "the shortcut's row")
+        await row.focus()
+        await page.keyboard.press("Enter")
+        await page.locator(f"{PANEL} ha-button[data-act=ldel]").click()
+        await _until(lambda: light_is(None), "the shortcut's light cleared")
 
     await checks.run("wake-up light: set through the form, shown, cleared", wake_up_light)
 
