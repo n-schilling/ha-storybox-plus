@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-11-28
+
 ### Changed
 
 - The wake-up light has a tab of its own on a box's page, beside the bedtimes, instead of a section above them; its row says whether the box carries it already.
