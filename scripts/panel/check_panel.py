@@ -2103,7 +2103,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                 }"""
             )
             expect(without == [True, None], f"the light's button without an alarm: {without}")
-            slim =user.locator("storybox-plus-card ha-card").nth(1)
+            slim = user.locator("storybox-plus-card ha-card").nth(1)
             await slim.locator(".card-header").wait_for()
             slim_text = await slim.inner_text()
             expect("Next alarm" not in slim_text and "The Clever Fox" in slim_text, slim_text)
