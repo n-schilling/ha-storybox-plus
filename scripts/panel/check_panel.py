@@ -1153,7 +1153,11 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         if shots is not None:
             await page.wait_for_timeout(600)
             await page.screenshot(path=str(shots / "suggest.png"))
-        await page.keyboard.press("Escape")
+        # The figure suggested opens its page; the dialog closes
+        suggested = (await name.inner_text()).strip()
+        await page.locator(f"{PANEL} #suggest .sgg-figure[role=button]").click()
+        await page.wait_for_url("**/figures/list?key=*")
+        await _until(lambda: _named(page, suggested), "the suggested figure's page")
         await _until(lambda: _gone(name), "the dialog closed")
 
     await checks.run("figures: filters by genre, age and language, and a suggestion", suggestion)

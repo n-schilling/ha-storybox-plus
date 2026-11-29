@@ -819,7 +819,12 @@ if (!customElements.get("storybox-plus-panel")) {
         case "sgg":
           // The dice above the figures opens the suggestion with the list's filters
           if (arg === "open") this._suggestOpen({ genres: this._fGenres, age: this._fAge, languages: this._fLanguages });
-          else if (arg === "copy" && this._sgg) {
+          else if (arg.startsWith("fig:")) {
+            // The figure suggested opens on its own page; the dialog closes
+            this._sgg = null;
+            this._renderSuggest();
+            this._go(`figures/list?key=${encodeURIComponent(arg.slice(4))}`);
+          } else if (arg === "copy" && this._sgg) {
             // Copied, the dialog gives way to the page's confirmation
             const yaml = this._suggestYaml(this._sgg);
             this._sgg = null;

@@ -839,6 +839,8 @@ ha-icon-button.repeat.on { color: var(--primary-color); }
 .sgg { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
 .sgg-figure { display: flex; gap: 16px; align-items: center; }
 .sgg-figure img { width: 96px; height: 96px; object-fit: contain; flex: none; }
+.sgg-figure[role=button] { cursor: pointer; border-radius: 12px; margin: -8px; padding: 8px; outline: none; }
+.sgg-figure[role=button]:hover, .sgg-figure[role=button]:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
 .sgg-name { font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
 .sgg-none { padding: 8px 0; }
 .sgg-group { display: flex; flex-direction: column; gap: 4px; }
@@ -1211,7 +1213,9 @@ export const BoxView = (Base) => class extends Base {
       if (f) {
         const src = safeUrl(f.image_url);
         const facts = [f.genre_title, Number.isFinite(f.min_age) ? fill(t.sggFrom, { n: this._fmt(f.min_age) }) : "", f.language ? this._langName(f.language) : ""].filter(Boolean);
-        html += `<div class="sgg-figure">${src ? `<img src="${esc(src)}" alt="">` : ""}<div class="sgg-text">` +
+        // On the page the figure opens; the dashboard card has no such page
+        const open = this._suggestYaml ? ` role="button" tabindex="0" data-act="sgg:fig:${esc(f.id)}" title="${esc(t.openFigure)}"` : "";
+        html += `<div class="sgg-figure"${open}>${src ? `<img src="${esc(src)}" alt="">` : ""}<div class="sgg-text">` +
           `<div class="sgg-name">${esc(f.name)}</div>${f.series && f.series !== f.name ? `<div class="muted">${esc(f.series)}</div>` : ""}` +
           `<div class="muted small">${esc(facts.join(" · "))}</div></div></div>`;
       } else if (f === null) html += `<div class="sgg-none">${esc(t.sggNone)}</div>`;
