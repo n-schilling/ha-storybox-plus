@@ -191,6 +191,13 @@ def _tonie_dict(
         "on_box": on_box,
         "favourites": favourites,
         "volume": volume,
+        # Bought figures only: genre (key and title) and the age it is meant from
+        "genre": (
+            {"key": tonie.genre_key, "title": tonie.genre_title or tonie.genre_key}
+            if tonie.genre_key
+            else None
+        ),
+        "min_age": tonie.min_age,
     }
 
 

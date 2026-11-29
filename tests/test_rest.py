@@ -397,6 +397,8 @@ def test_shape_names_types_and_sizes_only() -> None:
         "series": "dict['name']",
         "chapters": "list[2]",
         "secondsPresent": 500,
+        "minAge": 3,
+        "genre": "dict['key', 'title']",
     }
     assert _shape({"count": 3, "ratio": 1.5, "language": "de", "lock": True, "b": {}}) == {
         "count": 3,

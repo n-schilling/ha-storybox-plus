@@ -58,6 +58,9 @@
     },
     "play_favourite": {
       "service": "mdi:star-circle"
+    },
+    "suggest_figure": {
+      "service": "mdi:dice-5"
     }
   }
 }

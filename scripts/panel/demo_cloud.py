@@ -27,6 +27,16 @@ KIDS_BOX = "box-kids"
 KIDS_MAC = "0A0B0C0D0E01"
 LIVING_BOX = "box-living"
 
+# Per bought figure its genre (key, title) and minimum age, as the library names them
+GENRES = {
+    "fig-fox": ("audio-play", "Audio play", 3),
+    "fig-moon": ("music", "Music", 0),
+    "fig-dragon": ("audio-play-songs", "Audio play with songs", 4),
+    "fig-sea": ("audio-book", "Audiobook", 5),
+    "fig-garden": ("audio-play-educational", "Knowledge", 3),
+    "fig-grandma": ("audio-play", "Audio play", 2),
+}
+
 # id, name, series, chapter titles with seconds, language
 BOUGHT = [
     (
@@ -212,6 +222,9 @@ def install() -> None:
             # The bought figures are locked to the household, as in the real cloud
             locked=True,
             chapters=bought_chapters(items),
+            genre_key=GENRES[figure_id][0],
+            genre_title=GENRES[figure_id][1],
+            min_age=GENRES[figure_id][2],
         )
         for figure_id, name, series, items, language in BOUGHT
     ]
@@ -245,13 +258,14 @@ def install() -> None:
     }
     # Every night an alarm the box's timer reaches, so it is armed whenever the checks run:
     # 6:30 in the morning when that is close enough, else about ten hours from the start;
-    # at the weekend a later wake-up, switched off
+    # at the weekend a later wake-up, switched off. It is at least two hours away, so a
+    # wake-up light the checks set an hour ahead always rings first
     zone = "Europe/Berlin"
     now_there = datetime.now(ZoneInfo(zone))
     wake = now_there.replace(hour=6, minute=30, second=0, microsecond=0)
     if wake <= now_there:
         wake += timedelta(days=1)
-    if wake - now_there > timedelta(hours=17):
+    if not timedelta(hours=2) <= wake - now_there <= timedelta(hours=17):
         wake = now_there + timedelta(hours=10)
         wake -= timedelta(minutes=wake.minute % 5)
     schedules: dict[str, BedtimeSchedule] = {

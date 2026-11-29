@@ -32,3 +32,9 @@ scripts/deploy.sh <ssh-host>
 ```
 
 The page shows the version and that commit at the bottom; `-dirty` marks files that differ from it.
+
+To see which genres, minimum ages and languages the bought figures of an account carry, `scripts/library_values.py` signs in once (e-mail and password asked for in the terminal, not stored; no offline token, so Home Assistant's login stays as it is), reads the library and prints each value with how many figures carry it. `--out file.json` also writes every figure with its values; that file holds titles and IDs of the account, keep it private. Standard library only:
+
+```bash
+python3 scripts/library_values.py
+```

@@ -449,6 +449,24 @@
           "description": "Inclinar la caja avanza o retrocede la reproducción."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Sugerir una figura",
+      "description": "Elige al azar una figura comprada que encaje con el género, la edad y el idioma indicados, sin las figuras que están en una caja, las bloqueadas ni las que agotaron su límite de escucha. Responde también con los géneros, edades e idiomas de la colección.",
+      "fields": {
+        "genre": {
+          "name": "Géneros",
+          "description": "Claves de género tal como las nombran las opciones de la respuesta (audio-play, music …); vacío: todos."
+        },
+        "age": {
+          "name": "Edad",
+          "description": "La edad del niño: encaja toda figura pensada a partir de esa edad o menor; vacío: todas."
+        },
+        "language": {
+          "name": "Idiomas",
+          "description": "Códigos de idioma tal como los nombran las opciones de la respuesta (de-DE, en-GB …); vacío: todos."
+        }
+      }
     }
   },
   "selector": {

@@ -174,13 +174,17 @@ def content_tonie(
         "series": {"name": TONIE_SERIES},
         "chapters": chapters,
         "secondsPresent": seconds_present,
+        "minAge": 3,
+        "genre": {"key": "audio-play", "title": "Hörspiel"},
     }
 
 
 def connection_node(node: dict[str, Any]) -> dict[str, Any]:
     """Return a figure as the older connection query myContentTonies lists it: no chapters."""
     return {
-        k: v for k, v in node.items() if k not in ("chapters", "secondsPresent", "languageUnicode")
+        k: v
+        for k, v in node.items()
+        if k not in ("chapters", "secondsPresent", "languageUnicode", "minAge", "genre")
     }
 
 

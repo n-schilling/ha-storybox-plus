@@ -449,6 +449,24 @@
           "description": "Incliner la boîte fait avancer ou reculer la lecture."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Suggérer une figurine",
+      "description": "Choisit au hasard une figurine achetée qui correspond au genre, à l'âge et à la langue indiqués, sans les figurines posées sur une boîte, bloquées ou dont la limite d'écoute est épuisée. Répond aussi avec les genres, âges et langues de la collection.",
+      "fields": {
+        "genre": {
+          "name": "Genres",
+          "description": "Clés de genre telles que les choix de la réponse les nomment (audio-play, music …) ; vide : tous."
+        },
+        "age": {
+          "name": "Âge",
+          "description": "L'âge de l'enfant : toute figurine prévue à partir de cet âge ou plus jeune convient ; vide : tous."
+        },
+        "language": {
+          "name": "Langues",
+          "description": "Codes de langue tels que les choix de la réponse les nomment (de-DE, en-GB …) ; vide : toutes."
+        }
+      }
     }
   },
   "selector": {

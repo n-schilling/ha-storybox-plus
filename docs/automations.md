@@ -146,6 +146,31 @@ The media player takes play, pause, volume (13 levels), next and previous chapte
 
 All target the media player of a Toniebox 2 and may be called by every user. While an alarm is due (a bedtime's or the wake-up light), the two of the sleep timer and turning the media player off are refused, because each would replace the alarm.
 
+The suggestion of a figure is for every user too, and has no target:
+
+| Action | Fields | Description |
+|---|---|---|
+| `storybox_plus.suggest_figure` | optional `genre` (one or more genre keys), `age` (the child's age: every figure meant for it or younger fits), `language` (one or more language codes); left out: any | answers (response only) with `figure` (`id`, `name`, `series`, `genre`, `genre_title`, `min_age`, `language`, `image_url`; null when none fits), `matches` (how many fit) and `choices`: the `genres` (`key`, `title`, `count`), `ages` (`age`, `count`) and `languages` (`language`, `count`) the bought figures of the accounts carry. One figure at random among the fitting ones, each with the same chance; figures on a box, blocked ones and those whose listening limit is used up are left out |
+
+For example, an announcement on a speaker in the afternoon:
+
+```yaml
+actions:
+  - action: storybox_plus.suggest_figure
+    data:
+      age: 3
+      language: de-DE
+    response_variable: idea
+  - if: "{{ idea.figure is not none }}"
+    then:
+      - action: tts.speak
+        target:
+          entity_id: tts.piper
+        data:
+          media_player_entity_id: media_player.kids_room
+          message: "How about {{ idea.figure.name }}?"
+```
+
 #### Actions for automations
 
 > [!NOTE]
@@ -160,7 +185,7 @@ They are for administrators; automations and scripts may call them. Figures have
 | `storybox_plus.shuffle_chapters` | `figure` | puts the chapters of a creative figure (at least two) into a new random order |
 | `storybox_plus.set_box_settings` | target: the media player of one or more Tonieboxes 2; any of `max_volume`, `max_headphone_volume`, `bedtime_max_volume`, `bedtime_max_headphone_volume` (1 to 100), `lightring_brightness`, `bedtime_lightring_brightness` (0 to 100), `skipping_enabled`, `skipping_direction` (`left`, `right`), `scrubbing_enabled` | changes the settings given, as the save button on the page does; the others stay. The box takes them when it is online; the page's note that the box waits ends as soon as it reports them taken |
 
-The page offers these as ready-made snippets: a figure and a Toniebox 2 have a view **Automations** with automations that already carry the figure's ID and the boxes' entities (a figure placed starts a sleep timer, repeats, pauses late in the evening or writes a note; for a creative figure also a greeting every evening, shuffling every morning and tidying up every week; for a box quieter evenings, a sleep timer every evening and a note when the battery runs low). Each is copied with one button; **New automation** opens Home Assistant's editor, where it is pasted with **Edit in YAML**. Home Assistant gives an integration no way to open its editor with content, so the snippet goes through the clipboard, and nothing runs before the automation is saved.
+The page offers these as ready-made snippets: a figure and a Toniebox 2 have a view **Automations** with automations that already carry the figure's ID and the boxes' entities (a figure placed starts a sleep timer, repeats, pauses late in the evening or writes a note; for a creative figure also a greeting every evening, shuffling every morning and tidying up every week; for a box quieter evenings, a sleep timer every evening, the next figure suggested once one is taken off, and a note when the battery runs low). The dialog that suggests a figure copies its choice of genre, age and language as an automation too: a suggestion every afternoon. Each is copied with one button; **New automation** opens Home Assistant's editor, where it is pasted with **Edit in YAML**. Home Assistant gives an integration no way to open its editor with content, so the snippet goes through the clipboard, and nothing runs before the automation is saved.
 
 A refused call says why: an unknown or ambiguous figure, a figure that is no creative one, a Tune lying on it, a text without a voice, a link without the Media Fetcher app, media that cannot be read, a setting the box does not have.
 
@@ -171,7 +196,7 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | Command | Parameters |
 |---|---|
 | `storybox_plus/overview` | none; boxes with their live state, the version, and per account the Piper entity that speaks while none is chosen (`speech_auto`) |
-| `storybox_plus/library` | none; households and figures with chapters and favourites, the bought Tunes, whether links can be fetched and whether a voice can speak |
+| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, the bought Tunes, whether links can be fetched and whether a voice can speak |
 | `storybox_plus/analytics` | `days` (or none for all), `limit` |
 | `storybox_plus/chapters/arrange` | `tonie_id`, `chapters` (IDs in the new order; the rest is removed), optional `titles` (chapter ID → new name) |
 | `storybox_plus/chapters/add_text` | `tonie_id`, `text` (up to 5000 characters), optional `title` (else the first words); the account's voice speaks it |

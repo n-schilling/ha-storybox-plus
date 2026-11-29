@@ -298,6 +298,8 @@ async def test_library(
         "shuffle_on_swap": False,
         "blocked": False,
         "limit": None,
+        "genre": {"key": "audio-play", "title": "Hörspiel"},
+        "min_age": 3,
     }
     creative = tonies[1]
     assert creative["id"] == CREATIVE_ID

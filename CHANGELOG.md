@@ -10,6 +10,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- A figure suggested at random by genre, age and language: a dice on the page above the figures and on the dashboard card (`show_suggest`), and the action `storybox_plus.suggest_figure` for every user. The values to choose from come from the account's own figures.
+- The figure list filters bought figures by genre, age (for a child of that age) and language.
+- The library reads each bought figure's genre and minimum age; a figure's head on the page names its kind, genre, age and language.
+- Ready-made automations with the suggestion: the next figure suggested once one is taken off a Toniebox 2, and the dialog's choice copied as a suggestion every afternoon.
 - Blocked figures: a figure blocked on its page entry is paused on a Toniebox 2 as soon as it plays.
 - Listening limits per figure and per Toniebox 2, at most so many minutes per day or per 7 days: once used up, the box is paused, right when the time runs out and whenever it is started again, until the span has moved on. The page shows how much is used and why a box is paused. A limit counts with the listening times.
 

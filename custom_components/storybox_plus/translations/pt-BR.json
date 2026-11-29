@@ -449,6 +449,24 @@
           "description": "Inclinar a caixa avança ou volta a reprodução."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Sugerir um Tonie",
+      "description": "Escolhe ao acaso um Tonie comprado que combine com o gênero, a idade e o idioma, deixando de fora os que estão numa caixa, os bloqueados e os com limite esgotado. Responde também com os gêneros, idades e idiomas da coleção.",
+      "fields": {
+        "genre": {
+          "name": "Gêneros",
+          "description": "Chaves de gênero como as opções da resposta as nomeiam (audio-play, music …); vazio: todos."
+        },
+        "age": {
+          "name": "Idade",
+          "description": "A idade da criança: serve todo Tonie a partir dessa idade ou mais novo; vazio: todos."
+        },
+        "language": {
+          "name": "Idiomas",
+          "description": "Códigos de idioma como as opções da resposta os nomeiam (de-DE, en-GB …); vazio: todos."
+        }
+      }
     }
   },
   "selector": {

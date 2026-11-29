@@ -11,6 +11,7 @@ What it is for, for example:
 - bedtimes with an alarm that rings on the chosen days: Home Assistant sets it on the box every evening, which the app does only once;
 - a wake-up light as in the app, also some minutes from now right from the player, and a sensor that says when the alarm rings;
 - favourite chapters: a figure starts with the chapters everybody loves, or plays only those;
+- a figure suggested at random by genre, age and language, on the page, the dashboard card and for automations; the figure list filters by them too;
 - figures blocked, and listening limits per figure and per Toniebox 2 (per day or per 7 days): the box is paused once one is used up;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
 - the settings of a box, such as its name, maximum volume, light ring and tapping, changed on the page;

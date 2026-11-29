@@ -168,6 +168,7 @@ async def test_actions_and_websocket_commands(
         "remove_chapters",
         "shuffle_chapters",
         "set_box_settings",
+        "suggest_figure",
         "set_wake_up_light",
         "clear_wake_up_light",
     }

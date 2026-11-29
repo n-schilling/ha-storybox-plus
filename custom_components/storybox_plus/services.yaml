@@ -226,3 +226,25 @@ set_box_settings:
       required: false
       selector:
         boolean:
+suggest_figure:
+  fields:
+    genre:
+      required: false
+      example: audio-play
+      selector:
+        text:
+          multiple: true
+    age:
+      required: false
+      example: 3
+      selector:
+        number:
+          min: 0
+          max: 99
+          mode: box
+    language:
+      required: false
+      example: de-DE
+      selector:
+        text:
+          multiple: true

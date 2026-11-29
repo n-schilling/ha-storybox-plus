@@ -963,6 +963,11 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         expect(await volume.input_value() == "100", await volume.input_value())
         await volume.fill("60")
         await page.wait_for_timeout(300)
+        # An hour ahead in the box's time: before the demo's own nightly alarm, so this one is
+        # the next and the box carries it. The form's default (tomorrow 6:30) comes after that
+        # alarm for part of the day. Home Assistant's date and time picker is set as it sets itself
+        at = (datetime.now(TIME_ZONE) + timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+        await page.locator(PANEL).evaluate("(el, at) => { el._light.data.at = at; }", at)
         await page.locator(f"{PANEL} ha-button[data-act=lsave]").click()
 
         async def light_is(volume: int | None) -> bool:
@@ -1115,6 +1120,43 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await _until(lambda: _text_is(count, "8 figures"), "all figures again")
 
     await checks.run("figures: search over chapters and the kind filter", figures_filter)
+
+    async def suggestion() -> None:
+        # Genre, age and language from the figures themselves; the dice suggests a free one
+        await _goto(page, instance, "figures/list", ".item")
+        await _until(
+            lambda: _count_is(page.locator(f"{PANEL} .filters.more .haform"), 3),
+            "the filters by genre, age and language",
+        )
+        if shots is not None:
+            await page.wait_for_timeout(600)
+            await page.locator(f"{PANEL} .filters.more").screenshot(
+                path=str(shots / "figure-filters.png")
+            )
+        await page.locator(f"{PANEL} ha-button[data-act='sgg:open']").click()
+        name = page.locator(f"{PANEL} #suggest .sgg-name")
+        await name.wait_for()
+        chips = page.locator(f"{PANEL} #suggest ha-filter-chip")
+        labels = [await c.get_attribute("label") for c in await chips.all()]
+        expect("Music" in labels and "Audiobook" in labels, str(labels))
+        await page.locator(f"{PANEL} #suggest ha-filter-chip[label='Music']").click()
+        await _until(lambda: _text_is(name, "Moon Songs"), "the only free figure with music")
+        matches = page.locator(f"{PANEL} #suggest .sgg > .muted.small").first
+        await _until(lambda: _text_is(matches, "1 figure fits"), "how many fit")
+        await page.locator(f"{PANEL} #suggest ha-filter-chip[label='Music']").click()
+        await _until(
+            lambda: _gone(
+                page.locator(f"{PANEL} #suggest ha-filter-chip[label='Music'][selected]")
+            ),
+            "music off",
+        )
+        if shots is not None:
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(shots / "suggest.png"))
+        await page.keyboard.press("Escape")
+        await _until(lambda: _gone(name), "the dialog closed")
+
+    await checks.run("figures: filters by genre, age and language, and a suggestion", suggestion)
 
     async def favourites() -> None:
         await _goto(page, instance, "figures/list", ".item")
@@ -1336,9 +1378,13 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         )
         expect(all(i["actions"][0]["data"]["figure"] == "fig-grandma" for i in creative[4:]), "id")
         await snippets("figures/list?key=fig-fox&view=automations", 4)
-        quiet, sleep, battery = await snippets(
-            f"boxes/overview?key={demo_cloud.KIDS_BOX}&view=automations", 3
+        quiet, sleep, after, battery = await snippets(
+            f"boxes/overview?key={demo_cloud.KIDS_BOX}&view=automations", 4
         )
+        # A figure taken off: the next one suggested
+        expect(after["triggers"][0]["entity_id"].startswith("event."), str(after))
+        expect("removed" in after["conditions"][0]["value_template"], str(after))
+        expect(after["actions"][0]["action"] == "storybox_plus.suggest_figure", str(after))
         expect(quiet["actions"][0]["target"]["entity_id"].startswith("media_player."), str(quiet))
         expect(sleep["conditions"][0]["state"] == "playing", str(sleep))
         expect(battery["triggers"][0]["entity_id"].startswith("sensor."), str(battery))
@@ -1353,6 +1399,22 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await page.locator(f"{PANEL} [data-act='autonew']").click()
         await page.wait_for_url("**/config/automation/edit/new")
         await page.go_back()
+        # The suggestion's choice copied as an automation from its dialog
+        await _goto(page, instance, "figures/list", ".item")
+        await page.locator(f"{PANEL} ha-button[data-act='sgg:open']").click()
+        await page.locator(f"{PANEL} #suggest .sgg-name").wait_for()
+        await page.locator(f"{PANEL} #suggest ha-filter-chip[label='Music']").click()
+        await _until(
+            lambda: _count_is(page.locator(f"{PANEL} #suggest ha-filter-chip[selected]"), 1),
+            "music chosen",
+        )
+        await page.locator(f"{PANEL} #suggest ha-button[data-act='sgg:copy']").click()
+        await _until(
+            lambda: _gone(page.locator(f"{PANEL} #suggest .sgg-name")), "the dialog closed"
+        )
+        suggested = yaml.safe_load(await page.evaluate("navigator.clipboard.readText()"))
+        expect(suggested["actions"][0]["action"] == "storybox_plus.suggest_figure", str(suggested))
+        expect(suggested["actions"][0]["data"] == {"genre": ["music"]}, str(suggested))
 
     await checks.run(
         "automations: snippets per figure and box, copied, the editor opened", automations
@@ -2000,7 +2062,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             acts = await card.locator("[data-act]").evaluate_all(
                 """els => els.map((el) => {
                   const parts = el.getAttribute('data-act').split(':');
-                  return ['star', 'tracks', 'sleepset', 'lightset'].includes(parts[0]) ? parts[0] : parts[2];
+                  return ['star', 'tracks', 'sleepset', 'lightset', 'sgg'].includes(parts[0]) ? parts[0] : parts[2];
                 })"""
             )
             expect(
@@ -2018,9 +2080,17 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                     "lightset",
                     "star",
                     "tracks",
+                    "sgg",
                 },
                 f"other buttons on the card: {acts}",
             )
+            # The dice suggests a figure to a user without administrator rights too
+            await card.locator("[data-act='sgg:open']").click()
+            suggested = user.locator("storybox-plus-card #suggest .sgg-name").first
+            await suggested.wait_for()
+            expect(bool((await suggested.inner_text()).strip()), "no figure suggested on the card")
+            await user.keyboard.press("Escape")
+            await _until(lambda: _gone(suggested), "the card's suggestion closed")
             # The star of the chapter that plays: every user may set it and take it off
             star = card.locator("ha-icon-button.now-star")
             expect(await star.get_attribute("aria-pressed") == "true", "no star on the card")
@@ -2191,7 +2261,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             )
             expect(offered["picker"] == 1, "the card is not in the card picker once")
             expect(offered["stub"] == {}, f"the card needs a configuration: {offered['stub']}")
-            expect(len(offered["fields"]) == 12, f"editor fields: {offered['fields']}")
+            expect(len(offered["fields"]) == 13, f"editor fields: {offered['fields']}")
             expect(
                 not set(offered["fields"]) & set(offered["labels"]),
                 f"an editor field without its text: {offered['labels']}",
@@ -2278,9 +2348,9 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                     await user.locator("#card-size").screenshot(path=str(shots / "card-wide.png"))
                 await user.evaluate("document.getElementById('card-size').remove()")
                 expect(size["columns"] == columns, f"{width} px: {size}")
-                # Six of the media player, and the wake-up light's (the sleep timer's steps
-                # aside for the demo's due alarm)
-                expect(size["buttons"] == 7, f"{width} px without its buttons: {size}")
+                # Six of the media player, the wake-up light's and the dice (the sleep timer's
+                # steps aside for the demo's due alarm)
+                expect(size["buttons"] == 8, f"{width} px without its buttons: {size}")
                 if height:
                     expect(size["content"] <= height, f"{width} x {height} px overflows: {size}")
             if shots is not None:

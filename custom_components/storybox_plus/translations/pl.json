@@ -449,6 +449,24 @@
           "description": "Przechylenie boxa przewija do przodu lub do tyłu."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Zaproponuj figurkę",
+      "description": "Losuje kupioną figurkę pasującą do gatunku, wieku i języka, pomijając figurki na boxie, zablokowane i te z wyczerpanym limitem. Odpowiada też gatunkami, wiekiem i językami kolekcji.",
+      "fields": {
+        "genre": {
+          "name": "Gatunki",
+          "description": "Klucze gatunków tak, jak nazywa je wybór w odpowiedzi (audio-play, music …); puste: wszystkie."
+        },
+        "age": {
+          "name": "Wiek",
+          "description": "Wiek dziecka: pasuje każda figurka od tego wieku lub młodsza; puste: wszystkie."
+        },
+        "language": {
+          "name": "Języki",
+          "description": "Kody języków tak, jak nazywa je wybór w odpowiedzi (de-DE, en-GB …); puste: wszystkie."
+        }
+      }
     }
   },
   "selector": {

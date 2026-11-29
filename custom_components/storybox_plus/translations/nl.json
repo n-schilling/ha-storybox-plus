@@ -449,6 +449,24 @@
           "description": "Kantelen van de box spoelt vooruit of terug."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Figuur voorstellen",
+      "description": "Kiest willekeurig een gekochte figuur die past bij genre, leeftijd en taal, zonder figuren op een box, geblokkeerde en figuren waarvan de limiet op is. Antwoordt ook met de genres, leeftijden en talen van de verzameling.",
+      "fields": {
+        "genre": {
+          "name": "Genres",
+          "description": "Genresleutels zoals de keuzes in het antwoord ze noemen (audio-play, music …); leeg: alle."
+        },
+        "age": {
+          "name": "Leeftijd",
+          "description": "De leeftijd van het kind: elke figuur vanaf die leeftijd of jonger past; leeg: alle."
+        },
+        "language": {
+          "name": "Talen",
+          "description": "Taalcodes zoals de keuzes in het antwoord ze noemen (de-DE, en-GB …); leeg: alle."
+        }
+      }
     }
   },
   "selector": {

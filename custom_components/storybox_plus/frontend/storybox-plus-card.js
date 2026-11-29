@@ -21,7 +21,7 @@ const ACTIONS = [
   "media_player.media_play", "media_player.media_pause", "media_player.media_next_track", "media_player.media_previous_track",
   "media_player.volume_up", "media_player.volume_down", "storybox_plus.set_sleep_timer", "storybox_plus.clear_sleep_timer",
   "storybox_plus.set_wake_up_light", "storybox_plus.clear_wake_up_light",
-  "storybox_plus.set_favourite", "media_player.play_media",
+  "storybox_plus.set_favourite", "media_player.play_media", "storybox_plus.suggest_figure",
 ];
 // The entities of a box the card reads beside its media player, by the integration's own keys
 const KEYS = ["connectivity", "battery", "charging", "headphones", "night_mode", "sleep_timer", "next_alarm", "alarm_ringing", "picture"];
@@ -35,9 +35,9 @@ const alarmOf = (s) => {
 const SIZES = ["large", "medium", "small"];
 // What the card can leave out, from the least important to the most: the buttons
 // go first, the name and whether the box is online always show
-const PARTS = ["controls", "night_mode", "next_alarm", "sleep_timer", "headphones", "volume", "picture", "battery", "playback"];
+const PARTS = ["suggest", "controls", "night_mode", "next_alarm", "sleep_timer", "headphones", "volume", "picture", "battery", "playback"];
 // The parts only the large card has
-const DETAILS = ["controls", "night_mode", "next_alarm", "sleep_timer", "headphones", "volume"];
+const DETAILS = ["suggest", "controls", "night_mode", "next_alarm", "sleep_timer", "headphones", "volume"];
 // What informs a resident is on; the night mode of the light ring is for whoever set it up
 const OFF = ["night_mode"];
 const DEFAULTS = { size: "auto", ...Object.fromEntries(PARTS.map((part) => [`show_${part}`, !OFF.includes(part)])) };
@@ -76,7 +76,9 @@ const CARD_STYLE = `
     .box-pic { width: 32px; height: 32px; }
     .facts { gap: 4px 16px; margin-bottom: 8px; }
     .progress { margin-top: 6px; }
-    .controls { margin: 2px 0 0; --mdc-icon-button-size: 40px; --ha-icon-button-size: 40px; }
+    .controls { margin: 2px 0 0; gap: 0; --mdc-icon-button-size: 40px; --ha-icon-button-size: 40px; }
+    /* Eight buttons in a row on a third of a wall display */
+    .controls .ctl-gap { width: 4px; }
     .card-content { padding-bottom: 8px; }
   }
   @container (max-width: 299px) {
@@ -240,7 +242,11 @@ if (!customElements.get(CARD)) {
       const button = path.find((el) => el.hasAttribute("data-act"));
       if (button) {
         if (button.hasAttribute("disabled")) return;
-        const [kind, player, command, value] = button.getAttribute("data-act").split(":");
+        // The suggestion of a figure: the dialog opens, its chips and its button ask again
+        const act = button.getAttribute("data-act");
+        if (act === "sgg:open") return this._suggestOpen();
+        if (act.startsWith("sgg:")) return this._suggestAct(act.slice(4));
+        const [kind, player, command, value] = act.split(":");
         if (kind === "ctl") {
           // A time chosen in the sleep timer's dialog closes it
           if (command === "sleep") this._sleepFor = null;
@@ -385,6 +391,12 @@ if (!customElements.get(CARD)) {
       };
     }
 
+    // The one place the card calls an action, and only one of its list
+    _callAction(action, data, target, response = false) {
+      if (!ACTIONS.includes(action)) return Promise.reject(new Error(`${action} is not the card's`));
+      return this._hass.callService(...action.split("."), data, target, !response, response);
+    }
+
     // The buttons are actions of the media player, which every user may call
     async _command(player, command, value) {
       if (!this._hass || this._ctlBusy) return;
@@ -411,7 +423,7 @@ if (!customElements.get(CARD)) {
       this._ctlError = null;
       this._render();
       try {
-        await this._hass.callService(...action.split("."), data, { entity_id: player });
+        await this._callAction(action, data, { entity_id: player });
       } catch (err) {
         // The integration's own refusals read their own line
         this._ctlError = { id: player, err: err?.translation_domain === DOMAIN && err.translation_key ? { code: err.translation_key } : err };
@@ -456,7 +468,7 @@ if (!customElements.get(CARD)) {
       if (!card) {
         // The frame stays: a new ha-card shows its content only once it has drawn
         // itself, so what is measured right after creating it would be nothing
-        root.innerHTML = `<style>${STYLE}${CARD_STYLE}</style><ha-card><div class="content"></div></ha-card><div id="overlay"></div><div id="sleep"></div><div id="light"></div>`;
+        root.innerHTML = `<style>${STYLE}${CARD_STYLE}</style><ha-card><div class="content"></div></ha-card><div id="overlay"></div><div id="sleep"></div><div id="light"></div><div id="suggest"></div>`;
         card = root.querySelector("ha-card");
         this._watch();
         card.updateComplete?.then(() => {

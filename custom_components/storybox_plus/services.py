@@ -33,12 +33,14 @@ from .cloud.models import SETTING_FIELDS
 from .const import DOMAIN
 from .coordinator import BoxError, ChapterError, StoryboxCoordinator, setting_supported
 from .shuffle import MIN_CHAPTERS, new_order
+from .suggest import choices, suggest
 from .websocket import content_type
 
 SERVICE_ADD_CHAPTER = "add_chapter"
 SERVICE_REMOVE_CHAPTERS = "remove_chapters"
 SERVICE_SHUFFLE_CHAPTERS = "shuffle_chapters"
 SERVICE_SET_BOX_SETTINGS = "set_box_settings"
+SERVICE_SUGGEST_FIGURE = "suggest_figure"
 
 CHAPTER_TITLE_MAX = 128
 # A file from a media source is read up to this size; the cloud takes 90 minutes at most
@@ -105,6 +107,15 @@ _BOX_SETTING_FIELDS: dict[Any, Any] = {
 }
 SET_BOX_SETTINGS_SCHEMA = vol.Schema(
     vol.All(_BOX_SETTING_FIELDS, cv.has_at_least_one_key(*BOX_SETTINGS))
+)
+
+
+SUGGEST_FIGURE_SCHEMA = vol.Schema(
+    {
+        vol.Optional("genre", default=[]): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("age"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
+        vol.Optional("language", default=[]): vol.All(cv.ensure_list, [cv.string]),
+    }
 )
 
 
@@ -342,8 +353,53 @@ async def _async_set_box_settings(call: ServiceCall) -> None:
             raise _refused(err) from err
 
 
+async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
+    """Suggest a bought figure at random; answer also with the values to choose from."""
+    owners: dict[str, StoryboxCoordinator] = {}
+    tonies: list[Tonie] = []
+    for coordinator in _coordinators(call.hass):
+        for tonie in coordinator.data.tonies.values():
+            # A figure several accounts share counts once
+            if tonie.id not in owners:
+                owners[tonie.id] = coordinator
+                tonies.append(tonie)
+    figure, matches = suggest(
+        tonies,
+        lambda t: owners[t.id].figure_free(t.id),
+        call.data["genre"],
+        call.data.get("age"),
+        call.data["language"],
+    )
+    return {
+        "figure": (
+            {
+                "id": figure.id,
+                "name": figure.name,
+                "series": figure.series,
+                "genre": figure.genre_key,
+                "genre_title": figure.genre_title or figure.genre_key,
+                "min_age": figure.min_age,
+                "language": figure.language,
+                "image_url": figure.image_url,
+            }
+            if figure
+            else None
+        ),
+        "matches": matches,
+        "choices": choices(tonies),
+    }
+
+
 def async_setup_services(hass: HomeAssistant) -> None:
-    """Register the actions, once, for administrators and automations."""
+    """Register the actions, once; all but the suggestion for administrators and automations."""
+    # Everyone may ask for a suggestion: the dashboard card is for every user
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_SUGGEST_FIGURE,
+        _async_suggest_figure,
+        SUGGEST_FIGURE_SCHEMA,
+        supports_response=SupportsResponse.ONLY,
+    )
     async_register_admin_service(
         hass,
         DOMAIN,

@@ -10,6 +10,7 @@ export const MDI = {
   boxes: "M12,12A3,3 0 0,0 9,15A3,3 0 0,0 12,18A3,3 0 0,0 15,15A3,3 0 0,0 12,12M12,20A5,5 0 0,1 7,15A5,5 0 0,1 12,10A5,5 0 0,1 17,15A5,5 0 0,1 12,20M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8C10.89,8 10,7.1 10,6C10,4.89 10.89,4 12,4M17,2H7C5.89,2 5,2.89 5,4V20A2,2 0 0,0 7,22H17A2,2 0 0,0 19,20V4C19,2.89 18.1,2 17,2Z",
   figures: "M12,3V13.55C11.41,13.21 10.73,13 10,13A4,4 0 0,0 6,17A4,4 0 0,0 10,21A4,4 0 0,0 14,17V7H18V3H12Z",
   listening: "M22,21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z",
+  dice: "M5,3H19A2,2 0 0,1 21,5V19A2,2 0 0,1 19,21H5A2,2 0 0,1 3,19V5A2,2 0 0,1 5,3M7,5A2,2 0 0,0 5,7A2,2 0 0,0 7,9A2,2 0 0,0 9,7A2,2 0 0,0 7,5M17,15A2,2 0 0,0 15,17A2,2 0 0,0 17,19A2,2 0 0,0 19,17A2,2 0 0,0 17,15M17,5A2,2 0 0,0 15,7A2,2 0 0,0 17,9A2,2 0 0,0 19,7A2,2 0 0,0 17,5M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M7,15A2,2 0 0,0 5,17A2,2 0 0,0 7,19A2,2 0 0,0 9,17A2,2 0 0,0 7,15Z",
   cog: "M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M10,22C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.21,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.21,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.79,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,13L21.54,14.63C21.73,14.78 21.79,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.04 19.05,18.95L16.56,17.95C16.04,18.34 15.5,18.68 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10M11.25,4L10.88,6.61C9.68,6.86 8.62,7.5 7.85,8.39L5.44,7.35L4.69,8.65L6.8,10.2C6.4,11.37 6.4,12.64 6.8,13.8L4.68,15.36L5.43,16.66L7.86,15.62C8.63,16.5 9.68,17.14 10.87,17.38L11.24,20H12.76L13.13,17.39C14.32,17.14 15.37,16.5 16.14,15.62L18.57,16.66L19.32,15.36L17.2,13.81C17.6,12.64 17.6,11.37 17.2,10.2L19.31,8.65L18.56,7.35L16.15,8.39C15.38,7.5 14.32,6.86 13.12,6.62L12.75,4H11.25Z",
   song: "M16,9H13V14.5A2.5,2.5 0 0,1 10.5,17A2.5,2.5 0 0,1 8,14.5A2.5,2.5 0 0,1 10.5,12C11.07,12 11.58,12.19 12,12.5V7H16M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z",
   tune: "M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z",
@@ -166,6 +167,7 @@ export const TEXTS = {
     playing: "Playing", paused: "Paused", placed: "Figure placed", nothing: "Nothing on the box",
     chapter: "Chapter", unknownFigure: "Unknown figure", search: "Search figures and chapters", kindLabel: "Kind of figure",
     kind_all: "All", kind_content: "Tonies", kind_creative: "Creative-Tonies", kind_disc: "Discs",
+    kind1_content: "Tonie", figAgeFrom: "from {n} years",
     kind1_creative: "Creative-Tonie", kind1_disc: "Disc",
     figure1: "1 figure", figuresAll: "{n} figures", figuresOf: "{n} of {m} figures",
     noFigures: "No figure in the household yet.", noMatch: "No figure matches.",
@@ -191,6 +193,8 @@ export const TEXTS = {
     lockSwitch: "Locked to the household", lockHint: "A locked figure cannot be claimed into another household, for example when it is lent to a friend.",
     figVolume: "Volume of this figure", figVolumeBox: "As set on the box", figVolumeChip: "volume {v} / 13",
     figVolumeHint: "On a Toniebox 2 the figure plays at this level; taken off or replaced, the box gets its level from before back. The 13 levels divide the maximum volume set for the box: level 13 is that maximum, not the loudest the box can play, so a figure never plays louder than the maximum allows.",
+    sggCopy: "Copy as automation", autoSuggestAlias: "A figure suggested every afternoon", autoSuggestText: "How about {n}?", autoNextTitle: "Suggest the next figure", autoNextHint: "Once a figure is taken off the box, suggests one to fetch from the shelf. Narrow it down with genre, age and language under data, as in the figure list.", autoNextAlias: "{n}: suggest the next figure",
+    sggTitle: "A figure for now", sggOpen: "Suggest a figure", sggAgain: "Another one", sggGenre: "Genre", sggAge: "For a child of", sggAgeN: "{n} years", sggAge1: "1 year", sggLanguage: "Language", sggAny: "Any", sggNone: "No figure fits that is free right now.", sggMatches: "{n} figures fit", sggMatches1: "1 figure fits", sggFrom: "from {n}", sggHint: "Bought figures that stand on no box, are not blocked and have not used up their listening limit. Genres, ages and languages are those of your figures; an age takes every figure meant for that age or younger.", show_suggest: "Suggest a figure",
     limitFigure: "Blocking and listening limit", limitFigureHint: "Only a Toniebox 2 can be paused: as soon as it plays a blocked figure, or one whose limit is used up, Home Assistant pauses it, again each time it is started. A Toniebox 1 plays on, and its listening counts toward no limit. Without the internet or Home Assistant the box plays as it always does.", limitBox: "Listening limit", limitBoxHint: "Once the box has played this long in the span, with whichever figures, Home Assistant pauses it, again each time it is started, until the span has moved on. Without the internet or Home Assistant the box plays as it always does.", limitMinutes: "Most minutes", limitMinutesHint: "Leave empty for no limit. The time is the listening time the page counts.", limitPeriod: "Span", limitPeriodHint: "A day runs from midnight; 7 days are today and the 6 days before it.", limitDay: "1 day", limitWeek: "7 days", limitUsed: "Listened in the span", limitUsedHint: "Counted on the Toniebox 2 boxes of the account, up to now.", limitUsedOf: "{u} of {l} h", limitNoStats: "Listening time is switched off", limitNoStatsHelp: "A limit counts with the listening time. Switch it on under Setup → Preferences; until then only blocking works.", blockSwitch: "Blocked", blockHint: "A blocked figure is paused on a Toniebox 2 as soon as it plays.", blockedChip: "blocked", limitReachedChip: "limit reached", limitChip_blocked: "Figure blocked", limitChip_figure: "Figure's limit reached", limitChip_box: "Box's limit reached",
     favChip: "{n} favourites", favChip1: "1 favourite", favOn: "Mark as a favourite", favOff: "Favourite: take the star off",
     favIs: "Favourite",
@@ -440,6 +444,7 @@ export const TEXTS = {
     playing: "Spielt", paused: "Pausiert", placed: "Figur aufgestellt", nothing: "Nichts auf der Box",
     chapter: "Kapitel", unknownFigure: "Unbekannte Figur", search: "Figuren und Kapitel suchen", kindLabel: "Art der Figur",
     kind_all: "Alle", kind_content: "Tonies", kind_creative: "Kreativ-Tonies", kind_disc: "Discs",
+    kind1_content: "Tonie", figAgeFrom: "ab {n} Jahren",
     kind1_creative: "Kreativ-Tonie", kind1_disc: "Disc",
     figure1: "1 Figur", figuresAll: "{n} Figuren", figuresOf: "{n} von {m} Figuren",
     noFigures: "Noch keine Figur im Haushalt.", noMatch: "Keine Figur passt.",
@@ -465,6 +470,8 @@ export const TEXTS = {
     lockSwitch: "Für den Haushalt gesperrt", lockHint: "Eine gesperrte Figur kann nicht in einen anderen Haushalt übernommen werden, etwa wenn sie verliehen wird.",
     figVolume: "Lautstärke dieser Figur", figVolumeBox: "Wie an der Box eingestellt", figVolumeChip: "Lautstärke {v} / 13",
     figVolumeHint: "Auf einer Toniebox 2 spielt die Figur mit dieser Stufe; abgenommen oder ersetzt, bekommt die Box ihre Stufe von vorher zurück. Die 13 Stufen teilen die maximale Lautstärke auf, die für die Box eingestellt ist: Stufe 13 ist dieses Maximum, nicht das Lauteste, was die Box kann. Eine Figur spielt also nie lauter, als das Maximum erlaubt.",
+    sggCopy: "Als Automation kopieren", autoSuggestAlias: "Jeden Nachmittag ein Tonie-Vorschlag", autoSuggestText: "Wie wäre es mit {n}?", autoNextTitle: "Den nächsten Tonie vorschlagen", autoNextHint: "Sobald ein Tonie von der Box genommen wird, schlägt sie einen aus dem Regal vor. Mit Genre, Alter und Sprache unter data eingrenzen, wie in der Figurenliste.", autoNextAlias: "{n}: nächsten Tonie vorschlagen",
+    sggTitle: "Ein Tonie für jetzt", sggOpen: "Tonie vorschlagen", sggAgain: "Noch einer", sggGenre: "Genre", sggAge: "Für ein Kind von", sggAgeN: "{n} Jahren", sggAge1: "1 Jahr", sggLanguage: "Sprache", sggAny: "Alle", sggNone: "Gerade passt kein freier Tonie.", sggMatches: "{n} Tonies passen", sggMatches1: "1 Tonie passt", sggFrom: "ab {n}", sggHint: "Gekaufte Tonies, die auf keiner Box stehen, nicht blockiert sind und ihre Höchstspieldauer nicht verbraucht haben. Genres, Alter und Sprachen sind die deiner Tonies; ein Alter nimmt jeden Tonie für dieses Alter oder jünger.", show_suggest: "Tonie-Vorschlag",
     limitFigure: "Blockieren und Höchstspieldauer", limitFigureHint: "Pausieren lässt sich nur eine Toniebox 2: Sobald sie eine blockierte Figur spielt oder eine, deren Höchstspieldauer verbraucht ist, pausiert Home Assistant sie, bei jedem neuen Start wieder. Eine Toniebox 1 spielt weiter, und ihre Hörzeit zählt für keine Grenze. Ohne Internet oder Home Assistant spielt die Box wie immer.", limitBox: "Höchstspieldauer", limitBoxHint: "Hat die Box im Zeitraum so lange gespielt, mit welchen Figuren auch immer, pausiert Home Assistant sie, bei jedem neuen Start wieder, bis der Zeitraum weitergerückt ist. Ohne Internet oder Home Assistant spielt die Box wie immer.", limitMinutes: "Höchstens Minuten", limitMinutesHint: "Leer lassen für keine Grenze. Es zählt die Hörzeit, die die Seite mitzählt.", limitPeriod: "Zeitraum", limitPeriodHint: "Ein Tag läuft ab Mitternacht; 7 Tage sind heute und die 6 Tage davor.", limitDay: "1 Tag", limitWeek: "7 Tage", limitUsed: "Im Zeitraum gehört", limitUsedHint: "Gezählt auf den Tonieboxen 2 des Kontos, bis jetzt.", limitUsedOf: "{u} von {l} h", limitNoStats: "Die Hörzeit ist ausgeschaltet", limitNoStatsHelp: "Eine Höchstspieldauer zählt mit der Hörzeit. Unter Einrichten → Einstellungen einschalten; bis dahin wirkt nur das Blockieren.", blockSwitch: "Blockiert", blockHint: "Eine blockierte Figur wird auf einer Toniebox 2 pausiert, sobald sie spielt.", blockedChip: "blockiert", limitReachedChip: "Grenze erreicht", limitChip_blocked: "Figur blockiert", limitChip_figure: "Grenze der Figur erreicht", limitChip_box: "Grenze der Box erreicht",
     favChip: "{n} Favoriten", favChip1: "1 Favorit", favOn: "Als Favorit markieren", favOff: "Favorit: Stern wegnehmen",
     favIs: "Favorit",
@@ -829,6 +836,13 @@ ha-icon-button.repeat.on { color: var(--primary-color); }
 /* Home Assistant sizes its buttons by this variable, 48 px unless set */
 .controls ha-icon-button { --ha-icon-button-size: 40px; }
 .ctl-gap { width: 12px; }
+.sgg { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.sgg-figure { display: flex; gap: 16px; align-items: center; }
+.sgg-figure img { width: 96px; height: 96px; object-fit: contain; flex: none; }
+.sgg-name { font-size: var(--ha-font-size-l, 16px); font-weight: var(--ha-font-weight-medium, 500); }
+.sgg-none { padding: 8px 0; }
+.sgg-group { display: flex; flex-direction: column; gap: 4px; }
+.sgg-label { font-size: var(--ha-font-size-s, 12px); color: var(--secondary-text-color); }
 .sleep-set { display: flex; flex-direction: column; gap: 16px; padding-bottom: 8px; }
 .sleep-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .sleep-free { display: flex; align-items: center; gap: 12px; }
@@ -1006,7 +1020,7 @@ export const BoxView = (Base) => class extends Base {
             // nor has a figure the account does not know
             card || !b.playback?.tonie_name ? "" : b.playback.tonie_id || "")}</div>` : "";
         // Repeat and "everything today" are the page's
-        const ctl = show("controls") ? this._controls(b, !card) : "";
+        const ctl = show("controls") ? this._controls(b, !card, card) : "";
         body = `<div class="box-body">${body}${now}${ctl ? `<div class="ctl">${ctl}</div>` : ""}</div>`;
       } else body += `<div class="muted">${esc(t.classicNote)}</div>`;
       const notes = [];
@@ -1055,7 +1069,7 @@ export const BoxView = (Base) => class extends Base {
     }
 
     // Play, pause, chapters, volume and the sleep timer of a Toniebox 2 that is online
-    _controls(b, page = false) {
+    _controls(b, page = false, card = null) {
       const t = this._t;
       if (b.online !== true) return "";
       const p = b.playback;
@@ -1096,6 +1110,8 @@ export const BoxView = (Base) => class extends Base {
         html += iconButton(light ? "alarmCheck" : "alarmPlus", label,
           `class="light-open${light ? " on" : ""}" aria-pressed="${!!light}" data-act="lightset:${esc(b.id)}"${busy ? " disabled" : ""}`);
       }
+      // The dashboard card suggests a figure to fetch from the shelf; the page has it above the figures
+      if (card && card.show_suggest !== false) html += iconButton("dice", this._t.sggOpen, 'class="sgg-open" data-act="sgg:open"');
       html += `</div>`;
       if (this._ctlError?.id === b.id) html += this._errHtml(this._error(this._ctlError.err));
       return html;
@@ -1107,6 +1123,112 @@ export const BoxView = (Base) => class extends Base {
       const t = this._t;
       const [ic, label, next] = b.repeat === "all" ? ["repeat", t.repeatAll, "one"] : b.repeat === "one" ? ["repeatOne", t.repeatOne, "off"] : ["repeat", t.repeatOff, "all"];
       return iconButton(ic, label, `class="repeat${b.repeat ? " on" : ""}" aria-pressed="${b.repeat ? "true" : "false"}" data-act="repeat:${esc(b.id)}:${next}"${!placed || busy ? " disabled" : ""}`);
+    }
+
+    // ---- A figure suggested at random (page and dashboard card) ----
+
+    // The dialog opens with the filters given and asks at once; the values to choose from
+    // come with the answer, from the figures of the accounts themselves
+    _suggestOpen(preset = {}) {
+      this._sgg = { genres: new Set(preset.genres || []), age: preset.age ?? null, languages: new Set(preset.languages || []),
+        choices: null, figure: undefined, matches: null, busy: false, error: null };
+      this._suggestAsk();
+    }
+
+    // "sgg:<what>[:<value>]" from the dialog's chips and buttons
+    _suggestAct(arg) {
+      const s = this._sgg;
+      if (!s) return;
+      const [what, value = ""] = arg.split(/:(.*)/s);
+      const flip = (set) => (set.has(value) ? set.delete(value) : set.add(value));
+      if (what === "genre") flip(s.genres);
+      else if (what === "lang") flip(s.languages);
+      else if (what === "age") s.age = s.age === Number(value) ? null : Number(value);
+      else if (what !== "again") return;
+      this._suggestAsk();
+    }
+
+    async _suggestAsk() {
+      const s = this._sgg;
+      if (!s || !this._hass) return;
+      s.busy = true;
+      s.error = null;
+      this._renderSuggest();
+      const data = { genre: [...s.genres], language: [...s.languages] };
+      if (s.age !== null) data.age = s.age;
+      try {
+        // The page and the card each call the action their own way (the card from its list)
+        const answer = await this._callAction("storybox_plus.suggest_figure", data, undefined, true);
+        const r = answer?.response || {};
+        if (this._sgg !== s) return;
+        s.choices = r.choices || { genres: [], ages: [], languages: [] };
+        s.figure = r.figure || null;
+        s.matches = r.matches ?? 0;
+      } catch (err) {
+        if (this._sgg !== s) return;
+        s.error = this._error(err);
+      }
+      s.busy = false;
+      this._renderSuggest();
+    }
+
+    // A language code by its name in the user's language, with its country: "German (Germany)"
+    _langName(code) {
+      try {
+        return new Intl.DisplayNames([this._lang || "en"], { type: "language" }).of(code) || code;
+      } catch (_err) {
+        return code;
+      }
+    }
+
+    // The suggestion in Home Assistant's dialog inside #suggest: the figure, another one,
+    // and the genres, ages and languages to narrow it down
+    _renderSuggest() {
+      const host = this.shadowRoot?.getElementById("suggest");
+      if (!host) return;
+      const t = this._t;
+      const s = this._sgg;
+      let dialog = host.firstElementChild;
+      if (!s) {
+        if (dialog) dialog.open = false;
+        return;
+      }
+      if (!dialog) {
+        dialog = document.createElement("ha-dialog");
+        dialog.addEventListener("closed", () => {
+          this._sgg = null;
+          dialog.remove();
+        });
+        host.append(dialog);
+      }
+      dialog.headerTitle = t.sggTitle;
+      const chip = (act, label, on) =>
+        `<ha-filter-chip data-act="sgg:${esc(act)}" label="${esc(label)}"${on ? " selected" : ""}${s.busy ? " disabled" : ""}></ha-filter-chip>`;
+      const group = (label, chips) => (chips ? `<div class="sgg-group"><div class="sgg-label">${esc(label)}</div><ha-chip-set>${chips}</ha-chip-set></div>` : "");
+      const c = s.choices;
+      let html = s.error ? this._errHtml(s.error) : "";
+      const f = s.figure;
+      if (f) {
+        const src = safeUrl(f.image_url);
+        const facts = [f.genre_title, Number.isFinite(f.min_age) ? fill(t.sggFrom, { n: this._fmt(f.min_age) }) : "", f.language ? this._langName(f.language) : ""].filter(Boolean);
+        html += `<div class="sgg-figure">${src ? `<img src="${esc(src)}" alt="">` : ""}<div class="sgg-text">` +
+          `<div class="sgg-name">${esc(f.name)}</div>${f.series && f.series !== f.name ? `<div class="muted">${esc(f.series)}</div>` : ""}` +
+          `<div class="muted small">${esc(facts.join(" · "))}</div></div></div>`;
+      } else if (f === null) html += `<div class="sgg-none">${esc(t.sggNone)}</div>`;
+      if (s.matches !== null) html += `<div class="muted small">${esc(s.matches === 1 ? t.sggMatches1 : fill(t.sggMatches, { n: this._fmt(s.matches) }))}</div>`;
+      html += `<div class="sgg-again"><ha-button appearance="filled" data-act="sgg:again"${s.busy || !s.matches ? " disabled" : ""}>` +
+        `${icon("dice").replace("<ha-svg-icon", '<ha-svg-icon slot="start"')}${esc(t.sggAgain)}</ha-button></div>`;
+      if (c) {
+        html += group(t.sggGenre, c.genres.map((g) => chip(`genre:${g.key}`, g.title, s.genres.has(g.key))).join("")) +
+          group(t.sggAge, c.ages.map((a) => chip(`age:${a.age}`, fill(a.age === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(a.age) }), s.age === a.age)).join("")) +
+          group(t.sggLanguage, c.languages.map((l) => chip(`lang:${l.language}`, this._langName(l.language), s.languages.has(l.language))).join("")) +
+          `<div class="muted small">${esc(t.sggHint)}</div>`;
+        // The page turns the choice into an automation; the card is for everyone and has none
+        if (this._suggestYaml) html += `<div><ha-button appearance="plain" data-act="sgg:copy">` +
+          `${icon("copy").replace("<ha-svg-icon", '<ha-svg-icon slot="start"')}${esc(t.sggCopy)}</ha-button></div>`;
+      }
+      dialog.innerHTML = `<div class="sgg">${html}</div>`;
+      dialog.open = true;
     }
 
     // The chapters of what is on a box, in Home Assistant's dialog inside `host`: a chapter

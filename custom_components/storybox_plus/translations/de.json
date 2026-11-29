@@ -449,6 +449,24 @@
           "description": "Kippen der Box spult vor oder zurück."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Figur vorschlagen",
+      "description": "Wählt zufällig eine gekaufte Figur, die zu Genre, Alter und Sprache passt; Figuren auf einer Box, blockierte und solche mit verbrauchter Höchstspieldauer bleiben außen vor. Antwortet auch mit den Genres, Altersstufen und Sprachen der Sammlung.",
+      "fields": {
+        "genre": {
+          "name": "Genres",
+          "description": "Genre-Schlüssel, wie sie die Auswahl der Antwort nennt (audio-play, music …); leer: alle."
+        },
+        "age": {
+          "name": "Alter",
+          "description": "Das Alter des Kindes: jede Figur ab diesem Alter oder jünger passt; leer: alle."
+        },
+        "language": {
+          "name": "Sprachen",
+          "description": "Sprachcodes, wie sie die Auswahl der Antwort nennt (de-DE, en-GB …); leer: alle."
+        }
+      }
     }
   },
   "selector": {

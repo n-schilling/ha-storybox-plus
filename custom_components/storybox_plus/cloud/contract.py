@@ -297,6 +297,10 @@ _CONTENT: Spec = {
     "chapters": L,
     "chapters[].name": S,
     "secondsPresent": N + NULL,
+    "minAge": I + NULL,
+    "genre": D + NULL,
+    "genre.key": S,
+    "genre.title": S,
 }
 _DISC: Spec = {"id": S, "householdId": S, "title": S, "lock": B}
 _TUNE: Spec = {

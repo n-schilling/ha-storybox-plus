@@ -108,6 +108,7 @@ ACTIONS = {
     "media_player.volume_down",
     "storybox_plus.set_sleep_timer",
     "storybox_plus.clear_sleep_timer",
+    "storybox_plus.suggest_figure",
     "storybox_plus.set_wake_up_light",
     "storybox_plus.clear_wake_up_light",
     "storybox_plus.set_favourite",
@@ -145,7 +146,7 @@ def test_card_has_a_field_and_a_text_for_every_option() -> None:
     listed = re.search(r"const PARTS = \[(.*?)\];", card)
     assert listed is not None
     parts = re.findall(r'"(\w+)"', listed.group(1))
-    assert len(parts) == 9
+    assert len(parts) == 10
     # The parts come from the one list: their options, their defaults, their fields
     assert "PARTS.map((part) => [`show_${part}`, !OFF.includes(part)])" in card
     # What only whoever set the box up reads is off until switched on

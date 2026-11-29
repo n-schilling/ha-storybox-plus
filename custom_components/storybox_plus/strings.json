@@ -449,6 +449,24 @@
           "description": "Tilting the box winds forward or back."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Suggest a figure",
+      "description": "Picks one bought figure at random that fits the genre, age and language given, leaving out figures on a box, blocked ones and those whose listening limit is used up. Answers also with the genres, ages and languages the collection has.",
+      "fields": {
+        "genre": {
+          "name": "Genres",
+          "description": "Genre keys as the answer's choices name them (audio-play, music …); none: any."
+        },
+        "age": {
+          "name": "Age",
+          "description": "The child's age: every figure meant from this age or younger fits; none: any."
+        },
+        "language": {
+          "name": "Languages",
+          "description": "Language codes as the answer's choices name them (de-DE, en-GB …); none: any."
+        }
+      }
     }
   },
   "selector": {

@@ -53,7 +53,10 @@ PAGE_SIZE = 100
 CHAPTER_TITLE_MAX = 128
 
 # The library of bought figures, with the chapter names the app shows
-_CONTENT_TONIE_FIELDS = "id title lock imageUrl coverUrl languageUnicode series { name } chapters { name } secondsPresent"
+_CONTENT_TONIE_FIELDS = (
+    "id title lock imageUrl coverUrl languageUnicode series { name } chapters { name } "
+    "secondsPresent minAge genre { key title }"
+)
 # The older connection query, without chapters; used when the library query is refused
 _CONTENT_TONIE_NODE_FIELDS = (
     "id householdId title imageUrl coverUrl lock languageName salesId series { name }"

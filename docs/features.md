@@ -102,6 +102,12 @@ A figure and a Toniebox 2 can each carry a **listening limit**: at most so many 
 
 A limit counts with the [listening times](#listening-times-and-battery), so it needs them switched on under Setup → Preferences; blocking works without them. Only a Toniebox 2 reports playback and takes commands: a Toniebox 1 plays a blocked figure, and its listening counts toward no limit. The pause goes through the cloud like every live command, so the first seconds of a blocked figure can be heard; without the internet or Home Assistant the box plays as it always does. Of two accounts that see the same box, the one that counts its listening enforces the limits.
 
+## Suggesting a figure
+
+The cloud names a **genre** (a key such as `audio-play` or `music`, with its title in the account's language) and a **minimum age** for every bought figure, beside its language. The page's figure list filters by them, and a dice suggests a figure at random: on the page above the figures, on the [dashboard card](page-and-card.md#dashboard-card) among the buttons, for every user, and for automations as the action [`storybox_plus.suggest_figure`](automations.md#actions). What can be chosen is built from the account's own figures, never from a list in the integration: the genres, ages and languages that occur, each with how many figures carry it.
+
+An age means "for a child of this age": it takes every figure meant for that age or younger. In the dialog each of the three takes several values at once, or none for any; the page's dropdowns take one. Every fitting figure has the same chance. Suggested are bought figures only, since only they carry a genre and an age, and only those to fetch from the shelf: not on a box right now, not blocked, their listening limit not used up. Creative figures and discs are never suggested.
+
 ## Notifications of the cloud
 
 The cloud keeps notifications for the account that only the app shows: a chapter of a creative figure that could not be converted, an invitation to a household, news. Storybox Plus reads them with every poll and fires each unread one once on an event entity of the account (`event.<account>_cloud_notification`); an automation decides where it goes. The cloud's broadcasts to all users count the same. Which ones were passed on is kept in the store, so a restart repeats none. Under Setup → Preferences, **Mark notifications as read in the cloud once passed on** (off by default) also tidies the app: a passed-on notification is marked as read there, a broadcast is dismissed. Switched off, nothing changes in the cloud.

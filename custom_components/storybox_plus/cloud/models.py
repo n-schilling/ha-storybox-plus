@@ -81,6 +81,11 @@ class Tonie:
     seconds_total: float | None = None
     # Creative figures only: the newest chapter plays first (live mode)
     live: bool | None = None
+    # Bought figures only, as the library names them: the genre's key (audio-play, music …)
+    # with its title in the account's language, and the age the figure is meant from
+    genre_key: str | None = None
+    genre_title: str | None = None
+    min_age: int | None = None
 
     @property
     def seconds(self) -> float:
@@ -622,6 +627,9 @@ def parse_content_tonie(data: dict[str, Any], household_id: str | None = None) -
         return None
     series = data.get("series")
     series_name = _text(series, "name") if isinstance(series, dict) else None
+    raw_genre = data.get("genre")
+    genre: dict[str, Any] = raw_genre if isinstance(raw_genre, dict) else {}
+    min_age = _integer(data.get("minAge"))
     return Tonie(
         id=tonie_id,
         household_id=household_id,
@@ -633,6 +641,9 @@ def parse_content_tonie(data: dict[str, Any], household_id: str | None = None) -
         locked=bool(data.get("lock")),
         chapters=_content_chapters(data),
         seconds_total=_number(data.get("secondsPresent")),
+        genre_key=_text(genre, "key"),
+        genre_title=_text(genre, "title"),
+        min_age=min_age if min_age is not None and min_age >= 0 else None,
     )
 
 

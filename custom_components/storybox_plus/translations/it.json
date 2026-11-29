@@ -449,6 +449,24 @@
           "description": "Inclinando la box si va avanti o indietro."
         }
       }
+    },
+    "suggest_figure": {
+      "name": "Suggerisci un personaggio",
+      "description": "Sceglie a caso un personaggio acquistato adatto a genere, età e lingua indicati, esclusi quelli su una box, quelli bloccati e quelli con il limite di ascolto esaurito. Risponde anche con i generi, le età e le lingue della collezione.",
+      "fields": {
+        "genre": {
+          "name": "Generi",
+          "description": "Chiavi di genere come le nominano le scelte della risposta (audio-play, music …); vuoto: tutti."
+        },
+        "age": {
+          "name": "Età",
+          "description": "L'età del bambino: va bene ogni personaggio pensato da quell'età o più piccolo; vuoto: tutti."
+        },
+        "language": {
+          "name": "Lingue",
+          "description": "Codici lingua come li nominano le scelte della risposta (de-DE, en-GB …); vuoto: tutte."
+        }
+      }
     }
   },
   "selector": {

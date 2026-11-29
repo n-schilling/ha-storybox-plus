@@ -1074,6 +1074,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             return "box"
         return None
 
+    def figure_free(self, tonie_id: str) -> bool:
+        """Return whether a figure may play now: not blocked, its limit not used up, on no box."""
+        if self.limits.blocked(tonie_id):
+            return False
+        limit = self.limits.tonie(tonie_id)
+        if limit is not None and (self.tonie_listened(tonie_id) or 0) >= limit.seconds:
+            return False
+        return all(b.tonie_id != tonie_id for b in self.data.boxes.values())
+
     def _enforce_limits(self, box_state: BoxState) -> None:
         """Pause a Toniebox 2 that plays what it may not; else look again when a limit runs out."""
         box = box_state.box
