@@ -431,6 +431,9 @@ def install() -> None:
         async def async_content_tonies(self) -> list[Tonie]:
             return list(bought)
 
+        async def async_content_tonies_without_chapters(self) -> list[Tonie]:
+            return [replace(t, chapters=()) for t in bought]
+
         async def async_content_tonie(self, household_id: str, tonie_id: str) -> Tonie | None:
             return next((t for t in bought if t.id == tonie_id), None)
 

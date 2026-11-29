@@ -220,7 +220,9 @@ async def test_an_account_that_answers_as_expected(
         "GET /me": "ok",
         "GET /households": "ok",
         "GET /households/{id}/tonieboxes": "ok",
+        "GET /households/{id}/tonieboxes/{id}": "ok",
         "GET /households/{id}/creativetonies": "ok",
+        "GET /households/{id}/creativetonies/{id}": "ok",
         "GET /households/{id}/memberships": "ok",
         "GET /households/{id}/tonieboxes/{id}/bedtime-schedules": "empty",
         "GET /notifications": "ok",
@@ -228,6 +230,7 @@ async def test_an_account_that_answers_as_expected(
         "GET /box-item-previews": "ok",
         "GET /playback-info/{id}/{id}": "ok",
         "GraphQL households": "ok",
+        "GraphQL myContentTonies": "ok",
         "GraphQL myDiscs": "ok",
         "GraphQL tunesItems": "empty",
         "GET /version": "ok",
@@ -425,3 +428,77 @@ async def test_the_tested_release_is_not_checked_by_itself(
     for _ in range(10):
         await hass.async_block_till_done()
     assert setup_entry.runtime_data.preferences.cloud_check is None
+
+
+# Every method of the cloud client, sorted: what reads must be read by the check of the
+# cloud, so a read added later without the check fails here until it is checked
+READS = frozenset(
+    {
+        "async_user_id",
+        "async_households",
+        "async_boxes",
+        "async_box",
+        "async_tunes",
+        "async_box_pictures",
+        "async_backend_version",
+        "async_notices",
+        "async_members",
+        "async_bedtime_schedules",
+        "async_creative_tonies",
+        "async_creative_tonie",
+        "async_content_tonies",
+        "async_content_tonies_without_chapters",
+        "async_content_tonie",
+        "async_discs",
+        "async_playback_info",
+    }
+)
+# Reads only what the reads above read, each of them checked on its own
+COMPOSITE_READS = frozenset({"async_library"})
+WRITES = frozenset(
+    {
+        "async_rename_household",
+        "async_assign_tune",
+        "async_redeem_voucher",
+        "async_redeem_token",
+        "async_remove_tune",
+        "async_mark_notice_read",
+        "async_lock",
+        "async_save_bedtime_schedule",
+        "async_update_box",
+        "async_delete_bedtime_schedule",
+        "async_set_chapters",
+        "async_update_creative",
+        "async_upload_file",
+        "async_add_chapter",
+    }
+)
+
+
+async def test_every_read_of_the_client_is_checked(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The check of the cloud runs every read the integration has; a new one must join it."""
+    from custom_components.storybox_plus.cloud.rest import CloudClient
+
+    methods = {name for name in vars(CloudClient) if name.startswith("async_")}
+    assert methods == READS | COMPOSITE_READS | WRITES, sorted(
+        methods ^ (READS | COMPOSITE_READS | WRITES)
+    )
+    called: set[str] = set()
+    for name in READS:
+        original = getattr(CloudClient, name)
+
+        def wrap(
+            self: Any, *args: Any, _name: str = name, _original: Any = original, **kwargs: Any
+        ) -> Any:
+            called.add(_name)
+            return _original(self, *args, **kwargs)
+
+        monkeypatch.setattr(CloudClient, name, wrap)
+    await setup_entry.runtime_data.coordinator.async_check_cloud()
+    assert called == READS, sorted(READS - called)

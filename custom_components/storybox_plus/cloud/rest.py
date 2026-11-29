@@ -495,8 +495,7 @@ class CloudClient:
                 raise CloudResponseError("GraphQL households answered no list", 200)
         except CloudResponseError as err:
             _LOGGER.debug("Library with chapters not read (%s), asking without", err)
-            nodes = await self._graphql_nodes("myContentTonies", _CONTENT_TONIE_NODE_FIELDS)
-            return [t for node in nodes if (t := parse_content_tonie(node))]
+            return await self.async_content_tonies_without_chapters()
         tonies: list[Tonie] = []
         for household in households:
             if not isinstance(household, dict) or not isinstance(household.get("id"), str):
@@ -505,6 +504,11 @@ class CloudClient:
                 if isinstance(node, dict) and (t := parse_content_tonie(node, household["id"])):
                     tonies.append(t)
         return tonies
+
+    async def async_content_tonies_without_chapters(self) -> list[Tonie]:
+        """Return the bought figures by the older connection query: no chapters, all households."""
+        nodes = await self._graphql_nodes("myContentTonies", _CONTENT_TONIE_NODE_FIELDS)
+        return [t for node in nodes if (t := parse_content_tonie(node))]
 
     async def async_content_tonie(self, household_id: str, tonie_id: str) -> Tonie | None:
         """Return one bought figure with its chapter names, as the app's detail page reads it."""

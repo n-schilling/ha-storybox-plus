@@ -303,6 +303,8 @@ _CONTENT: Spec = {
     "genre.title": S,
 }
 _DISC: Spec = {"id": S, "householdId": S, "title": S, "lock": B}
+# The older connection query the library falls back to: no chapters
+_CONTENT_NODE: Spec = {"id": S, "householdId": S, "title": S, "lock": B, "imageUrl": S + NULL}
 _TUNE: Spec = {
     "id": S,
     "title": S,
@@ -332,9 +334,13 @@ REQUESTS: Mapping[str, _Request] = {
     "GET /me": _Request(_single, _fixed(_ME)),
     "GET /households": _Request(_listed("households", "results"), _fixed(_HOUSEHOLD)),
     "GET /households/{id}/tonieboxes": _Request(_listed("results"), _box_spec),
+    # One box read again after its settings changed
+    "GET /households/{id}/tonieboxes/{id}": _Request(_single, _box_spec),
     "GET /households/{id}/creativetonies": _Request(
         _listed("creativetonies", "results"), _fixed(_CREATIVE)
     ),
+    # One creative figure read again until a chapter just added shows
+    "GET /households/{id}/creativetonies/{id}": _Request(_single, _fixed(_CREATIVE)),
     "GET /households/{id}/memberships": _Request(_listed("results"), _fixed(_MEMBER)),
     "GET /households/{id}/tonieboxes/{id}/bedtime-schedules": _Request(
         _listed("results", "bedtimeSchedules"), _fixed(_SCHEDULE)
@@ -346,6 +352,7 @@ REQUESTS: Mapping[str, _Request] = {
     "GET /box-item-previews": _Request(_listed("results"), _fixed(_PREVIEW)),
     "GET /playback-info/{id}/{id}": _Request(_single, _playback_info_spec),
     "GraphQL households": _Request(_graphql_households, _fixed(_CONTENT)),
+    "GraphQL myContentTonies": _Request(_graphql_nodes("myContentTonies"), _fixed(_CONTENT_NODE)),
     "GraphQL myDiscs": _Request(_graphql_nodes("myDiscs"), _fixed(_DISC)),
     "GraphQL tunesItems": _Request(_graphql_nodes("tunesItems"), _fixed(_TUNE)),
 }
@@ -463,20 +470,36 @@ async def async_check(
                 )
                 or []
             )
-            await step(
+            creative = await step(
                 ("GET /households/{id}/creativetonies",),
                 partial(client.async_creative_tonies, household.id),
             )
+            # Read one again, as after a chapter is added
+            if creative:
+                await step(
+                    ("GET /households/{id}/creativetonies/{id}",),
+                    partial(client.async_creative_tonie, household.id, creative[0].id),
+                )
             await step(
                 ("GET /households/{id}/memberships",),
                 partial(client.async_members, household.id),
             )
-        await step(("GraphQL households",), client.async_content_tonies)
+        content = await step(("GraphQL households",), client.async_content_tonies)
+        # One figure on its own, as the chapters of a figure are asked for
+        if content:
+            await step(
+                ("GraphQL households",),
+                partial(client.async_content_tonie, content[0].household_id, content[0].id),
+            )
+        # The older query the library falls back to
+        await step(("GraphQL myContentTonies",), client.async_content_tonies_without_chapters)
         await step(("GraphQL myDiscs",), client.async_discs)
         await step(("GraphQL tunesItems",), client.async_tunes)
         await step(("GET /notifications", "GET /system-notifications"), client.async_notices)
         await step(("GET /box-item-previews",), client.async_box_pictures)
         for box in boxes:
+            # Each box read again, as after its settings changed
+            await step(("GET /households/{id}/tonieboxes/{id}",), partial(client.async_box, box))
             if box.alarm_capable:
                 await step(
                     ("GET /households/{id}/tonieboxes/{id}/bedtime-schedules",),

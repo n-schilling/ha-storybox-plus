@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-11-29
+
+### Changed
+
+- The check of the cloud's interface reads every request the integration reads with: also one box read again after its settings changed, one creative figure read again after a chapter was added, one bought figure on its own, and the older library query used should the newer one be refused. A test keeps every read of the cloud client part of the check.
+
 ## [2.3.0] - 2026-11-29
 
 ### Added
