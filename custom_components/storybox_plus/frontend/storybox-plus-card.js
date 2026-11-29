@@ -370,6 +370,8 @@ if (!customElements.get(CARD)) {
         // The tone that rings now, by its name in the actions
         ringing: of("alarm_ringing")?.state === "on" ? of("alarm_ringing").attributes.tone || "" : null,
         night: of("night_mode")?.state === "on" ? { mode: { enabled: true }, phase: "night" } : null,
+        // Why the figure is paused whenever it plays, and from when it may play again
+        limit: a.limit_reason ? { reason: a.limit_reason, free_at: a.limit_free_at || null } : null,
         playback: figure || playing || paused ? {
           tonie_id: figure || player,
           tonie_name: figure,

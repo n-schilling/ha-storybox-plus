@@ -23,6 +23,10 @@ The settings of a Toniebox 2 being changed, each with its (i), saved with the on
 
 <img src="screenshots/settings.png" alt="The view Settings of a Toniebox 2 as rows grouped by topic, the save button at the bottom: name, maximum volumes, light ring brightness, the limits at bedtime, skipping by tapping with its ear and winding by tilting, and the listening limit with its minutes and span" width="400">
 
+A figure on the box that may not play, with the band that says so (the dashboard card shows it too):
+
+<img src="screenshots/limit-band.png" alt="A Toniebox 2's card with a red band below its name: a lock and This figure may not be played" width="400">
+
 The figures filtered by genre, age and language, beside the dice:
 
 <img src="screenshots/figure-filters.png" alt="Three dropdowns above the figures, genre, for a child of, and language, each on Any, and the button Suggest a figure" width="700">

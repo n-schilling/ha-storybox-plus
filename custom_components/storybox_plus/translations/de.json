@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "Die Einstellung wurde abgelehnt: {error}"
+    },
+    "limited_blocked": {
+      "message": "Dieser Tonie darf nicht gehört werden."
+    },
+    "limited_figure": {
+      "message": "Die Hörzeit für diesen Tonie ist vorbei."
+    },
+    "limited_box": {
+      "message": "Die Hörzeit ist insgesamt vorbei."
     }
   },
   "services": {

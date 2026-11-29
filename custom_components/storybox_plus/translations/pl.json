@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "Ustawienie zostało odrzucone: {error}"
+    },
+    "limited_blocked": {
+      "message": "Tej figurki nie wolno słuchać."
+    },
+    "limited_figure": {
+      "message": "Czas słuchania tej figurki się skończył."
+    },
+    "limited_box": {
+      "message": "Czas słuchania całkiem się skończył."
     }
   },
   "services": {

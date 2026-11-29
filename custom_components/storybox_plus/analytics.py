@@ -308,6 +308,35 @@ class Analytics:
                 seconds += max(0, int((now - max(since, first)).total_seconds()))
         return seconds
 
+    def free_at(
+        self, days: int, seconds: int, tonie_id: str | None = None, box_id: str | None = None
+    ) -> datetime:
+        """Return the midnight from which a figure or a box is below a limit again.
+
+        As days drop out of the span at midnight, what was listened in the
+        span shrinks; nothing new counts in the meantime.
+        """
+        now = self._now()
+        today = now.date()
+        per_day: dict[date, int] = {}
+        for key, boxes in self._days_since(days):
+            for box, tonies in boxes.items():
+                if box_id is not None and box != box_id:
+                    continue
+                spent = sum(tonies.values()) if tonie_id is None else tonies.get(tonie_id, 0)
+                day = date.fromisoformat(key)
+                per_day[day] = per_day.get(day, 0) + spent
+        midnight = datetime.combine(today, datetime.min.time(), now.tzinfo)
+        for box, (tonie, _chapter, since) in self._active.items():
+            if (box_id is None or box == box_id) and (tonie_id is None or tonie == tonie_id):
+                running = max(0, int((now - max(since, midnight)).total_seconds()))
+                per_day[today] = per_day.get(today, 0) + running
+        for ahead in range(1, days + 1):
+            first = today + timedelta(days=ahead - days + 1)
+            if sum(v for day, v in per_day.items() if day >= first) < seconds:
+                break
+        return datetime.combine(today + timedelta(days=ahead), datetime.min.time(), now.tzinfo)
+
     def total(self, days: int | None = None) -> int:
         """Return the seconds listened over the last days."""
         return sum(self.per_day(days).values())

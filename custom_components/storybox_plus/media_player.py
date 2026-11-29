@@ -182,6 +182,9 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             # The figure on the box: its ID, as the media IDs of its chapters carry it
             # (chapter:<figure>:<index from 0>), and every chapter by name, length and star
             "tonie_id": tonie.id if tonie else None,
+            # Why the figure is paused whenever it plays (blocked, figure, box), and from
+            # when it may play again; None while it may play
+            **self._limit_attributes(tonie),
             "chapter_list": (
                 [
                     {
@@ -195,6 +198,14 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
                 else None
             ),
         }
+
+    def _limit_attributes(self, tonie: Tonie | None) -> dict[str, Any]:
+        box_state = self.box_state
+        if tonie is None or box_state is None or not self.coordinator.counts_box(box_state.box.id):
+            return {"limit_reason": None, "limit_free_at": None}
+        reason = self.coordinator.limit_reason(box_state.box.id, tonie.id)
+        free = self.coordinator.limit_free_at(box_state.box.id, tonie.id) if reason else None
+        return {"limit_reason": reason, "limit_free_at": free.isoformat() if free else None}
 
     @property
     def state(self) -> MediaPlayerState | None:
@@ -291,8 +302,21 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
                 translation_placeholders={"error": str(err)},
             ) from err
 
+    def _refuse_if_limited(self) -> None:
+        """Start nothing the box may not play: the figure is blocked or its time is used up."""
+        box_state = self.box_state
+        if box_state is None:
+            return
+        try:
+            self.coordinator.refuse_if_limited(box_state)
+        except BoxError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=err.code
+            ) from err
+
     async def async_media_play(self) -> None:
-        """Continue playing the figure on the box."""
+        """Continue playing the figure on the box, unless it may not play."""
+        self._refuse_if_limited()
         await self._send(self.coordinator.push.async_play)
 
     async def async_media_pause(self) -> None:
@@ -325,6 +349,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         if playback is None or playback.tonie_id is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="nothing_plays")
         chapter = playback.chapter or 0
+        self._refuse_if_limited()
         await self._send(
             lambda mac: self.coordinator.push.async_set_position(
                 mac, chapter, int(max(0.0, position) * 1000)
@@ -358,6 +383,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         await self._jump_chapter(-1)
 
     async def _jump_chapter(self, step: int) -> None:
+        self._refuse_if_limited()
         box_state = self.box_state
         try:
             if box_state is None:
@@ -447,6 +473,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="unknown_chapter"
             )
+        self._refuse_if_limited()
         self.coordinator.chapter_chosen(box_state, chapter)
         await self._send_to_chapter(box_state, chapter)
 
@@ -492,7 +519,10 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             raise ServiceValidationError(
                 translation_domain=DOMAIN,
                 translation_key=(
-                    err.code if err.code in ("no_favourites", "tune_plays") else "nothing_plays"
+                    err.code
+                    if err.code in ("no_favourites", "tune_plays")
+                    or err.code.startswith("limited_")
+                    else "nothing_plays"
                 ),
             ) from err
         except CloudError as err:

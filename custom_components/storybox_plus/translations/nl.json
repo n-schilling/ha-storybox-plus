@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "De instelling is geweigerd: {error}"
+    },
+    "limited_blocked": {
+      "message": "Deze figuur mag niet beluisterd worden."
+    },
+    "limited_figure": {
+      "message": "De luistertijd voor deze figuur is voorbij."
+    },
+    "limited_box": {
+      "message": "De luistertijd is helemaal voorbij."
     }
   },
   "services": {

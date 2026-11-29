@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "O ajuste foi recusado: {error}"
+    },
+    "limited_blocked": {
+      "message": "Este Tonie não pode ser ouvido."
+    },
+    "limited_figure": {
+      "message": "O tempo de escuta deste Tonie acabou."
+    },
+    "limited_box": {
+      "message": "O tempo de escuta acabou de vez."
     }
   },
   "services": {

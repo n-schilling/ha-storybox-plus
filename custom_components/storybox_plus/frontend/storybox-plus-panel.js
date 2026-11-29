@@ -127,7 +127,7 @@ if (!customElements.get("storybox-plus-panel")) {
     ha-settings-row.num .haform { width: 160px; }
     ha-settings-row.bool .haform { width: auto; }
     ha-settings-row[narrow] .haform { width: 100%; }
-    ha-settings-row .value { color: var(--secondary-text-color); }
+    ha-settings-row .value { color: var(--secondary-text-color); margin-left: auto; text-align: right; }
     ha-card.rows .card-content { padding: 0 0 8px; }
     /* Rows of a list; a row that opens something reacts to the mouse and the keyboard */
     ha-card.list .card-content { padding: 0 0 8px; }

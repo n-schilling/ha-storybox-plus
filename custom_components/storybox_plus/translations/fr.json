@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "Le réglage a été refusé : {error}"
+    },
+    "limited_blocked": {
+      "message": "Cette figurine ne doit pas être écoutée."
+    },
+    "limited_figure": {
+      "message": "Le temps d'écoute de cette figurine est terminé."
+    },
+    "limited_box": {
+      "message": "Le temps d'écoute est terminé pour de bon."
     }
   },
   "services": {

@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "Se rechazó el ajuste: {error}"
+    },
+    "limited_blocked": {
+      "message": "Esta figura no se puede escuchar."
+    },
+    "limited_figure": {
+      "message": "El tiempo de escucha de esta figura se acabó."
+    },
+    "limited_box": {
+      "message": "El tiempo de escucha se acabó del todo."
     }
   },
   "services": {

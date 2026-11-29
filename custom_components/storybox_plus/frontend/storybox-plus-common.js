@@ -10,6 +10,7 @@ export const MDI = {
   boxes: "M12,12A3,3 0 0,0 9,15A3,3 0 0,0 12,18A3,3 0 0,0 15,15A3,3 0 0,0 12,12M12,20A5,5 0 0,1 7,15A5,5 0 0,1 12,10A5,5 0 0,1 17,15A5,5 0 0,1 12,20M12,4A2,2 0 0,1 14,6A2,2 0 0,1 12,8C10.89,8 10,7.1 10,6C10,4.89 10.89,4 12,4M17,2H7C5.89,2 5,2.89 5,4V20A2,2 0 0,0 7,22H17A2,2 0 0,0 19,20V4C19,2.89 18.1,2 17,2Z",
   figures: "M12,3V13.55C11.41,13.21 10.73,13 10,13A4,4 0 0,0 6,17A4,4 0 0,0 10,21A4,4 0 0,0 14,17V7H18V3H12Z",
   listening: "M22,21H2V3H4V19H6V10H10V19H12V6H16V19H18V14H22V21Z",
+  hourglass: "M6,2H18V8H18V8L14,12L18,16V16H18V22H6V16H6V16L10,12L6,8V8H6V2M16,16.5L12,12.5L8,16.5V20H16V16.5M12,11.5L16,7.5V4H8V7.5L12,11.5M10,6H14V6.75L12,8.75L10,6.75V6Z",
   dice: "M5,3H19A2,2 0 0,1 21,5V19A2,2 0 0,1 19,21H5A2,2 0 0,1 3,19V5A2,2 0 0,1 5,3M7,5A2,2 0 0,0 5,7A2,2 0 0,0 7,9A2,2 0 0,0 9,7A2,2 0 0,0 7,5M17,15A2,2 0 0,0 15,17A2,2 0 0,0 17,19A2,2 0 0,0 19,17A2,2 0 0,0 17,15M17,5A2,2 0 0,0 15,7A2,2 0 0,0 17,9A2,2 0 0,0 19,7A2,2 0 0,0 17,5M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M7,15A2,2 0 0,0 5,17A2,2 0 0,0 7,19A2,2 0 0,0 9,17A2,2 0 0,0 7,15Z",
   cog: "M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10M10,22C9.75,22 9.54,21.82 9.5,21.58L9.13,18.93C8.5,18.68 7.96,18.34 7.44,17.94L4.95,18.95C4.73,19.03 4.46,18.95 4.34,18.73L2.34,15.27C2.21,15.05 2.27,14.78 2.46,14.63L4.57,12.97L4.5,12L4.57,11L2.46,9.37C2.27,9.22 2.21,8.95 2.34,8.73L4.34,5.27C4.46,5.05 4.73,4.96 4.95,5.05L7.44,6.05C7.96,5.66 8.5,5.32 9.13,5.07L9.5,2.42C9.54,2.18 9.75,2 10,2H14C14.25,2 14.46,2.18 14.5,2.42L14.87,5.07C15.5,5.32 16.04,5.66 16.56,6.05L19.05,5.05C19.27,4.96 19.54,5.05 19.66,5.27L21.66,8.73C21.79,8.95 21.73,9.22 21.54,9.37L19.43,11L19.5,12L19.43,13L21.54,14.63C21.73,14.78 21.79,15.05 21.66,15.27L19.66,18.73C19.54,18.95 19.27,19.04 19.05,18.95L16.56,17.95C16.04,18.34 15.5,18.68 14.87,18.93L14.5,21.58C14.46,21.82 14.25,22 14,22H10M11.25,4L10.88,6.61C9.68,6.86 8.62,7.5 7.85,8.39L5.44,7.35L4.69,8.65L6.8,10.2C6.4,11.37 6.4,12.64 6.8,13.8L4.68,15.36L5.43,16.66L7.86,15.62C8.63,16.5 9.68,17.14 10.87,17.38L11.24,20H12.76L13.13,17.39C14.32,17.14 15.37,16.5 16.14,15.62L18.57,16.66L19.32,15.36L17.2,13.81C17.6,12.64 17.6,11.37 17.2,10.2L19.31,8.65L18.56,7.35L16.15,8.39C15.38,7.5 14.32,6.86 13.12,6.62L12.75,4H11.25Z",
   song: "M16,9H13V14.5A2.5,2.5 0 0,1 10.5,17A2.5,2.5 0 0,1 8,14.5A2.5,2.5 0 0,1 10.5,12C11.07,12 11.58,12.19 12,12.5V7H16M19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3Z",
@@ -195,7 +196,7 @@ export const TEXTS = {
     figVolumeHint: "On a Toniebox 2 the figure plays at this level; taken off or replaced, the box gets its level from before back. The 13 levels divide the maximum volume set for the box: level 13 is that maximum, not the loudest the box can play, so a figure never plays louder than the maximum allows.",
     sggCopy: "Copy as automation", autoSuggestAlias: "A figure suggested every afternoon", autoSuggestText: "How about {n}?", autoNextTitle: "Suggest the next figure", autoNextHint: "Once a figure is taken off the box, suggests one to fetch from the shelf. Narrow it down with genre, age and language under data, as in the figure list.", autoNextAlias: "{n}: suggest the next figure",
     sggTitle: "A figure for now", sggOpen: "Suggest a figure", sggAgain: "Another one", sggGenre: "Genre", sggAge: "For a child of", sggAgeN: "{n} years", sggAge1: "1 year", sggLanguage: "Language", sggAny: "Any", sggNone: "No figure fits that is free right now.", sggMatches: "{n} figures fit", sggMatches1: "1 figure fits", sggFrom: "from {n}", sggHint: "Bought figures that stand on no box, are not blocked and have not used up their listening limit. Genres, ages and languages are those of your figures; an age takes every figure meant for that age or younger.", show_suggest: "Suggest a figure",
-    limitFigure: "Blocking and listening limit", limitFigureHint: "Only a Toniebox 2 can be paused: as soon as it plays a blocked figure, or one whose limit is used up, Home Assistant pauses it, again each time it is started. A Toniebox 1 plays on, and its listening counts toward no limit. Without the internet or Home Assistant the box plays as it always does.", limitBox: "Listening limit", limitBoxHint: "Once the box has played this long in the span, with whichever figures, Home Assistant pauses it, again each time it is started, until the span has moved on. Without the internet or Home Assistant the box plays as it always does.", limitMinutes: "Most minutes", limitMinutesHint: "Leave empty for no limit. The time is the listening time the page counts.", limitPeriod: "Span", limitPeriodHint: "A day runs from midnight; 7 days are today and the 6 days before it.", limitDay: "1 day", limitWeek: "7 days", limitUsed: "Listened in the span", limitUsedHint: "Counted on the Toniebox 2 boxes of the account, up to now.", limitUsedOf: "{u} of {l} h", limitNoStats: "Listening time is switched off", limitNoStatsHelp: "A limit counts with the listening time. Switch it on under Setup → Preferences; until then only blocking works.", blockSwitch: "Blocked", blockHint: "A blocked figure is paused on a Toniebox 2 as soon as it plays.", blockedChip: "blocked", limitReachedChip: "limit reached", limitChip_blocked: "Figure blocked", limitChip_figure: "Figure's limit reached", limitChip_box: "Box's limit reached",
+    limitFigure: "Blocking and listening limit", limitFigureHint: "Only a Toniebox 2 can be paused: as soon as it plays a blocked figure, or one whose limit is used up, Home Assistant pauses it, again each time it is started. A Toniebox 1 plays on, and its listening counts toward no limit. Without the internet or Home Assistant the box plays as it always does.", limitBox: "Listening limit", limitBoxHint: "Once the box has played this long in the span, with whichever figures, Home Assistant pauses it, again each time it is started, until the span has moved on. Without the internet or Home Assistant the box plays as it always does.", limitMinutes: "Most minutes", limitMinutesHint: "Leave empty for no limit. The time is the listening time the page counts.", limitPeriod: "Span", limitPeriodHint: "A day runs from midnight; 7 days are today and the 6 days before it.", limitDay: "1 day", limitWeek: "7 days", limitUsed: "Listened in the span", limitUsedHint: "Counted on the Toniebox 2 boxes of the account, up to now.", limitUsedOf: "{u} of {l} h", limitNoStats: "Listening time is switched off", limitNoStatsHelp: "A limit counts with the listening time. Switch it on under Setup → Preferences; until then only blocking works.", blockSwitch: "Blocked", blockHint: "A blocked figure is paused on a Toniebox 2 as soon as it plays.", blockedChip: "blocked", limitReachedChip: "limit reached", limitChip_blocked: "This figure may not be played", limitChip_figure: "Your listening time for this figure is over", limitChip_box: "Your listening time is over altogether", limitFreeAt: "Free again from {t}",
     favChip: "{n} favourites", favChip1: "1 favourite", favOn: "Mark as a favourite", favOff: "Favourite: take the star off",
     favIs: "Favourite",
     favHint: "A star marks a favourite chapter. How the favourites play on a Toniebox 2 is set for the account under Setup → Preferences, and for this figure alone under Settings.",
@@ -472,7 +473,7 @@ export const TEXTS = {
     figVolumeHint: "Auf einer Toniebox 2 spielt die Figur mit dieser Stufe; abgenommen oder ersetzt, bekommt die Box ihre Stufe von vorher zurück. Die 13 Stufen teilen die maximale Lautstärke auf, die für die Box eingestellt ist: Stufe 13 ist dieses Maximum, nicht das Lauteste, was die Box kann. Eine Figur spielt also nie lauter, als das Maximum erlaubt.",
     sggCopy: "Als Automation kopieren", autoSuggestAlias: "Jeden Nachmittag ein Tonie-Vorschlag", autoSuggestText: "Wie wäre es mit {n}?", autoNextTitle: "Den nächsten Tonie vorschlagen", autoNextHint: "Sobald ein Tonie von der Box genommen wird, schlägt sie einen aus dem Regal vor. Mit Genre, Alter und Sprache unter data eingrenzen, wie in der Figurenliste.", autoNextAlias: "{n}: nächsten Tonie vorschlagen",
     sggTitle: "Ein Tonie für jetzt", sggOpen: "Tonie vorschlagen", sggAgain: "Noch einer", sggGenre: "Genre", sggAge: "Für ein Kind von", sggAgeN: "{n} Jahren", sggAge1: "1 Jahr", sggLanguage: "Sprache", sggAny: "Alle", sggNone: "Gerade passt kein freier Tonie.", sggMatches: "{n} Tonies passen", sggMatches1: "1 Tonie passt", sggFrom: "ab {n}", sggHint: "Gekaufte Tonies, die auf keiner Box stehen, nicht blockiert sind und ihre Höchstspieldauer nicht verbraucht haben. Genres, Alter und Sprachen sind die deiner Tonies; ein Alter nimmt jeden Tonie für dieses Alter oder jünger.", show_suggest: "Tonie-Vorschlag",
-    limitFigure: "Blockieren und Höchstspieldauer", limitFigureHint: "Pausieren lässt sich nur eine Toniebox 2: Sobald sie eine blockierte Figur spielt oder eine, deren Höchstspieldauer verbraucht ist, pausiert Home Assistant sie, bei jedem neuen Start wieder. Eine Toniebox 1 spielt weiter, und ihre Hörzeit zählt für keine Grenze. Ohne Internet oder Home Assistant spielt die Box wie immer.", limitBox: "Höchstspieldauer", limitBoxHint: "Hat die Box im Zeitraum so lange gespielt, mit welchen Figuren auch immer, pausiert Home Assistant sie, bei jedem neuen Start wieder, bis der Zeitraum weitergerückt ist. Ohne Internet oder Home Assistant spielt die Box wie immer.", limitMinutes: "Höchstens Minuten", limitMinutesHint: "Leer lassen für keine Grenze. Es zählt die Hörzeit, die die Seite mitzählt.", limitPeriod: "Zeitraum", limitPeriodHint: "Ein Tag läuft ab Mitternacht; 7 Tage sind heute und die 6 Tage davor.", limitDay: "1 Tag", limitWeek: "7 Tage", limitUsed: "Im Zeitraum gehört", limitUsedHint: "Gezählt auf den Tonieboxen 2 des Kontos, bis jetzt.", limitUsedOf: "{u} von {l} h", limitNoStats: "Die Hörzeit ist ausgeschaltet", limitNoStatsHelp: "Eine Höchstspieldauer zählt mit der Hörzeit. Unter Einrichten → Einstellungen einschalten; bis dahin wirkt nur das Blockieren.", blockSwitch: "Blockiert", blockHint: "Eine blockierte Figur wird auf einer Toniebox 2 pausiert, sobald sie spielt.", blockedChip: "blockiert", limitReachedChip: "Grenze erreicht", limitChip_blocked: "Figur blockiert", limitChip_figure: "Grenze der Figur erreicht", limitChip_box: "Grenze der Box erreicht",
+    limitFigure: "Blockieren und Höchstspieldauer", limitFigureHint: "Pausieren lässt sich nur eine Toniebox 2: Sobald sie eine blockierte Figur spielt oder eine, deren Höchstspieldauer verbraucht ist, pausiert Home Assistant sie, bei jedem neuen Start wieder. Eine Toniebox 1 spielt weiter, und ihre Hörzeit zählt für keine Grenze. Ohne Internet oder Home Assistant spielt die Box wie immer.", limitBox: "Höchstspieldauer", limitBoxHint: "Hat die Box im Zeitraum so lange gespielt, mit welchen Figuren auch immer, pausiert Home Assistant sie, bei jedem neuen Start wieder, bis der Zeitraum weitergerückt ist. Ohne Internet oder Home Assistant spielt die Box wie immer.", limitMinutes: "Höchstens Minuten", limitMinutesHint: "Leer lassen für keine Grenze. Es zählt die Hörzeit, die die Seite mitzählt.", limitPeriod: "Zeitraum", limitPeriodHint: "Ein Tag läuft ab Mitternacht; 7 Tage sind heute und die 6 Tage davor.", limitDay: "1 Tag", limitWeek: "7 Tage", limitUsed: "Im Zeitraum gehört", limitUsedHint: "Gezählt auf den Tonieboxen 2 des Kontos, bis jetzt.", limitUsedOf: "{u} von {l} h", limitNoStats: "Die Hörzeit ist ausgeschaltet", limitNoStatsHelp: "Eine Höchstspieldauer zählt mit der Hörzeit. Unter Einrichten → Einstellungen einschalten; bis dahin wirkt nur das Blockieren.", blockSwitch: "Blockiert", blockHint: "Eine blockierte Figur wird auf einer Toniebox 2 pausiert, sobald sie spielt.", blockedChip: "blockiert", limitReachedChip: "Grenze erreicht", limitChip_blocked: "Dieser Tonie darf nicht gehört werden", limitChip_figure: "Deine Hörzeit für diesen Tonie ist vorbei", limitChip_box: "Deine Hörzeit ist insgesamt vorbei", limitFreeAt: "Wieder frei ab {t}",
     favChip: "{n} Favoriten", favChip1: "1 Favorit", favOn: "Als Favorit markieren", favOff: "Favorit: Stern wegnehmen",
     favIs: "Favorit",
     favHint: "Ein Stern markiert ein Kapitel als Favorit. Wie die Favoriten auf einer Toniebox 2 spielen, steht fürs Konto unter Einrichtung → Einstellungen und für diese Figur allein unter Einstellungen.",
@@ -769,6 +770,11 @@ ha-badge.chip.on, ha-badge.chip.fav { --badge-color: var(--primary-color); color
   opacity: 0; animation: sb-wave 1.4s ease-out infinite; }
 .ring-bell::after { animation-delay: .7s; }
 .ring-text { display: flex; flex-direction: column; min-width: 0; }
+/* The box pauses what it may not play: a band in the colour of an error, an icon that says why */
+.limit-band { display: flex; align-items: center; gap: 14px; padding: 10px 16px; margin-bottom: 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--error-color, #db4437) 14%, transparent); }
+.limit-icon { display: inline-flex; flex: none; color: var(--error-color, #db4437); }
+.limit-icon ha-svg-icon { --mdc-icon-size: 28px; }
 .ring-title { font-weight: var(--ha-font-weight-medium, 500); }
 .ring-tone { color: var(--secondary-text-color); font-size: var(--ha-font-size-s, 13px); }
 @keyframes sb-sunrise { from { background-position: 0% 50%; } to { background-position: 100% 50%; } }
@@ -1008,10 +1014,10 @@ export const BoxView = (Base) => class extends Base {
       const alarm = show("next_alarm") && b.ringing == null ? this._alarmFact(b, !!card) : "";
       if (alarm) facts.push(alarm);
       if (b.night?.mode?.enabled && b.night.phase === "night" && show("night_mode")) facts.push(this._chip(t.nightMode, "on"));
-      // The page only: why the figure on the box is paused whenever it plays
-      if (!card && b.limit?.reason) facts.push(this._chip(t[`limitChip_${b.limit.reason}`], "warn"));
       let body = facts.length ? `<div class="facts">${facts.join("")}</div>` : "";
       if (b.ringing != null && show("next_alarm")) body = this._ringing(b) + body;
+      // Why the figure on the box is paused whenever it plays, on the page and the card alike
+      if (live && b.limit?.reason) body = this._limitBand(b.limit) + body;
       if (live) {
         // In parts the dashboard card can lay out side by side when it is wide
         // The dashboard card says in Home Assistant's word that a box is switched off
@@ -1063,6 +1069,17 @@ export const BoxView = (Base) => class extends Base {
         `<span class="ring-text"><span class="ring-title">${esc(t.alarmRinging)}</span>${tone ? `<span class="ring-tone">${esc(tone)}</span>` : ""}</span></div>`;
     }
 
+    // A band above the box's figure: blocked, or its listening time used up, and until when
+    _limitBand(limit) {
+      const t = this._t;
+      const at = limit.free_at ? new Date(limit.free_at) : null;
+      const when = at && Number.isFinite(at.getTime())
+        ? at.toLocaleString(this._lang, { weekday: "long", hour: "2-digit", minute: "2-digit" }) : "";
+      return `<div class="limit-band" role="status"><span class="limit-icon" aria-hidden="true">${icon(limit.reason === "blocked" ? "lock" : "hourglass")}</span>` +
+        `<span class="ring-text"><span class="ring-title">${esc(t[`limitChip_${limit.reason}`])}</span>` +
+        `${when ? `<span class="ring-tone">${esc(fill(t.limitFreeAt, { t: when }))}</span>` : ""}</span></div>`;
+    }
+
     // A tone by the app's name for it, from its file or its name in the actions
     _toneName(tone) {
       let i = TONES.indexOf(tone);
@@ -1084,11 +1101,13 @@ export const BoxView = (Base) => class extends Base {
       const timerOn = !!this._sleep(b.sleep_timer);
       const btn = (cmd, ic, label, disabled, value = "") =>
         iconButton(ic, label, `data-act="ctl:${esc(b.id)}:${cmd}${value !== "" ? `:${value}` : ""}"${disabled || busy ? " disabled" : ""}`);
+      // A figure that may not play is started by no button; pausing it stays possible
+      const stop = !!b.limit?.reason;
       let html = `<div class="controls">` +
-        btn("previous", "prev", t.ctlPrev, !placed) +
-        (p?.playing ? btn("pause", "pause", t.ctlPause, !placed) : btn("play", "play", t.ctlPlay, !placed)) +
-        btn("next", "next", t.ctlNext, !placed) +
-        (p?.chapter_list?.length > 1 ? iconButton("tracks", t.ctlTracks, `data-act="tracks:${esc(b.id)}"`) : "") +
+        btn("previous", "prev", t.ctlPrev, !placed || stop) +
+        (p?.playing ? btn("pause", "pause", t.ctlPause, !placed) : btn("play", "play", t.ctlPlay, !placed || stop)) +
+        btn("next", "next", t.ctlNext, !placed || stop) +
+        (p?.chapter_list?.length > 1 ? iconButton("tracks", t.ctlTracks, `data-act="tracks:${esc(b.id)}"${stop ? " disabled" : ""}`) : "") +
         (page ? this._repeatButton(b, placed, busy) + this._everythingButton(b, busy) : "") +
         `<span class="ctl-gap"></span>` +
         // Without a level (the dashboard card) the buttons are the media player's steps

@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "The setting was refused: {error}"
+    },
+    "limited_blocked": {
+      "message": "This figure may not be played."
+    },
+    "limited_figure": {
+      "message": "The listening time for this figure is over."
+    },
+    "limited_box": {
+      "message": "The listening time is over altogether."
     }
   },
   "services": {

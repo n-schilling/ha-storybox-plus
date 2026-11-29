@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-29
+
+### Added
+
+- A band on the box's card, on the page and on the dashboard card, while the figure on a Toniebox 2 may not play: the figure may not be played, the listening time for this figure is over, or the listening time is over altogether, with the day and time it is free again.
+- The media player's attributes `limit_reason` and `limit_free_at`.
+- The integration starts nothing that may not play: play, the chapters, seeking and the favourites are refused while the figure is blocked or its listening time is over, and their buttons on the page and the dashboard card are greyed out. Pausing and the volume stay.
+- On the page, the figure the dice suggested opens with a tap.
+
+### Fixed
+
+- Pressing play again and again right after a pause for a limit let the figure play on: a box started again within the moment no second pause is sent is now paused once that moment (now 2 seconds) is over.
+
+### Changed
+
+- The values in a settings row's place (such as the listening time used) sit at the right.
+
 ## [2.1.0] - 2026-11-29
 
 ### Added

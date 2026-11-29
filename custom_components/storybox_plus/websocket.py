@@ -248,8 +248,13 @@ def _box_limit(coordinator: StoryboxCoordinator, box_state: BoxState) -> dict[st
         "minutes": limit.minutes if limit else None,
         "period": limit.period if limit else None,
         "listened": coordinator.box_listened(box_id),
-        # Why the figure on the box may not play now: blocked, figure or box
+        # Why the figure on the box may not play now: blocked, figure or box, and from when it may
         "reason": coordinator.limit_reason(box_id, tonie_id) if tonie_id else None,
+        "free_at": (
+            free.isoformat()
+            if tonie_id and (free := coordinator.limit_free_at(box_id, tonie_id))
+            else None
+        ),
     }
 
 
@@ -945,6 +950,9 @@ _BOX_MESSAGES = {
     "invalid_command": "The command needs a value",
     "other_figure": "Another figure is on the box now",
     "tune_plays": "A Tune lies on the figure; the box plays the Tune",
+    "limited_blocked": "This figure may not be played",
+    "limited_figure": "The listening time for this figure is over",
+    "limited_box": "The listening time on this box is over",
 }
 
 

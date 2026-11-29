@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
+import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import WebSocketGenerator
 
@@ -134,7 +135,7 @@ async def test_blocked_figure_is_paused(
     assert box["limit"]["reason"] == "blocked"
     classic = next(b for b in overview["result"]["boxes"] if b["id"] == CLASSIC_BOX_ID)
     assert classic["limit"] is None
-    freezer.tick(timedelta(seconds=6))
+    freezer.tick(timedelta(seconds=3))
     channel.playback(TONIE_ID, position=57.0)
     await hass.async_block_till_done()
     assert _pauses(push) == 2
@@ -143,7 +144,7 @@ async def test_blocked_figure_is_paused(
     await hass.async_block_till_done()
     assert _pauses(push) == 2
     # Another figure plays on
-    freezer.tick(timedelta(seconds=6))
+    freezer.tick(timedelta(seconds=3))
     channel.playback(CREATIVE_ID, chapter=0)
     await hass.async_block_till_done()
     assert _pauses(push) == 2
@@ -202,12 +203,12 @@ async def test_figure_limit_pauses_once_used_up(
     assert figure["limit"]["listened"] >= 60
     # Played again: paused again
     channel.playback(TONIE_ID, paused=True)
-    freezer.tick(timedelta(seconds=6))
+    freezer.tick(timedelta(seconds=3))
     channel.playback(TONIE_ID)
     await hass.async_block_till_done()
     assert _pauses(push) == 2
     # A longer limit lets it play
-    freezer.tick(timedelta(seconds=6))
+    freezer.tick(timedelta(seconds=3))
     result = await _call(
         client,
         {
@@ -277,6 +278,7 @@ async def test_box_limit(
         "period": "day",
         "listened": 0,
         "reason": None,
+        "free_at": None,
     }
     channel = push.last
     channel.connect()
@@ -286,7 +288,7 @@ async def test_box_limit(
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert _pauses(push) == 1
-    freezer.tick(timedelta(seconds=6))
+    freezer.tick(timedelta(seconds=3))
     channel.playback(TONIE_ID)
     await hass.async_block_till_done()
     assert _pauses(push) == 2
@@ -348,3 +350,147 @@ async def test_pause_failure_is_logged(
     channel.playback(TONIE_ID)
     await hass.async_block_till_done()
     assert "The box was not paused" in caplog.text
+
+
+async def test_started_again_right_after_a_pause(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Played on within the moment no second pause is sent: it follows once that is over."""
+    coordinator = setup_entry.runtime_data.coordinator
+    await coordinator.limits.async_set_blocked(TONIE_ID, True)
+    channel = push.last
+    channel.connect()
+    channel.playback(TONIE_ID)
+    await hass.async_block_till_done()
+    assert _pauses(push) == 1
+    channel.playback(TONIE_ID, paused=True)
+    freezer.tick(timedelta(seconds=1))
+    channel.playback(TONIE_ID, position=52.0)
+    await hass.async_block_till_done()
+    assert _pauses(push) == 1
+    freezer.tick(timedelta(seconds=2))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert _pauses(push) == 2
+
+
+async def test_player_says_why_and_until_when(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The media player names the reason and when the figure may play again, for the card."""
+    freezer.move_to(dt_util.now().replace(hour=10, minute=0, second=0))
+    coordinator = setup_entry.runtime_data.coordinator
+    channel = push.last
+    channel.connect()
+    channel.playback(TONIE_ID)
+    await hass.async_block_till_done()
+    player = "media_player.kinderzimmer"
+    assert hass.states.get(player).attributes["limit_reason"] is None
+    assert hass.states.get(player).attributes["limit_free_at"] is None
+    await coordinator.limits.async_set_blocked(TONIE_ID, True)
+    channel.playback(TONIE_ID, position=51.0)
+    await hass.async_block_till_done()
+    attributes = hass.states.get(player).attributes
+    assert attributes["limit_reason"] == "blocked"
+    assert attributes["limit_free_at"] is None
+    await coordinator.limits.async_set_blocked(TONIE_ID, False)
+    await coordinator.async_set_figure_limits(TONIE_ID, {"limit": Limit(1, "day")})
+    freezer.tick(timedelta(seconds=65))
+    channel.playback(TONIE_ID, position=60.0)
+    await hass.async_block_till_done()
+    attributes = hass.states.get(player).attributes
+    assert attributes["limit_reason"] == "figure"
+    tomorrow = (dt_util.now() + timedelta(days=1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    assert attributes["limit_free_at"] == tomorrow.isoformat()
+
+
+async def test_free_again_once_days_drop_out(hass: HomeAssistant) -> None:
+    """Over 7 days the first midnight that brings the sum below the limit counts."""
+    zone = dt_util.get_default_time_zone()
+    clock = [datetime(2026, 11, 29, 10, 0, tzinfo=zone)]
+    store: Store[AnalyticsData] = Store(hass, 1, "storybox_plus.test.free")
+    await store.async_save(
+        {
+            "days": {
+                "2026-11-24": {"b1": {"t1": 1800}},
+                "2026-11-26": {"b1": {"t1": 1200}, "b2": {"t2": 600}},
+                "2026-11-29": {"b1": {"t1": 600}},
+            }
+        }
+    )
+    analytics = Analytics(store, lambda: clock[0])
+    await analytics.async_load()
+    # 3600 s in the span; 3000 s is the limit: the 24th must drop out (midnight of the 1st)
+    assert analytics.free_at(7, 3000, tonie_id="t1") == datetime(2026, 12, 1, tzinfo=zone)
+    # A limit of 1500: also the 26th must go (midnight of the 3rd)
+    assert analytics.free_at(7, 1500, tonie_id="t1") == datetime(2026, 12, 3, tzinfo=zone)
+    # Today itself never drops out within the span: the last midnight it can be
+    assert analytics.free_at(7, 100, box_id="b1") == datetime(2026, 12, 6, tzinfo=zone)
+    assert analytics.free_at(1, 60, tonie_id="t1") == datetime(2026, 11, 30, tzinfo=zone)
+
+
+async def test_nothing_starts_what_may_not_play(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Play, chapters, seeking and favourites are refused; pausing is not."""
+    from homeassistant.exceptions import ServiceValidationError
+
+    coordinator = setup_entry.runtime_data.coordinator
+    channel = push.last
+    channel.connect()
+    channel.playback(TONIE_ID, paused=True)
+    await hass.async_block_till_done()
+    await coordinator.limits.async_set_blocked(TONIE_ID, True)
+    player = {"entity_id": "media_player.kinderzimmer"}
+    sent = len(channel.commands)
+    for service, data in (
+        ("media_play", {}),
+        ("media_next_track", {}),
+        ("media_previous_track", {}),
+        ("media_seek", {"seek_position": 10}),
+        (
+            "play_media",
+            {"media_content_type": "track", "media_content_id": f"chapter:{TONIE_ID}:0"},
+        ),
+    ):
+        with pytest.raises(ServiceValidationError) as err:
+            await hass.services.async_call(
+                "media_player", service, {**player, **data}, blocking=True
+            )
+        assert err.value.translation_key == "limited_blocked", service
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call(DOMAIN, "play_favourite", player, blocking=True)
+    assert err.value.translation_key == "limited_blocked"
+    client = await hass_ws_client(hass)
+    result = await _call(
+        client, {"type": f"{DOMAIN}/box/command", "box_id": BOX_ID, "command": "play"}
+    )
+    assert result["error"]["code"] == "limited_blocked"
+    assert len(channel.commands) == sent
+    await hass.services.async_call("media_player", "media_pause", player, blocking=True)
+    assert channel.commands[-1] == PAUSE
+    # Its time used up instead: the same, by its own reason
+    await coordinator.limits.async_set_blocked(TONIE_ID, False)
+    await coordinator.async_set_figure_limits(TONIE_ID, {"limit": Limit(1, "day")})
+    assert coordinator.analytics is not None
+    coordinator.analytics._days[dt_util.now().date().isoformat()] = {BOX_ID: {TONIE_ID: 120}}
+    with pytest.raises(ServiceValidationError) as err:
+        await hass.services.async_call("media_player", "media_play", player, blocking=True)
+    assert err.value.translation_key == "limited_figure"
+    # A repeat sends nothing either
+    await coordinator._async_play_from(coordinator.data.boxes[BOX_ID], 0)
+    assert channel.commands[-1] == PAUSE

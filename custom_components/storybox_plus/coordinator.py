@@ -92,8 +92,9 @@ from .shuffle import MIN_CHAPTERS, ShuffleOnSwap, new_order
 from .volumes import FigureVolumes
 
 _LOGGER = logging.getLogger(__name__)
-# A box paused for a limit is paused again after this long at the earliest
-LIMIT_RETRY = timedelta(seconds=5)
+# A box paused for a limit is paused again after this long at the earliest; started again
+# sooner, it is paused once the time is over, so it never plays on longer
+LIMIT_RETRY = timedelta(seconds=2)
 LIMIT_REASONS = {
     "blocked": "the figure is blocked",
     "figure": "the figure reached its listening limit",
@@ -1074,6 +1075,21 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             return "box"
         return None
 
+    def refuse_if_limited(self, box_state: BoxState) -> None:
+        """Refuse to start the figure on a box that may not play it: blocked or its time used up.
+
+        The first guard: whatever the integration would send to start playing
+        is not sent. The box's own ears and the app start it all the same;
+        then the pause follows (see _enforce_limits).
+        """
+        box_id = box_state.box.id
+        tonie_id = box_state.tonie_id
+        if tonie_id is None or not self.counts_box(box_id):
+            return
+        reason = self.limit_reason(box_id, tonie_id)
+        if reason is not None:
+            raise BoxError(f"limited_{reason}")
+
     def figure_free(self, tonie_id: str) -> bool:
         """Return whether a figure may play now: not blocked, its limit not used up, on no box."""
         if self.limits.blocked(tonie_id):
@@ -1082,6 +1098,22 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if limit is not None and (self.tonie_listened(tonie_id) or 0) >= limit.seconds:
             return False
         return all(b.tonie_id != tonie_id for b in self.data.boxes.values())
+
+    def limit_free_at(self, box_id: str, tonie_id: str) -> datetime | None:
+        """Return when the figure may play on the box again; None while it is blocked or may play."""
+        reason = self.limit_reason(box_id, tonie_id)
+        if reason is None or reason == "blocked" or self.analytics is None:
+            return None
+        times = []
+        for limit, key in (
+            (self.limits.tonie(tonie_id), {"tonie_id": tonie_id}),
+            (self.limits.box(box_id), {"box_id": box_id}),
+        ):
+            if limit is not None:
+                used = self.analytics.listened(limit.days, **key)
+                if used >= limit.seconds:
+                    times.append(self.analytics.free_at(limit.days, limit.seconds, **key))
+        return max(times) if times else None
 
     def _enforce_limits(self, box_state: BoxState) -> None:
         """Pause a Toniebox 2 that plays what it may not; else look again when a limit runs out."""
@@ -1118,6 +1150,18 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         now = dt_util.utcnow()
         last = self._limit_paused.get(box.id)
         if last is not None and now - last < LIMIT_RETRY:
+            # Started again right after a pause: look again once the pause may be sent again,
+            # so a box played on at once is never left playing
+
+            @callback
+            def _again(_now: datetime) -> None:
+                self._limit_timers.pop(box.id, None)
+                if self.data is not None and (box_state := self.data.boxes.get(box.id)):
+                    self._enforce_limits(box_state)
+
+            self._limit_timers[box.id] = async_call_later(
+                self.hass, (last + LIMIT_RETRY - now).total_seconds() + 0.1, _again
+            )
             return
         self._limit_paused[box.id] = now
         _LOGGER.info(
@@ -1311,6 +1355,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             raise BoxError("nothing_plays")
         if self.tune_on(tonie.id) is not None:
             raise BoxError("tune_plays")
+        self.refuse_if_limited(box_state)
         chapters = self.stars(tonie.id).indexes(tonie)
         if not chapters:
             raise BoxError("no_favourites")
@@ -1418,6 +1463,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if mac is None:
             return
         try:
+            # A repeat does not start again what may not play any more
+            self.refuse_if_limited(box_state)
+        except BoxError:
+            return
+        try:
             await self.push.async_set_position(mac, chapter, 0)
             await self.push.async_play(mac)
         except CloudError as err:
@@ -1446,6 +1496,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             raise BoxError("not_supported")
         if command in ("sleep", "sleep_clear") and self.due_alarm(box_id) is not None:
             raise BoxError("alarm_due")
+        # What would start the figure is not sent while it may not play
+        if command in ("play", "next", "previous", "chapter"):
+            self.refuse_if_limited(box_state)
         playback = box_state.playback
         if command in ("next", "previous"):
             if playback is None or playback.tonie_id is None:

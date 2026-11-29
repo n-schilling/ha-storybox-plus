@@ -134,7 +134,13 @@ async def test_overview(
         "bedtime": {"schedules": [], "wake_up_light": None, "next_alarm": None},
         "settings": {"values": {"max_volume": 10}, "offline_mode": None, "applied": None},
         "night": {"mode": None, "phase": None},
-        "limit": {"minutes": None, "period": None, "listened": None, "reason": None},
+        "limit": {
+            "minutes": None,
+            "period": None,
+            "listened": None,
+            "reason": None,
+            "free_at": None,
+        },
         "entities": {
             "player": "media_player.kinderzimmer",
             "figure": "event.kinderzimmer_figure",

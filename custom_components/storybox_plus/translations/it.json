@@ -281,6 +281,15 @@
     },
     "setting_refused": {
       "message": "L'impostazione è stata rifiutata: {error}"
+    },
+    "limited_blocked": {
+      "message": "Questo personaggio non si può ascoltare."
+    },
+    "limited_figure": {
+      "message": "Il tempo di ascolto per questo personaggio è finito."
+    },
+    "limited_box": {
+      "message": "Il tempo di ascolto è finito del tutto."
     }
   },
   "services": {

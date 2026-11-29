@@ -1153,7 +1153,10 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         if shots is not None:
             await page.wait_for_timeout(600)
             await page.screenshot(path=str(shots / "suggest.png"))
-        # The figure suggested opens its page; the dialog closes
+        # The figure suggested opens its page; the dialog closes. Read once no answer is on its way
+        await page.locator(
+            f"{PANEL} #suggest ha-button[data-act='sgg:again']:not([disabled])"
+        ).wait_for()
         suggested = (await name.inner_text()).strip()
         await page.locator(f"{PANEL} #suggest .sgg-figure[role=button]").click()
         await page.wait_for_url("**/figures/list?key=*")
@@ -1335,6 +1338,31 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         expect(reply["success"], str(reply))
 
     await checks.run("blocking and listening limits of a figure and a box", limits)
+
+    async def limit_band() -> None:
+        # The figure on the box blocked: a band on its card says so; gone once it may play
+        reply = await api.ws(
+            instance.token,
+            {"type": "storybox_plus/figure/limits", "tonie_id": "fig-fox", "blocked": True},
+        )
+        expect(reply["success"], str(reply))
+        await _goto(page, instance, "boxes/overview", ".controls")
+        card = page.locator(f"{PANEL} .grid > ha-card:not(.mini-box)").nth(0)
+        band = card.locator(".limit-band")
+        await _until(
+            lambda: _has_text(band, "This figure may not be played"), "the band on the box"
+        )
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await card.screenshot(path=str(shots / "limit-band.png"))
+        reply = await api.ws(
+            instance.token,
+            {"type": "storybox_plus/figure/limits", "tonie_id": "fig-fox", "blocked": False},
+        )
+        expect(reply["success"], str(reply))
+        await _until(lambda: _gone(band), "the band gone once the figure may play")
+
+    await checks.run("a blocked figure on a box: a band on its card", limit_band)
 
     async def automations() -> None:
         # Ready-made automations with the figure's ID and the boxes' entities, valid YAML each,
@@ -2095,6 +2123,23 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             expect(bool((await suggested.inner_text()).strip()), "no figure suggested on the card")
             await user.keyboard.press("Escape")
             await _until(lambda: _gone(suggested), "the card's suggestion closed")
+            # A blocked figure on the box: the card says so in a band, from the media player
+            reply = await api.ws(
+                instance.token,
+                {"type": "storybox_plus/figure/limits", "tonie_id": "fig-fox", "blocked": True},
+            )
+            expect(reply["success"], str(reply))
+            card_band = user.locator("storybox-plus-card .limit-band").first
+            await _until(
+                lambda: _has_text(card_band, "This figure may not be played"),
+                "the band on the card",
+            )
+            reply = await api.ws(
+                instance.token,
+                {"type": "storybox_plus/figure/limits", "tonie_id": "fig-fox", "blocked": False},
+            )
+            expect(reply["success"], str(reply))
+            await _until(lambda: _gone(card_band), "the card's band gone")
             # The star of the chapter that plays: every user may set it and take it off
             star = card.locator("ha-icon-button.now-star")
             expect(await star.get_attribute("aria-pressed") == "true", "no star on the card")
