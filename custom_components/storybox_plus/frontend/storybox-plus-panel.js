@@ -40,7 +40,7 @@ if (!customElements.get("storybox-plus-panel")) {
   const OLD_HASH = { boxes: "boxes/overview", figures: "figures/list", listening: "listening/summary", preferences: "setup/preferences" };
   // The views of a box and of a figure: view, text
   const BOX_VIEWS = [["settings", "vSettings"], ["night", "vNight"], ["wakeup", "wakeUpLight"], ["bedtimes", "vBedtimes"], ["battery", "vBattery"], ["automations", "vAutomations"]];
-  const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
+  const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
   const KINDS = ["all", "content", "creative", "disc"];
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
   const AUTOMATION_NEW_PATH = "/config/automation/edit/new";
@@ -202,6 +202,9 @@ if (!customElements.get("storybox-plus-panel")) {
     table.kv th { text-align: left; font-weight: var(--ha-font-weight-normal, 400); padding: 8px 16px 8px 0; }
     table.kv td { padding: 8px 0; text-align: right; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; white-space: nowrap; }
     table.kv tr + tr th, table.kv tr + tr td { border-top: 1px solid var(--divider-color); }
+    .fl-bar { display: inline-block; width: 80px; height: 6px; margin-right: 12px; vertical-align: middle; border-radius: 3px;
+      background: color-mix(in srgb, var(--primary-color) 14%, transparent); overflow: hidden; }
+    .fl-bar > span { display: block; height: 100%; background: var(--primary-color); }
     .chart { width: 100%; height: auto; display: block; }
     .chart .grid { stroke: var(--divider-color); stroke-width: 1; vector-effect: non-scaling-stroke; }
     .chart text { fill: var(--secondary-text-color); font-size: 12px; }
@@ -400,6 +403,12 @@ if (!customElements.get("storybox-plus-panel")) {
       if (lib && (fresh || !this._library)) this._loadLibrary();
       if (area === "listening" && (fresh || !this._stats[this._range])) this._loadStats(this._range);
       if (area === "setup" && this._page === "log") this._loadLog();
+      if (area === "figures" && this._sub === "fig" && this._figView === "listening" && this._key &&
+        (fresh || !this._figStats?.[this._key])) this._loadFigureStats(this._key);
+    }
+
+    _loadFigureStats(id) {
+      return this._fetch(`figlisten:${id}`, { type: "storybox_plus/figure/listening", tonie_id: id }, (d) => { (this._figStats ||= {})[id] = d; });
     }
 
     // The boxes are polled and their progress ticks only while their area shows; the
@@ -470,6 +479,7 @@ if (!customElements.get("storybox-plus-panel")) {
     // The data the open page shows, by the key of _fetch: the stamp and the spinning
     // refresh button in the header are about these
     get _dataKey() {
+      if (this._area === "figures" && this._sub === "fig" && this._figView === "listening") return `figlisten:${this._key}`;
       if (this._area === "figures") return "library";
       if (this._area === "listening") return `stats:${this._range}`;
       if (this._area === "setup" && this._page === "log") return "log";
@@ -661,6 +671,8 @@ if (!customElements.get("storybox-plus-panel")) {
           else msg[k] = v;
         }
         this._replaceBox(await ws(msg));
+        // A limit changed: the box's band follows at once, not with the next poll
+        if ("limit_minutes" in msg) this._loadOverview();
       } else if (kind === "night") {
         const d = { ...this._saved(scope), ...this._drafts[scope] };
         const start = clock(d.start) || invalid();
@@ -686,6 +698,8 @@ if (!customElements.get("storybox-plus-panel")) {
           const answer = await ws(msg);
           fig().blocked = answer.blocked;
           fig().limit = answer.limit;
+          // The bands of the boxes it stands on follow at once
+          this._loadOverview();
         }
         if ("shuffle_on_swap" in ch) {
           fig().shuffle_on_swap = (await ws({ type: "storybox_plus/figure/shuffle_on_swap", tonie_id: id, enabled: !!ch.shuffle_on_swap })).shuffle_on_swap;
@@ -1140,7 +1154,7 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     _figViews(f) {
-      return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "settings" ||
+      return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "settings" || v === "listening" ||
         (v === "tune" && (this._tuneOn(f.id) || this._tunesFor(f.id).length)) || (v === "add" && f.kind === "creative") ||
         (v === "automations" && (f.kind === "creative" || this._liveBoxes().length > 0)));
     }
@@ -1906,25 +1920,17 @@ if (!customElements.get("storybox-plus-panel")) {
     // Genre, age and language as the bought figures of the accounts carry them, and the dice
     _figureFilters() {
       const t = this._t;
-      const content = (this._library?.tonies || []).filter((f) => f.kind === "content");
-      const genres = new Map();
-      const ages = new Set();
-      const languages = new Set();
-      for (const f of content) {
-        if (f.genre?.key) genres.set(f.genre.key, f.genre.title || f.genre.key);
-        if (Number.isFinite(f.min_age)) ages.add(f.min_age);
-        if (f.language) languages.add(f.language);
-      }
+      // What the account's figures carry, worked out by the integration as for the dice
+      const c = this._library?.choices || { genres: [], ages: [], languages: [] };
       const dice = this._btn("sgg:open", t.sggOpen, "dice");
-      if (!genres.size && !ages.size && !languages.size) return `<div class="filters more">${dice}</div>`;
-      const byName = (a, b) => a.label.localeCompare(b.label, this._lang);
+      if (!c.genres.length && !c.ages.length && !c.languages.length) return `<div class="filters more">${dice}</div>`;
       const any = { value: "any", label: t.sggAny };
       // One choice each, the same dropdown three times; several at once are the dice's
       const select = (name, label, options) => ({ name, label, required: true, selector: { select: { mode: "dropdown", options: [any, ...options] } } });
       const fields = [
-        select("genre", t.sggGenre, [...genres].map(([value, label]) => ({ value, label })).sort(byName)),
-        select("age", t.sggAge, [...ages].sort((a, b) => a - b).map((n) => ({ value: String(n), label: fill(n === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(n) }) }))),
-        select("language", t.sggLanguage, [...languages].map((value) => ({ value, label: this._langName(value) })).sort(byName)),
+        select("genre", t.sggGenre, c.genres.map((g) => ({ value: g.key, label: g.title }))),
+        select("age", t.sggAge, c.ages.map(({ age }) => ({ value: String(age), label: fill(age === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(age) }) }))),
+        select("language", t.sggLanguage, c.languages.map(({ language }) => ({ value: language, label: this._langName(language) }))),
       ];
       const values = { genre: this._fGenres[0] || "any", age: this._fAge === null ? "any" : String(this._fAge), language: this._fLanguages[0] || "any" };
       const take = {
@@ -2005,6 +2011,7 @@ if (!customElements.get("storybox-plus-panel")) {
         case "tune": return this._tuneView(f);
         case "add": return this._addView(f);
         case "automations": return this._automationView(this._figureSnippets(f));
+        case "listening": return this._figureListening(f);
         default: return this._chaptersView(f);
       }
     }
@@ -2720,6 +2727,56 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // One bar per day of the window, per week when there are many; empty days stay empty
+    // One figure's listening time: the sums, when it first and last played, how often it was
+    // placed and its place, the last 30 days, the boxes and its chapters
+    _figureListening(f) {
+      const t = this._t;
+      const key = `figlisten:${f.id}`;
+      const s = this._figStats?.[f.id];
+      const err = this._errors[key];
+      if (!s) {
+        if (!err && !this._loading.has(key)) this._loadFigureStats(f.id);
+        return err ? this._errHtml(err) : this._loadingHtml();
+      }
+      let html = err ? this._errHtml(err) : "";
+      if (!s.enabled) {
+        return html + this._alertHelp("info", t.disabled, t.disabledHelp,
+          `<ha-button slot="action" appearance="plain" data-act="go" data-key="setup/preferences">${esc(t.pgPreferences)}</ha-button>`);
+      }
+      const when = (iso) => {
+        if (!iso) return "–";
+        // A day only, where the exact time was not noted yet
+        if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return this._date(iso, true);
+        const d = new Date(iso);
+        return Number.isFinite(d.getTime())
+          ? d.toLocaleString(this._lang, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", ...timeOptions(this._hass) })
+          : "–";
+      };
+      const row = (label, value) => `<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`;
+      const tt = s.totals;
+      const sums = row(t.flToday, `${hm(tt.today)} h`) + row(fill(t.lastDays, { n: this._fmt(7) }), `${hm(tt["7"])} h`) +
+        row(fill(t.lastDays, { n: this._fmt(30) }), `${hm(tt["30"])} h`) + row(fill(t.lastDays, { n: this._fmt(365) }), `${hm(tt["365"])} h`) +
+        row(s.since ? fill(t.since, { d: this._date(s.since, true) }) : t.sinceSetup, `${hm(tt.all)} h`);
+      html += this._section(t.total, `<table class="kv">${sums}</table>`, { help: t.noteLocal });
+      if (!tt.all && !s.placed.all && !s.first) return html + this._section("", `<div class="muted">${esc(t.flNever)}</div>`);
+      const facts = row(t.flFirst, when(s.first)) + row(t.flLast, s.playing ? t.flNow : when(s.last)) +
+        row(t.flPlaced, fill(t.flPlacedValue, { a: this._fmt(s.placed["7"]), b: this._fmt(s.placed["30"]), c: this._fmt(s.placed.all) })) +
+        (s.rank_30 ? row(t.flRank, fill(t.flRankValue, { r: this._fmt(s.rank_30), n: this._fmt(s.ranked_30) })) : "");
+      html += this._section(t.flFacts, `<table class="kv">${facts}</table>`, { help: s.exact ? t.flFactsHint : t.flFactsDayHint });
+      html += this._dayChart({ per_day: s.days, days: 30 });
+      if (s.boxes.length) {
+        html += this._section(t.flBoxes, `<table class="kv">${s.boxes.map((b) => row(b.name || b.box_id, `${hm(b.seconds)} h`)).join("")}</table>`);
+      }
+      if (s.chapters.length) {
+        const max = Math.max(...s.chapters.map((c) => c.seconds), 1);
+        html += this._section(t.flChapters, `<table class="kv">${s.chapters.map((c) =>
+          `<tr><th>${esc(`${c.chapter + 1} · ${c.title || `${t.chapter} ${c.chapter + 1}`}`)}</th>` +
+          `<td><span class="fl-bar"><span style="width:${((100 * c.seconds) / max).toFixed(1)}%"></span></span>${esc(hm(c.seconds))} h</td></tr>`).join("")}</table>`,
+          { help: t.flChaptersHint });
+      }
+      return html;
+    }
+
     _dayChart(s) {
       const t = this._t;
       const seconds = new Map(s.per_day.map((d) => [d.day, d.seconds]));
@@ -2949,13 +3006,25 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // A suggestion every afternoon with the dialog's filters, as a notification
-    _suggestYaml(s) {
+    // The page is for administrators: the suggestion's figure opens, its choice copies as an automation
+    get _isPage() {
+      return true;
+    }
+
+    // The actions of an automation with a suggestion: ask for one, note it under the title
+    _suggestActions(filters, title) {
       const t = this._t;
       const q = (v) => JSON.stringify(v);
-      return `alias: ${q(t.autoSuggestAlias)}\ntriggers:\n  - trigger: time\n    at: "15:30:00"\nactions:\n` +
-        `  - action: storybox_plus.suggest_figure\n${this._suggestData(s, 6)}    response_variable: idea\n` +
+      return `actions:\n  - action: storybox_plus.suggest_figure\n${this._suggestData(filters, 6)}    response_variable: idea\n` +
         `  - if: "{{ idea.figure is not none }}"\n    then:\n      - action: persistent_notification.create\n        data:\n` +
-        `          title: ${q(t.sggTitle)}\n          message: ${q(fill(t.autoSuggestText, { n: "{{ idea.figure.name }}" }))}\n`;
+        `          title: ${q(title)}\n          message: ${q(fill(t.autoSuggestText, { n: "{{ idea.figure.name }}" }))}\n`;
+    }
+
+    // A suggestion every afternoon with the dialog's filters
+    _suggestYaml(s) {
+      const t = this._t;
+      return `alias: ${JSON.stringify(t.autoSuggestAlias)}\ntriggers:\n  - trigger: time\n    at: "15:30:00"\n` +
+        this._suggestActions(s, t.sggTitle);
     }
 
     // Ready-made automations for a Toniebox 2: quieter in the evening and back in the
@@ -2980,10 +3049,9 @@ if (!customElements.get("storybox-plus-panel")) {
         out.push([t.autoNextTitle, t.autoNextHint,
           `alias: ${q(fill(t.autoNextAlias, { n: name }))}\ntriggers:\n  - trigger: state\n    entity_id: ${b.entities.figure}\n` +
           `    not_from: [unavailable, unknown]\nconditions:\n  - condition: template\n` +
-          `    value_template: "{{ trigger.to_state.attributes.event_type == 'removed' }}"\nactions:\n` +
-          `  - action: storybox_plus.suggest_figure\n${this._suggestData({ genres: this._fGenres, age: this._fAge, languages: this._fLanguages }, 6)}` +
-          `    response_variable: idea\n  - if: "{{ idea.figure is not none }}"\n    then:\n      - action: persistent_notification.create\n` +
-          `        data:\n          title: ${q(name)}\n          message: ${q(fill(t.autoSuggestText, { n: "{{ idea.figure.name }}" }))}\n`]);
+          `    value_template: "{{ trigger.to_state.attributes.event_type == 'removed' }}"\n` +
+          // No filters: the hint says to add genre, age and language under data
+          this._suggestActions({}, name)]);
       }
       if (b.entities.battery) {
         out.push([t.autoBatteryTitle, t.autoBatteryHint,

@@ -274,6 +274,12 @@ async def test_library(
     client = await hass_ws_client(hass)
     result = await _ask(client, {"type": f"{DOMAIN}/library"})
     assert result["success"]
+    # The values to filter by, from the account's own bought figures, as the dice offers them
+    assert result["result"]["choices"] == {
+        "genres": [{"key": "audio-play", "title": "Hörspiel", "count": 1}],
+        "ages": [{"age": 3, "count": 1}],
+        "languages": [{"language": "Deutsch", "count": 1}],
+    }
     assert result["result"]["households"] == [
         {"id": HOUSEHOLD_ID, "name": HOUSEHOLD_NAME, "entry_id": setup_entry.entry_id}
     ]

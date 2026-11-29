@@ -203,8 +203,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         box_state = self.box_state
         if tonie is None or box_state is None or not self.coordinator.counts_box(box_state.box.id):
             return {"limit_reason": None, "limit_free_at": None}
-        reason = self.coordinator.limit_reason(box_state.box.id, tonie.id)
-        free = self.coordinator.limit_free_at(box_state.box.id, tonie.id) if reason else None
+        reason, free = self.coordinator.limit_status(box_state.box.id, tonie.id)
         return {"limit_reason": reason, "limit_free_at": free.isoformat() if free else None}
 
     @property

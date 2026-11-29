@@ -1038,6 +1038,16 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await _until(
             lambda: _attr(opener, "aria-pressed", "false"), "the player's button showing none"
         )
+        # Set once more: the (x) behind the next alarm cancels it right on the box's card
+        await opener.click()
+        await dialog.locator(".sleep-quick ha-button").first.wait_for(timeout=5000)
+        await dialog.locator(".sleep-quick ha-button").nth(1).click()
+        await _until(lambda: light_is(60), "the wake-up light set again")
+        clear = player.locator(".fact.alarm .alarm-clear")
+        await _until(lambda: _count_is(clear, 1), "the (x) behind the wake-up light")
+        await clear.click()
+        await _until(lambda: light_is(None), "the wake-up light cancelled by its (x)")
+        await _until(lambda: _count_is(clear, 0), "no (x) behind a bedtime's alarm")
 
     await checks.run(
         "wake-up light: set through the form, the shortcuts and the player, cleared",
@@ -1164,6 +1174,24 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await _until(lambda: _gone(name), "the dialog closed")
 
     await checks.run("figures: filters by genre, age and language, and a suggestion", suggestion)
+
+    async def figure_listening() -> None:
+        # A figure's own listening time: a tab beside its chapters and settings
+        await _goto(page, instance, "figures/list?key=fig-fox", "ha-card")
+        views = await page.locator(f"{PANEL} #views ha-tab-group-tab").all_inner_texts()
+        expect("Listening" in [v.strip() for v in views], str(views))
+        await page.locator(f"{PANEL} ha-tab-group-tab", has_text="Listening").click()
+        await page.wait_for_url("**view=listening**")
+        sheet = page.locator(f"{PANEL} #sheet")
+        for text in ("Today", "First played", "Last played", "Placed", "On the boxes", "Chapters"):
+            await _until(lambda text=text: _has_text(sheet, text), f"the row {text}")
+        if shots is not None:
+            await page.set_viewport_size({"width": 1200, "height": 1700})
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "figure-listening.png"))
+            await page.set_viewport_size({"width": 1200, "height": 820})
+
+    await checks.run("a figure's listening time in a tab of its own", figure_listening)
 
     async def favourites() -> None:
         await _goto(page, instance, "figures/list", ".item")
@@ -1360,9 +1388,27 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             {"type": "storybox_plus/figure/limits", "tonie_id": "fig-fox", "blocked": False},
         )
         expect(reply["success"], str(reply))
-        await _until(lambda: _gone(band), "the band gone once the figure may play")
+        await _until(lambda: _gone(band), "the band gone once the figure may play", 25)
+        # Its time used up today: free again tomorrow, said as a day
+        reply = await api.ws(
+            instance.token,
+            {
+                "type": "storybox_plus/figure/limits",
+                "tonie_id": "fig-fox",
+                "limit_minutes": 1,
+                "limit_period": "day",
+            },
+        )
+        expect(reply["success"], str(reply))
+        await _until(lambda: _has_text(band, "Free again from tomorrow"), "free again tomorrow", 25)
+        reply = await api.ws(
+            instance.token,
+            {"type": "storybox_plus/figure/limits", "tonie_id": "fig-fox", "limit_minutes": None},
+        )
+        expect(reply["success"], str(reply))
+        await _until(lambda: _gone(band), "the band gone without the limit", 25)
 
-    await checks.run("a blocked figure on a box: a band on its card", limit_band)
+    await checks.run("a figure on a box that may not play: a band on its card", limit_band)
 
     async def automations() -> None:
         # Ready-made automations with the figure's ID and the boxes' entities, valid YAML each,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Coroutine
+from datetime import timedelta
 import logging
 import mimetypes
 from pathlib import Path
@@ -60,11 +61,12 @@ from .coordinator import (
 from .favourites import MODES as FAVOURITE_MODES
 from .fetcher import FetchCancelled, FetcherError, FetcherUnavailable
 from .ids import box_unique_id
-from .limits import MAX_MINUTES, PERIODS, valid_limit
+from .limits import MAX_MINUTES, PERIODS, Limit, valid_limit
 from .log import LEVELS, MAX_CAPTURE_HOURS, MAX_DAYS, async_get_log
 from .night import NightMode
 from .preferences import ANALYTICS_DAYS, FETCH_MAX_MB, PRESENCE_DOMAINS, PRESENCE_LAG
 from .repeat import MODES
+from .suggest import choices
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -128,6 +130,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_figure_volume)
     async_register_command(hass, websocket_figure_lock)
     async_register_command(hass, websocket_figure_limits)
+    async_register_command(hass, websocket_figure_listening)
     async_register_command(hass, websocket_figure_tune)
     async_register_command(hass, websocket_shuffle_on_swap)
     async_register_command(hass, websocket_preferences)
@@ -244,17 +247,19 @@ def _box_limit(coordinator: StoryboxCoordinator, box_state: BoxState) -> dict[st
     box_id = box_state.box.id
     limit = coordinator.limits.box(box_id)
     tonie_id = box_state.tonie_id
+    # Why the figure on the box may not play now (blocked, figure, box) and from when it may,
+    # as far as this account counts the box: the one that enforces it
+    reason, free = (
+        coordinator.limit_status(box_id, tonie_id)
+        if tonie_id and coordinator.counts_box(box_id)
+        else (None, None)
+    )
     return {
         "minutes": limit.minutes if limit else None,
         "period": limit.period if limit else None,
         "listened": coordinator.box_listened(box_id),
-        # Why the figure on the box may not play now: blocked, figure or box, and from when it may
-        "reason": coordinator.limit_reason(box_id, tonie_id) if tonie_id else None,
-        "free_at": (
-            free.isoformat()
-            if tonie_id and (free := coordinator.limit_free_at(box_id, tonie_id))
-            else None
-        ),
+        "reason": reason,
+        "free_at": free.isoformat() if free else None,
     }
 
 
@@ -618,9 +623,11 @@ async def websocket_library(
     """Return the households and figures of all accounts, and whether links can be fetched."""
     households: list[dict[str, Any]] = []
     tonies: list[dict[str, Any]] = []
+    owned: list[Tonie] = []
     tunes: list[dict[str, Any]] = []
     for entry in _loaded_entries(hass):
         data = entry.runtime_data.coordinator.data
+        owned.extend(t for t in data.tonies.values() if tonie_owner(hass, t.id) is entry)
         households.extend(
             {"id": h.id, "name": h.name, "entry_id": entry.entry_id}
             for h in data.households.values()
@@ -647,6 +654,8 @@ async def websocket_library(
         {
             "households": households,
             "tonies": tonies,
+            # The genres, ages and languages the figures carry, as the suggestion offers them
+            "choices": choices(owned),
             "tunes": tunes,
             # The page offers links only while the Media Fetcher app is there,
             # chapters from text only while the voice of an account can speak
@@ -970,6 +979,26 @@ def _setting_schema() -> dict[Any, Any]:
     return schema
 
 
+# A listening limit as both the box's settings and a figure's take it (minutes None: none)
+_LIMIT_SCHEMA: dict[Any, Any] = {
+    probatio.Optional("limit_minutes"): probatio.Any(
+        None, probatio.All(int, probatio.Range(min=1, max=max(MAX_MINUTES.values())))
+    ),
+    probatio.Optional("limit_period"): probatio.In(PERIODS),
+}
+_LIMIT_TOO_LONG = "The limit is longer than its span"
+
+
+def _limit_in(msg: dict[str, Any]) -> Limit | None:
+    """Return the limit a message asks for (None: none); ValueError when it is longer than its span."""
+    if msg["limit_minutes"] is None:
+        return None
+    limit = valid_limit(msg["limit_minutes"], msg.get("limit_period"))
+    if limit is None:
+        raise ValueError(_LIMIT_TOO_LONG)
+    return limit
+
+
 _PRESENCE_ENTITY = probatio.All(
     str,
     probatio.Length(max=255),
@@ -1083,10 +1112,7 @@ async def websocket_save_schedule(
             int, probatio.Range(min=PRESENCE_LAG[0], max=PRESENCE_LAG[1])
         ),
         # Kept in Home Assistant: the listening limit of a Toniebox 2 (minutes None: none)
-        probatio.Optional("limit_minutes"): probatio.Any(
-            None, probatio.All(int, probatio.Range(min=1, max=max(MAX_MINUTES.values())))
-        ),
-        probatio.Optional("limit_period"): probatio.In(PERIODS),
+        **_LIMIT_SCHEMA,
         **_setting_schema(),
     }
 )
@@ -1106,12 +1132,11 @@ async def websocket_box_settings(
     if not changes and not presence and not lag and not limited:
         connection.send_error(msg["id"], "invalid_format", "Nothing to change")
         return
-    limit = None
-    if limited and msg["limit_minutes"] is not None:
-        limit = valid_limit(msg["limit_minutes"], msg.get("limit_period"))
-        if limit is None:
-            connection.send_error(msg["id"], "invalid_format", "The limit is longer than its span")
-            return
+    try:
+        limit = _limit_in(msg) if limited else None
+    except ValueError:
+        connection.send_error(msg["id"], "invalid_format", _LIMIT_TOO_LONG)
+        return
     coordinator = entry.runtime_data.coordinator
 
     async def _change() -> BoxState:
@@ -1287,6 +1312,117 @@ async def websocket_figure_volume(
     connection.send_result(msg["id"], {"volume": entry.runtime_data.volumes.get(msg["tonie_id"])})
 
 
+def _better(new: str, old: str, later: bool) -> bool:
+    """Whether a day or time (ISO) is the earlier (or later) one; on the same day a time wins."""
+    if new[:10] != old[:10]:
+        return new[:10] > old[:10] if later else new[:10] < old[:10]
+    return len(new) > len(old)
+
+
+@require_admin
+@websocket_command(
+    {probatio.Required("type"): f"{DOMAIN}/figure/listening", probatio.Required("tonie_id"): str}
+)
+@callback
+def websocket_figure_listening(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Return the listening time of one figure: sums, boxes, chapters, first and last played."""
+    tonie_id = msg["tonie_id"]
+    owner = _entry_for_tonie(hass, tonie_id)
+    if owner is None:
+        connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
+        return
+    tonie = owner.runtime_data.coordinator.data.tonies[tonie_id]
+    per_day: dict[str, int] = {}
+    per_box: dict[str, int] = {}
+    chapters: dict[int, int] = {}
+    placed: dict[str, int] = {}
+    box_names: dict[str, str] = {}
+    first: str | None = None
+    last: str | None = None
+    exact = True
+    playing = False
+    since: str | None = None
+    ranking: dict[str, int] = {}
+    enabled = False
+    for entry in _loaded_entries(hass):
+        box_names.update(
+            {b.box.id: b.box.name for b in entry.runtime_data.coordinator.data.boxes.values()}
+        )
+        analytics = entry.runtime_data.analytics
+        if analytics is None:
+            continue
+        enabled = True
+        # What plays right now is booked first, as for the listening page: the same sums
+        analytics.tick()
+        analytics.save_soon()
+        if analytics.first_day and (since is None or analytics.first_day.isoformat() < since):
+            since = analytics.first_day.isoformat()
+        for figure_id, seconds in analytics.per_tonie(30).items():
+            ranking[figure_id] = ranking.get(figure_id, 0) + seconds
+        known = analytics.figure(tonie_id)
+        for target, values in (
+            (per_day, known["per_day"]),
+            (per_box, known["per_box"]),
+            (chapters, known["chapters"]),
+            (placed, known["placed"]),
+        ):
+            for key, value in values.items():
+                target[key] = target.get(key, 0) + value
+        # The earliest first and the latest last; on the same day a time beats a day only
+        if known["first"] and (first is None or _better(known["first"], first, False)):
+            first = known["first"]
+        if known["last"] and (last is None or _better(known["last"], last, True)):
+            last = known["last"]
+        if known["first"]:
+            exact = exact and known["exact"]
+        playing = playing or known["playing"]
+    exact = exact and first is not None
+    today = dt_util.now().date()
+
+    def since_days(days: int | None, sums: dict[str, int]) -> int:
+        start = None if days is None else (today - timedelta(days=days - 1)).isoformat()
+        return sum(v for day, v in sums.items() if start is None or day >= start)
+
+    ranked = sorted(ranking.items(), key=lambda item: (-item[1], item[0]))
+    rank = next((i + 1 for i, (t, sec) in enumerate(ranked) if t == tonie_id and sec), None)
+    connection.send_result(
+        msg["id"],
+        {
+            "enabled": enabled,
+            "since": since,
+            "totals": {
+                key: since_days(days, per_day)
+                for key, days in (("today", 1), ("7", 7), ("30", 30), ("365", 365), ("all", None))
+            },
+            "placed": {
+                key: since_days(days, placed) for key, days in (("7", 7), ("30", 30), ("all", None))
+            },
+            # The last 30 days, oldest first, each with its seconds
+            "days": [
+                {"day": day, "seconds": per_day.get(day, 0)}
+                for day in ((today - timedelta(days=29 - i)).isoformat() for i in range(30))
+            ],
+            "boxes": [
+                {"box_id": box_id, "name": box_names.get(box_id), "seconds": seconds}
+                for box_id, seconds in sorted(per_box.items(), key=lambda item: -item[1])
+            ],
+            "chapters": [
+                {"chapter": index, "title": _chapter_title(tonie, index), "seconds": seconds}
+                for index, seconds in sorted(chapters.items(), key=lambda item: (-item[1], item[0]))
+            ],
+            "first": first,
+            "last": last,
+            "exact": exact,
+            "playing": playing,
+            # Its place among the figures by listening time over the last 30 days
+            "rank_30": rank,
+            "ranked_30": sum(1 for _t, sec in ranked if sec),
+        },
+    )
+
+
 @require_admin
 @websocket_command(
     {
@@ -1294,10 +1430,7 @@ async def websocket_figure_volume(
         probatio.Required("tonie_id"): str,
         probatio.Optional("blocked"): bool,
         # minutes None takes the limit away
-        probatio.Optional("limit_minutes"): probatio.Any(
-            None, probatio.All(int, probatio.Range(min=1, max=max(MAX_MINUTES.values())))
-        ),
-        probatio.Optional("limit_period"): probatio.In(PERIODS),
+        **_LIMIT_SCHEMA,
     }
 )
 @async_response
@@ -1313,14 +1446,11 @@ async def websocket_figure_limits(
     if "blocked" in msg:
         changes["blocked"] = msg["blocked"]
     if "limit_minutes" in msg:
-        changes["limit"] = None
-        if msg["limit_minutes"] is not None:
-            changes["limit"] = valid_limit(msg["limit_minutes"], msg.get("limit_period"))
-            if changes["limit"] is None:
-                connection.send_error(
-                    msg["id"], "invalid_format", "The limit is longer than its span"
-                )
-                return
+        try:
+            changes["limit"] = _limit_in(msg)
+        except ValueError:
+            connection.send_error(msg["id"], "invalid_format", _LIMIT_TOO_LONG)
+            return
     if not changes:
         connection.send_error(msg["id"], "invalid_format", "Nothing to change")
         return
@@ -1822,6 +1952,9 @@ def websocket_analytics(
         if runtime.analytics is None:
             continue
         enabled = True
+        # What plays right now is booked first, so every view shows the same sums
+        runtime.analytics.tick()
+        runtime.analytics.save_soon()
         if runtime.analytics.first_day and (
             first_day is None or runtime.analytics.first_day.isoformat() < first_day
         ):

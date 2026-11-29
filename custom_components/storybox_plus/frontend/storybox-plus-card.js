@@ -29,7 +29,9 @@ const KEYS = ["connectivity", "battery", "charging", "headphones", "night_mode",
 const alarmOf = (s) => {
   const a = s.attributes;
   return { at: s.state, due: a.due === true, armed: a.armed === true, tone: a.tone || null,
-    volume: typeof a.volume === "number" ? a.volume : null, morning_light: a.morning_light === true };
+    volume: typeof a.volume === "number" ? a.volume : null, morning_light: a.morning_light === true,
+    // The wake-up light, which the card cancels behind its line
+    light: a.wake_up_light === true };
 };
 // The card from most to least: what does not fit is left out in this order
 const SIZES = ["large", "medium", "small"];

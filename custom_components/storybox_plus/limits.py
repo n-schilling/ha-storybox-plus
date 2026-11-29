@@ -91,6 +91,11 @@ class Limits:
                     if (limit := _read_limit(item)) is not None:
                         target[str(item_id)] = limit
 
+    @property
+    def active(self) -> bool:
+        """Return whether any figure is blocked or anything has a limit."""
+        return bool(self._blocked or self._tonies or self._boxes)
+
     def blocked(self, tonie_id: str) -> bool:
         """Return whether a figure is blocked."""
         return tonie_id in self._blocked

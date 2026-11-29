@@ -233,6 +233,7 @@ def test_save_soon_writes_once_per_change(analytics: Analytics, clock: Clock, st
         "hours": {TODAY: {"box1": {"10": 10}}},
         "placements": {},
         "active": {},
+        "seen": {"t1": [START.isoformat(), (START + timedelta(seconds=10)).isoformat()]},
     }
     clock.advance(5)
     analytics.tick()
@@ -252,6 +253,7 @@ async def test_async_save_books_what_plays(analytics: Analytics, clock: Clock, s
             "hours": {TODAY: {"box1": {"10": 42}}},
             "placements": {},
             "active": {},
+            "seen": {"t1": [START.isoformat(), (START + timedelta(seconds=42)).isoformat()]},
         }
     )
     clock.advance(8)
@@ -282,6 +284,7 @@ async def test_with_the_real_store(
         "hours": {TODAY: {"box1": {"10": 30}}},
         "placements": {},
         "active": {},
+        "seen": {"t1": [START.isoformat(), (START + timedelta(seconds=30)).isoformat()]},
     }
 
     again = Analytics(Store(hass, 1, key), clock.now)
@@ -408,3 +411,62 @@ def test_a_span_over_the_full_hour_keeps_its_seconds() -> None:
     assert sum(p[2] for p in long) == 7201
     # Less than a second counts nothing
     assert _by_hour(start, start + timedelta(milliseconds=900)) == []
+
+
+async def test_one_figure_with_first_and_last(
+    analytics: Analytics, clock: Clock, store: Mock
+) -> None:
+    """Sums per day, box and chapter, placements, and the times it first and last played."""
+    assert analytics.figure("t1")["first"] is None
+    analytics.placed("b1", "t1")
+    analytics.observe("b1", "t1", True, 2)
+    clock.advance(120)
+    playing = analytics.figure("t1")
+    assert playing["playing"] is True
+    assert playing["per_day"] == {TODAY: 120}
+    assert playing["per_box"] == {"b1": 120}
+    assert playing["chapters"] == {2: 120}
+    assert playing["placed"] == {TODAY: 1}
+    assert playing["first"] == START.isoformat()
+    assert playing["last"] == (START + timedelta(seconds=120)).isoformat()
+    assert playing["exact"] is True
+    analytics.observe("b1", "t1", False)
+    clock.advance(600)
+    done = analytics.figure("t1")
+    assert done["playing"] is False
+    assert done["last"] == (START + timedelta(seconds=120)).isoformat()
+    await analytics.async_save()
+    saved = store.async_save.call_args.args[0]
+    assert saved["seen"]["t1"] == [START.isoformat(), (START + timedelta(seconds=120)).isoformat()]
+    # After a restart the times stay; broken ones are left out
+    store.async_load.return_value = {**saved, "seen": {**saved["seen"], "bad": ["x", 1]}}
+    again = Analytics(store, clock.now)
+    await again.async_load()
+    assert again.figure("t1")["first"] == START.isoformat()
+    assert again.figure("bad")["first"] is None
+
+
+async def test_first_and_last_as_days_before_they_were_noted(store: Mock, clock: Clock) -> None:
+    """Sums from before the times were noted give the first and the last day."""
+    counter = await _loaded(
+        store, clock, {YESTERDAY: {"b1": {"t1": 60}}, TODAY: {"b2": {"t1": 30}}}
+    )
+    known = counter.figure("t1")
+    assert (known["first"], known["last"], known["exact"]) == (YESTERDAY, TODAY, False)
+    assert known["per_box"] == {"b1": 60, "b2": 30}
+
+
+async def test_an_older_day_comes_before_the_time_noted(store: Mock, clock: Clock) -> None:
+    """Listening from before the times were noted: its first day beats the later time."""
+    store.async_load.return_value = {
+        "days": {"2026-09-16": {"b1": {"t1": 60}}, TODAY: {"b1": {"t1": 30}}},
+        "seen": {"t1": [START.isoformat(), START.isoformat()]},
+    }
+    counter = Analytics(store, clock.now)
+    await counter.async_load()
+    known = counter.figure("t1")
+    assert (known["first"], known["last"], known["exact"]) == (
+        "2026-09-16",
+        START.isoformat(),
+        False,
+    )

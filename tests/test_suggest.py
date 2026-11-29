@@ -184,4 +184,5 @@ async def test_blocked_on_a_box_or_used_up_is_left_out(
     channel.playback(TONIE_ID)
     await hass.async_block_till_done()
     assert (await _suggest(hass))["matches"] == 0
-    assert coordinator.figure_free(TONIE_ID) is False
+    assert coordinator.figure_free(TONIE_ID, {TONIE_ID}) is False
+    assert coordinator.figure_free(TONIE_ID, set()) is True

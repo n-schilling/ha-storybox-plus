@@ -192,6 +192,7 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/figure/redeem_token",
         f"{DOMAIN}/figure/lock",
         f"{DOMAIN}/figure/limits",
+        f"{DOMAIN}/figure/listening",
         f"{DOMAIN}/figure/volume",
         f"{DOMAIN}/household/rename",
         f"{DOMAIN}/box/command",
@@ -238,7 +239,7 @@ async def test_stores(
         if key.startswith(prefix)
     }
     assert stores == {
-        "analytics": (1, {"active", "chapters", "days", "hours", "placements"}),
+        "analytics": (1, {"active", "chapters", "days", "hours", "placements", "seen"}),
         "battery": (1, {"cycles", "open"}),
         "favourites": (1, {"firsts", "gone", "runs", "tonies"}),
         "notices": (1, {"seen"}),

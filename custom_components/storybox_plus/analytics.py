@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date, datetime, timedelta
-from typing import TypedDict
+from typing import Any, TypedDict
 
 from homeassistant.helpers.storage import Store
 
@@ -43,6 +43,7 @@ class AnalyticsData(TypedDict, total=False):
     hours: dict[str, HourSums]  # ISO date -> sums per box and hour
     placements: dict[str, PlacementSums]  # ISO date -> times placed per box and figure
     active: dict[str, HourSums]  # ISO date -> seconds in the network per box and hour
+    seen: dict[str, list[str]]  # tonie_id -> [first played, last played] as ISO times
 
 
 class Analytics:
@@ -65,6 +66,8 @@ class Analytics:
         # box_id -> (tonie_id, chapter index or None, playing since)
         self._active: dict[str, tuple[str, int | None, datetime]] = {}
         self._awake_sums: dict[str, HourSums] = {}
+        # Per figure when it first and last played, to the second; kept beyond the days kept
+        self._seen: dict[str, tuple[datetime, datetime]] = {}
         # box_id -> (in the network and not yet booked since, the lag to take off its end)
         self._awake: dict[str, tuple[datetime, timedelta]] = {}
         self._dirty = False
@@ -118,6 +121,13 @@ class Analytics:
                 for day, boxes in data["active"].items()
                 if isinstance(boxes, dict)
             }
+        if data and isinstance(data.get("seen"), dict):
+            for tonie_id, times in data["seen"].items():
+                try:
+                    first, last = (datetime.fromisoformat(t) for t in times)
+                except TypeError, ValueError:
+                    continue
+                self._seen[str(tonie_id)] = (first, last)
         self._prune()
 
     # ------------------------------------------------------------ counting
@@ -164,6 +174,8 @@ class Analytics:
             active = None
         if playing and tonie_id is not None and active is None:
             self._active[box_id] = (tonie_id, chapter, now)
+            first = self._seen.get(tonie_id, (now, now))[0]
+            self._seen[tonie_id] = (first, now)
 
     def tick(self) -> None:
         """Book the time counted so far, so the sums are current and survive a restart."""
@@ -182,6 +194,9 @@ class Analytics:
         self, box_id: str, tonie_id: str, chapter: int | None, start: datetime, end: datetime
     ) -> None:
         """Add a played span to the days and hours it touches."""
+        if end > start:
+            first, last = self._seen.get(tonie_id, (start, end))
+            self._seen[tonie_id] = (min(first, start), max(last, end))
         for key, hour, seconds in _by_hour(start, end):
             box = self._days.setdefault(key, {}).setdefault(box_id, {})
             box[tonie_id] = box.get(tonie_id, 0) + seconds
@@ -234,6 +249,7 @@ class Analytics:
             "hours": self._hours,
             "placements": self._placements,
             "active": self._awake_sums,
+            "seen": {t: [f.isoformat(), l.isoformat()] for t, (f, l) in self._seen.items()},
         }
 
     # ------------------------------------------------------------ queries
@@ -284,29 +300,43 @@ class Analytics:
             for day, boxes in self._days_since(days)
         }
 
+    def _span(self, days: int, tonie_id: str | None, box_id: str | None) -> dict[date, int]:
+        """Return the seconds a figure or a box played per day of the span, up to now.
+
+        Only the days of the span are looked up, not every day kept. What
+        plays right now and is not booked yet counts too, on the days it
+        touches within the span.
+        """
+        now = self._now()
+        today = now.date()
+        first = today - timedelta(days=days - 1)
+        per_day: dict[date, int] = {}
+        for offset in range(days):
+            day = first + timedelta(days=offset)
+            boxes = self._days.get(day.isoformat())
+            if not boxes:
+                continue
+            seconds = 0
+            for box, tonies in boxes.items():
+                if box_id is None or box == box_id:
+                    seconds += sum(tonies.values()) if tonie_id is None else tonies.get(tonie_id, 0)
+            if seconds:
+                per_day[day] = seconds
+        start = datetime.combine(first, datetime.min.time(), now.tzinfo)
+        for box, (tonie, _chapter, since) in self._active.items():
+            if (box_id is None or box == box_id) and (tonie_id is None or tonie == tonie_id):
+                for key, _hour, seconds in _by_hour(max(since, start), now):
+                    day = date.fromisoformat(key)
+                    per_day[day] = per_day.get(day, 0) + seconds
+        return per_day
+
     def listened(self, days: int, tonie_id: str | None = None, box_id: str | None = None) -> int:
         """Return the seconds a figure or a box played today and the days before, up to now.
 
-        Unlike the sums, the playing that is not booked yet counts too, from
-        the first day's midnight on; that is what a limit needs.
+        Unlike the sums, the playing that is not booked yet counts too; that
+        is what a limit needs.
         """
-        seconds = 0
-        for _, boxes in self._days_since(days):
-            for box, tonies in boxes.items():
-                if box_id is not None and box != box_id:
-                    continue
-                if tonie_id is None:
-                    seconds += sum(tonies.values())
-                else:
-                    seconds += tonies.get(tonie_id, 0)
-        now = self._now()
-        first = datetime.combine(
-            now.date() - timedelta(days=days - 1), datetime.min.time(), now.tzinfo
-        )
-        for box, (tonie, _chapter, since) in self._active.items():
-            if (box_id is None or box == box_id) and (tonie_id is None or tonie == tonie_id):
-                seconds += max(0, int((now - max(since, first)).total_seconds()))
-        return seconds
+        return sum(self._span(days, tonie_id, box_id).values())
 
     def free_at(
         self, days: int, seconds: int, tonie_id: str | None = None, box_id: str | None = None
@@ -318,19 +348,7 @@ class Analytics:
         """
         now = self._now()
         today = now.date()
-        per_day: dict[date, int] = {}
-        for key, boxes in self._days_since(days):
-            for box, tonies in boxes.items():
-                if box_id is not None and box != box_id:
-                    continue
-                spent = sum(tonies.values()) if tonie_id is None else tonies.get(tonie_id, 0)
-                day = date.fromisoformat(key)
-                per_day[day] = per_day.get(day, 0) + spent
-        midnight = datetime.combine(today, datetime.min.time(), now.tzinfo)
-        for box, (tonie, _chapter, since) in self._active.items():
-            if (box_id is None or box == box_id) and (tonie_id is None or tonie == tonie_id):
-                running = max(0, int((now - max(since, midnight)).total_seconds()))
-                per_day[today] = per_day.get(today, 0) + running
+        per_day = self._span(days, tonie_id, box_id)
         for ahead in range(1, days + 1):
             first = today + timedelta(days=ahead - days + 1)
             if sum(v for day, v in per_day.items() if day >= first) < seconds:
@@ -407,6 +425,64 @@ class Analytics:
             for day, boxes in self._days.items()
             if start <= day < end
         )
+
+    def figure(self, tonie_id: str) -> dict[str, Any]:
+        """Return what is known of one figure: its sums and when it first and last played.
+
+        First and last to the second where they were noted, else the first and
+        last day with listening time (exact False), else None.
+        """
+        per_day: dict[str, int] = {}
+        per_box: dict[str, int] = {}
+        for day, boxes in self._days.items():
+            for box_id, tonies in boxes.items():
+                if seconds := tonies.get(tonie_id, 0):
+                    per_day[day] = per_day.get(day, 0) + seconds
+                    per_box[box_id] = per_box.get(box_id, 0) + seconds
+        chapters: dict[int, int] = {}
+        for figures in self._chapters.values():
+            for index, spent in figures.get(tonie_id, {}).items():
+                chapters[int(index)] = chapters.get(int(index), 0) + spent
+        now = self._now()
+        for box_id, (tonie, chapter, since) in self._active.items():
+            if tonie != tonie_id:
+                continue
+            # Not booked yet: on the days it touches, as booking would
+            for key, _hour, running in _by_hour(since, now):
+                per_day[key] = per_day.get(key, 0) + running
+                per_box[box_id] = per_box.get(box_id, 0) + running
+                if chapter is not None:
+                    chapters[chapter] = chapters.get(chapter, 0) + running
+        placed: dict[str, int] = {}
+        for day, boxes in self._placements.items():
+            for tonies in boxes.values():
+                if times := tonies.get(tonie_id, 0):
+                    placed[day] = placed.get(day, 0) + times
+        seen = self._seen.get(tonie_id)
+        playing = any(t == tonie_id for t, _c, _s in self._active.values())
+        first: str | None = None
+        last: str | None = None
+        exact = seen is not None
+        if seen is not None:
+            first = seen[0].isoformat()
+            last = (now if playing else seen[1]).isoformat()
+        # A day with listening time before the time noted (from before it was noted) comes first
+        if per_day and (first is None or min(per_day) < first[:10]):
+            first = min(per_day)
+            exact = False
+        if per_day and (last is None or max(per_day) > last[:10]):
+            last = max(per_day)
+            exact = False
+        return {
+            "per_day": per_day,
+            "per_box": per_box,
+            "chapters": chapters,
+            "placed": placed,
+            "first": first,
+            "last": last,
+            "exact": exact,
+            "playing": playing,
+        }
 
     def _first_key(self, days: int) -> str:
         return (self._now().date() - timedelta(days=days - 1)).isoformat()

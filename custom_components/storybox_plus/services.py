@@ -357,7 +357,9 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
     """Suggest a bought figure at random; answer also with the values to choose from."""
     owners: dict[str, StoryboxCoordinator] = {}
     tonies: list[Tonie] = []
+    on_boxes: set[str] = set()
     for coordinator in _coordinators(call.hass):
+        on_boxes.update(b.tonie_id for b in coordinator.data.boxes.values() if b.tonie_id)
         for tonie in coordinator.data.tonies.values():
             # A figure several accounts share counts once
             if tonie.id not in owners:
@@ -365,7 +367,7 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
                 tonies.append(tonie)
     figure, matches = suggest(
         tonies,
-        lambda t: owners[t.id].figure_free(t.id),
+        lambda t: owners[t.id].figure_free(t.id, on_boxes),
         call.data["genre"],
         call.data.get("age"),
         call.data["language"],

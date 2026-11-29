@@ -196,7 +196,7 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | Command | Parameters |
 |---|---|
 | `storybox_plus/overview` | none; boxes with their live state, the version, and per account the Piper entity that speaks while none is chosen (`speech_auto`) |
-| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, the bought Tunes, whether links can be fetched and whether a voice can speak |
+| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, `choices` (the genres, ages and languages the bought figures carry, with how many each, as `storybox_plus.suggest_figure` answers them), the bought Tunes, whether links can be fetched and whether a voice can speak |
 | `storybox_plus/analytics` | `days` (or none for all), `limit` |
 | `storybox_plus/chapters/arrange` | `tonie_id`, `chapters` (IDs in the new order; the rest is removed), optional `titles` (chapter ID → new name) |
 | `storybox_plus/chapters/add_text` | `tonie_id`, `text` (up to 5000 characters), optional `title` (else the first words); the account's voice speaks it |
@@ -220,6 +220,7 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | `storybox_plus/log` | optional `limit`; the log level, the days kept, until when the live channel is recorded (`capture_until`, null while it is not) and the latest lines, newest first (without a limit, all lines kept) |
 | `storybox_plus/log/set` | any of `level` (`debug`, `info`, `warning`, `error`), `days` (0–90), `capture_hours` (records the live channel for that many hours from now, at most 168; 0 ends it) |
 | `storybox_plus/figure/volume` | `tonie_id`, `level` (1 to 13, or null for the box's own volume) |
+| `storybox_plus/figure/listening` | `tonie_id`; answers with `enabled`, `since`, `totals` (`today`, `7`, `30`, `365`, `all` in seconds), `placed` (`7`, `30`, `all`), `days` (the last 30 with their seconds), `boxes`, `chapters`, `first` and `last` (a time, or a day where no time was noted; `exact` says which), `playing`, `rank_30` and `ranked_30` |
 | `storybox_plus/figure/limits` | `tonie_id` and any of `blocked`, `limit_minutes` (1 up to the whole span, or null for no limit) with `limit_period` (`day`, `week`: 7 days); answers with `blocked` and `limit` (`minutes`, `period`, `listened` in seconds) |
 | `storybox_plus/bedtime/save` | `box_id`, optional `schedule_id` (none: a new bedtime, which needs `sleep_time`, `wakeup_time`, `days`), `name`, `sleep_time` and `wakeup_time` (`HH:MM`), `days` (`monday` … `sunday`), `enabled`, `alarm_enabled`, `alarm_tone` (`alarmLoop1.opus` … `alarmLoop5.opus`), `alarm_volume` (0 to 100), `alarm_morning_light`; answers with the box |
 | `storybox_plus/bedtime/delete` | `box_id`, `schedule_id`; answers with the box |

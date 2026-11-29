@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-11-29
+
+### Added
+
+- A tab **Listening** per figure: its listening time today, over 7, 30 and 365 days and in all, when it first and last played, how often it was placed, its place among the figures, the last 30 days, its boxes and its chapters. First and last played are noted to the minute from now on.
+- An (x) behind the next alarm cancels the wake-up light, on the page and on the dashboard card; a bedtime's alarm has none.
+
+### Fixed
+
+- The favourites no longer start a blocked figure or one whose listening time is over.
+- A block or limit set on a figure applies also on a box another account counts.
+- At midnight the band and the greyed-out buttons go at once when a limit is free again, not with the next poll.
+- "Free again from tomorrow" is counted in Home Assistant's time zone, not the browser's.
+- The page shows a box's band only where its account enforces it, as the dashboard card does; after a limit is saved the band follows at once.
+- The box's ready-made suggestion no longer takes over the filters last set in the figure list.
+
+### Changed
+
+- The listening pages count what plays right now, as the figure's tab and the limits do: every view shows the same sums at any moment.
+- The band says the day a figure is free again (tomorrow, a weekday, in a week) without the time, which is always midnight.
+
 ## [2.2.0] - 2026-11-29
 
 ### Added
