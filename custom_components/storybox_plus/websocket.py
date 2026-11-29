@@ -60,6 +60,7 @@ from .coordinator import (
 from .favourites import MODES as FAVOURITE_MODES
 from .fetcher import FetchCancelled, FetcherError, FetcherUnavailable
 from .ids import box_unique_id
+from .limits import MAX_MINUTES, PERIODS, valid_limit
 from .log import LEVELS, MAX_CAPTURE_HOURS, MAX_DAYS, async_get_log
 from .night import NightMode
 from .preferences import ANALYTICS_DAYS, FETCH_MAX_MB, PRESENCE_DOMAINS, PRESENCE_LAG
@@ -126,6 +127,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_update_figure)
     async_register_command(hass, websocket_figure_volume)
     async_register_command(hass, websocket_figure_lock)
+    async_register_command(hass, websocket_figure_limits)
     async_register_command(hass, websocket_figure_tune)
     async_register_command(hass, websocket_shuffle_on_swap)
     async_register_command(hass, websocket_preferences)
@@ -206,7 +208,7 @@ def _tune_dict(tune: Tune, coordinator: StoryboxCoordinator) -> dict[str, Any]:
 
 
 def _figure_answer(coordinator: StoryboxCoordinator, tonie: Tonie) -> dict[str, Any]:
-    """A changed creative figure as the page shows it, with its volume and shuffling."""
+    """A changed figure as the page shows it, with its volume, shuffling and limits."""
     return {
         **_tonie_dict(
             tonie,
@@ -215,6 +217,32 @@ def _figure_answer(coordinator: StoryboxCoordinator, tonie: Tonie) -> dict[str, 
             coordinator.volumes.get(tonie.id),
         ),
         "shuffle_on_swap": coordinator.shuffles.enabled(tonie.id),
+        **_figure_limits(coordinator, tonie.id),
+    }
+
+
+def _figure_limits(coordinator: StoryboxCoordinator, tonie_id: str) -> dict[str, Any]:
+    """Whether a figure is blocked, and its limit with the seconds it played in the span."""
+    limit = coordinator.limits.tonie(tonie_id)
+    return {
+        "blocked": coordinator.limits.blocked(tonie_id),
+        "limit": (
+            {**limit.as_dict(), "listened": coordinator.tonie_listened(tonie_id)} if limit else None
+        ),
+    }
+
+
+def _box_limit(coordinator: StoryboxCoordinator, box_state: BoxState) -> dict[str, Any] | None:
+    """The limit of a Toniebox 2 with the seconds it played in the span, and why it may not play."""
+    box_id = box_state.box.id
+    limit = coordinator.limits.box(box_id)
+    tonie_id = box_state.tonie_id
+    return {
+        "minutes": limit.minutes if limit else None,
+        "period": limit.period if limit else None,
+        "listened": coordinator.box_listened(box_id),
+        # Why the figure on the box may not play now: blocked, figure or box
+        "reason": coordinator.limit_reason(box_id, tonie_id) if tonie_id else None,
     }
 
 
@@ -360,6 +388,8 @@ def _box_dict(
         "bedtime": _bedtime_dict(coordinator, box_state),
         "settings": _settings_dict(box_state),
         "night": _night_dict(coordinator, box_state),
+        # A Toniebox 2 only: its listening limit
+        "limit": _box_limit(coordinator, box_state) if box.live else None,
         "entities": _box_entities(entry, coordinator, box_state),
     }
 
@@ -587,16 +617,17 @@ async def websocket_library(
         favourites = entry.runtime_data.favourites
         volumes = entry.runtime_data.volumes
         shuffles = entry.runtime_data.shuffles
+        coordinator = entry.runtime_data.coordinator
         tonies.extend(
             {
                 **_tonie_dict(t, _on_box(data, t.id), favourites.describe(t), volumes.get(t.id)),
                 "shuffle_on_swap": shuffles.enabled(t.id),
+                **_figure_limits(coordinator, t.id),
             }
             for t in data.tonies.values()
             # A figure of a household shared by two accounts shows once
             if tonie_owner(hass, t.id) is entry
         )
-        coordinator = entry.runtime_data.coordinator
         tunes.extend(_tune_dict(t, coordinator) for t in coordinator.tunes or ())
     tonies.sort(key=lambda t: str(t["name"]).lower())
     connection.send_result(
@@ -1036,6 +1067,11 @@ async def websocket_save_schedule(
         probatio.Optional("presence_lag"): probatio.All(
             int, probatio.Range(min=PRESENCE_LAG[0], max=PRESENCE_LAG[1])
         ),
+        # Kept in Home Assistant: the listening limit of a Toniebox 2 (minutes None: none)
+        probatio.Optional("limit_minutes"): probatio.Any(
+            None, probatio.All(int, probatio.Range(min=1, max=max(MAX_MINUTES.values())))
+        ),
+        probatio.Optional("limit_period"): probatio.In(PERIODS),
         **_setting_schema(),
     }
 )
@@ -1051,9 +1087,16 @@ async def websocket_box_settings(
     changes = {k: v for k, v in msg.items() if k == "name" or k in SETTING_FIELDS}
     presence = "presence_entity" in msg
     lag = "presence_lag" in msg
-    if not changes and not presence and not lag:
+    limited = "limit_minutes" in msg
+    if not changes and not presence and not lag and not limited:
         connection.send_error(msg["id"], "invalid_format", "Nothing to change")
         return
+    limit = None
+    if limited and msg["limit_minutes"] is not None:
+        limit = valid_limit(msg["limit_minutes"], msg.get("limit_period"))
+        if limit is None:
+            connection.send_error(msg["id"], "invalid_format", "The limit is longer than its span")
+            return
     coordinator = entry.runtime_data.coordinator
 
     async def _change() -> BoxState:
@@ -1063,6 +1106,8 @@ async def websocket_box_settings(
             box_state = await coordinator.async_set_presence(msg["box_id"], msg["presence_entity"])
         if lag:
             box_state = await coordinator.async_set_presence_lag(msg["box_id"], msg["presence_lag"])
+        if limited:
+            box_state = await coordinator.async_set_box_limit(msg["box_id"], limit)
         if changes:
             box_state = await coordinator.async_change_settings(msg["box_id"], changes)
         return box_state
@@ -1225,6 +1270,48 @@ async def websocket_figure_volume(
         return
     await entry.runtime_data.coordinator.async_set_figure_volume(msg["tonie_id"], msg["level"])
     connection.send_result(msg["id"], {"volume": entry.runtime_data.volumes.get(msg["tonie_id"])})
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/figure/limits",
+        probatio.Required("tonie_id"): str,
+        probatio.Optional("blocked"): bool,
+        # minutes None takes the limit away
+        probatio.Optional("limit_minutes"): probatio.Any(
+            None, probatio.All(int, probatio.Range(min=1, max=max(MAX_MINUTES.values())))
+        ),
+        probatio.Optional("limit_period"): probatio.In(PERIODS),
+    }
+)
+@async_response
+async def websocket_figure_limits(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Block a figure or let it play, and set or take away its listening limit."""
+    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
+        return
+    changes: dict[str, Any] = {}
+    if "blocked" in msg:
+        changes["blocked"] = msg["blocked"]
+    if "limit_minutes" in msg:
+        changes["limit"] = None
+        if msg["limit_minutes"] is not None:
+            changes["limit"] = valid_limit(msg["limit_minutes"], msg.get("limit_period"))
+            if changes["limit"] is None:
+                connection.send_error(
+                    msg["id"], "invalid_format", "The limit is longer than its span"
+                )
+                return
+    if not changes:
+        connection.send_error(msg["id"], "invalid_format", "Nothing to change")
+        return
+    coordinator = entry.runtime_data.coordinator
+    await coordinator.async_set_figure_limits(msg["tonie_id"], changes)
+    connection.send_result(msg["id"], _figure_limits(coordinator, msg["tonie_id"]))
 
 
 @require_admin

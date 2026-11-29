@@ -55,6 +55,8 @@ if (!customElements.get("storybox-plus-panel")) {
   ];
   // The settings of an account on the page Preferences
   const PREF_KEYS = ["analytics", "auto_lock", "mark_read"];
+  // The most minutes a listening limit takes per span
+  const LIMIT_MAX = { day: 24 * 60, week: 7 * 24 * 60 };
   // Where what the check of the cloud's interface found is reported
   const ISSUES_URL = "https://github.com/n-schilling/ha-storybox-plus/issues";
   // How the favourites of a figure play on a Toniebox 2
@@ -517,6 +519,11 @@ if (!customElements.get("storybox-plus-panel")) {
           values.presence_entity = b.presence_entity || null;
           values.presence_lag = b.presence_lag ?? 20;
         }
+        // Kept in Home Assistant, not in the cloud: the listening limit of a Toniebox 2
+        if (b.limit) {
+          values.limit_minutes = b.limit.minutes ?? null;
+          values.limit_period = b.limit.period || "day";
+        }
         return values;
       }
       if (kind === "night") {
@@ -538,6 +545,9 @@ if (!customElements.get("storybox-plus-panel")) {
           values.live = !!f.live;
           if (f.chapters.length > 1) values.shuffle_on_swap = !!f.shuffle_on_swap;
         } else values.locked = !!f.locked;
+        values.blocked = !!f.blocked;
+        values.limit_minutes = f.limit?.minutes ?? null;
+        values.limit_period = f.limit?.period || "day";
         return values;
       }
       if (kind === "home") {
@@ -631,7 +641,9 @@ if (!customElements.get("storybox-plus-panel")) {
       if (kind === "box") {
         const saved = this._saved(scope);
         const msg = { type: "storybox_plus/box/settings", box_id: id };
+        if ("limit_minutes" in ch || "limit_period" in ch) Object.assign(msg, this._limitMsg(scope));
         for (const [k, v] of Object.entries(ch)) {
+          if (k === "limit_minutes" || k === "limit_period") continue;
           if (k === "name") msg.name = String(v || "").trim() || invalid();
           else if (k === "presence_entity") msg[k] = v || null;
           else if (k === "presence_lag") {
@@ -660,6 +672,14 @@ if (!customElements.get("storybox-plus-panel")) {
           fig().volume = (await ws({ type: "storybox_plus/figure/volume", tonie_id: id, level: ch.volume === "box" ? null : Number(ch.volume) })).volume;
         }
         if ("locked" in ch) fig().locked = (await ws({ type: "storybox_plus/figure/lock", tonie_id: id, locked: !!ch.locked })).locked;
+        if ("blocked" in ch || "limit_minutes" in ch || "limit_period" in ch) {
+          const msg = { type: "storybox_plus/figure/limits", tonie_id: id };
+          if ("blocked" in ch) msg.blocked = !!ch.blocked;
+          if ("limit_minutes" in ch || "limit_period" in ch) Object.assign(msg, this._limitMsg(scope));
+          const answer = await ws(msg);
+          fig().blocked = answer.blocked;
+          fig().limit = answer.limit;
+        }
         if ("shuffle_on_swap" in ch) {
           fig().shuffle_on_swap = (await ws({ type: "storybox_plus/figure/shuffle_on_swap", tonie_id: id, enabled: !!ch.shuffle_on_swap })).shuffle_on_swap;
         }
@@ -1330,6 +1350,36 @@ if (!customElements.get("storybox-plus-panel")) {
       }
     }
 
+    // The limit of a scope as the integration takes it: no minutes, no limit
+    _limitMsg(scope) {
+      const raw = this._value(scope, "limit_minutes");
+      const period = this._value(scope, "limit_period") || "day";
+      if (raw === null || raw === undefined || String(raw).trim() === "" || Number(raw) === 0) return { limit_minutes: null };
+      const minutes = Math.round(Number(raw));
+      if (!Number.isFinite(minutes) || minutes < 1 || minutes > LIMIT_MAX[period]) throw { code: "invalid_format", message: "" };
+      return { limit_minutes: minutes, limit_period: period };
+    }
+
+    // Whether the account counts listening time, which a limit needs
+    _counts(entryId) {
+      const entry = this._loadedEntries().find((e) => e.entry_id === entryId);
+      return entry?.preferences ? !!entry.preferences.analytics : true;
+    }
+
+    // The rows of a listening limit: minutes, span and how much of it is used
+    _limitRows(scope, limit, counts) {
+      const t = this._t;
+      const periods = [{ value: "day", label: t.limitDay }, { value: "week", label: t.limitWeek }];
+      const rows = [
+        this._row(scope, "limit_minutes", t.limitMinutes, t.limitMinutesHint, { text: { suffix: "min" } }, true),
+        this._row(scope, "limit_period", t.limitPeriod, t.limitPeriodHint, { select: { mode: "dropdown", options: periods } }),
+      ];
+      if (limit?.minutes && counts && Number.isFinite(limit.listened)) {
+        rows.push(this._infoRow(t.limitUsed, t.limitUsedHint, fill(t.limitUsedOf, { u: hm(limit.listened), l: hm(limit.minutes * 60) })));
+      }
+      return rows;
+    }
+
     // The settings of a box by topic, a row each; one save button for all
     _boxSettings(b) {
       const t = this._t;
@@ -1374,6 +1424,11 @@ if (!customElements.get("storybox-plus-panel")) {
         html += this._section(t.grpPresence, this._row(scope, "presence_entity", t.s_presence_entity, t.h_presence_entity, { entity: { filter } }) +
           this._row(scope, "presence_lag", t.s_presence_lag, t.h_presence_lag, { text: { suffix: "min" } }, true),
           { cls: "rows", help: t.presenceHint });
+      }
+      if ("limit_minutes" in values) {
+        const counts = this._counts(b.entry_id);
+        html += this._section(t.limitBox, (counts ? "" : this._alertHelp("info", t.limitNoStats, t.limitNoStatsHelp)) +
+          this._limitRows(scope, b.limit, counts).join(""), { cls: "rows", help: t.limitBoxHint });
       }
       return html;
     }
@@ -1847,6 +1902,8 @@ if (!customElements.get("storybox-plus-panel")) {
         (f.favourites?.chapters?.length
           ? this._chip(f.favourites.chapters.length === 1 ? t.favChip1 : fill(t.favChip, { n: this._fmt(f.favourites.chapters.length) }), "fav") : "") +
         (f.volume ? this._chip(fill(t.figVolumeChip, { v: this._fmt(f.volume) })) : "") +
+        (f.blocked ? this._chip(t.blockedChip, "warn") : "") +
+        (!f.blocked && f.limit?.minutes && f.limit.listened >= f.limit.minutes * 60 ? this._chip(t.limitReachedChip, "warn") : "") +
         (this._tuneOn(f.id) ? this._chip(t.tune, "on") : "") +
         (f.live ? this._chip(t.liveChip) : "") +
         (f.locked ? `<span class="lock" role="img" aria-label="${esc(t.locked)}" title="${esc(t.locked)}">${icon("lock")}</span>` : "");
@@ -1975,7 +2032,12 @@ if (!customElements.get("storybox-plus-panel")) {
       const modes = [{ value: "account", label: fill(t.favMode_account, { m: t[`favMode_${account}`] }) }, ...FAV_MODES.map((m) => ({ value: m, label: t[`favMode_${m}`] }))];
       rows.push(this._row(scope, "favourites_mode", t.favMode, t.favModeHint, { select: { mode: "dropdown", options: modes } }));
       if ("shuffle_on_swap" in values) rows.push(this._row(scope, "shuffle_on_swap", t.shuffleSwap, t.shuffleSwapHint, { boolean: {} }));
-      return this._section(t.vSettings, rows.join(""), { cls: "rows" });
+      const owner = (entries.find((e) => (e.households || []).some((h) => h.id === f.household_id)) || entries[0])?.entry_id;
+      const counts = this._counts(owner);
+      const limits = [this._row(scope, "blocked", t.blockSwitch, t.blockHint, { boolean: {} }), ...this._limitRows(scope, f.limit, counts)];
+      return this._section(t.vSettings, rows.join(""), { cls: "rows" }) +
+        this._section(t.limitFigure, (counts ? "" : this._alertHelp("info", t.limitNoStats, t.limitNoStatsHelp)) + limits.join(""),
+          { cls: "rows", help: t.limitFigureHint });
     }
 
     _tuneOn(id) {

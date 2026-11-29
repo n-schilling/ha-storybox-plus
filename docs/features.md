@@ -14,7 +14,7 @@ flowchart LR
     fetcher["Media Fetcher app<br/>(optional)"]
     subgraph sp["Storybox Plus"]
         coordinator["Coordinator<br/>boxes, figures, live state"]
-        stores[("Stores<br/>listening, battery,<br/>chapters, favourites,<br/>night modes")]
+        stores[("Stores<br/>listening, battery,<br/>chapters, favourites,<br/>night modes, limits")]
         ws --> coordinator
         coordinator <--> stores
     end
@@ -93,6 +93,14 @@ Every figure can carry a volume level of its own (1 to 13, the box's steps), set
 The 13 levels are relative to the box's **maximum volume** (a setting of the box): level 13 is that maximum, not the loudest the box can play, and every level below is a share of it. A figure therefore never plays louder than the maximum allows; to make a quiet figure louder than that, raise the maximum of the box.
 
 The remembered levels live in the store, so a restart in between still restores them. As long as the box has not reported its level (right after the push channel came up), a figure's level is not set, because it could not be undone. Like everything live, it goes through the cloud: the first second of the figure plays at the old level.
+
+## Blocking figures and listening limits
+
+A figure can be **blocked** on its page entry (Settings → Blocking and listening limit): as soon as a Toniebox 2 plays it, Home Assistant pauses the box, and again each time it is started. Other figures play as usual.
+
+A figure and a Toniebox 2 can each carry a **listening limit**: at most so many minutes per **1 day** or per **7 days**. A day runs from midnight in Home Assistant's time zone; 7 days are today and the 6 days before it, so the oldest day drops out at midnight. The limit of a figure counts its listening on every Toniebox 2 of the account; the limit of a box counts everything it played, whichever figure. Once the time in the span reaches the limit, the box is paused the same way: right when the time runs out while it plays, and again whenever the figure (or the box) is started, until the span has moved on or the limit is raised. The page shows how much of the span is used, a chip on the figure once its limit is reached, and on the box's card why it is paused.
+
+A limit counts with the [listening times](#listening-times-and-battery), so it needs them switched on under Setup → Preferences; blocking works without them. Only a Toniebox 2 reports playback and takes commands: a Toniebox 1 plays a blocked figure, and its listening counts toward no limit. The pause goes through the cloud like every live command, so the first seconds of a blocked figure can be heard; without the internet or Home Assistant the box plays as it always does. Of two accounts that see the same box, the one that counts its listening enforces the limits.
 
 ## Notifications of the cloud
 

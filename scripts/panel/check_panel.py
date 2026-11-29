@@ -797,7 +797,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         expect(await ring.input_value() == "60", await ring.input_value())
         await ring.fill("55")
         if shots is not None:
-            await page.set_viewport_size({"width": 1200, "height": 1500})
+            await page.set_viewport_size({"width": 1200, "height": 1900})
             await page.wait_for_timeout(400)
             await page.screenshot(path=str(shots / "settings.png"))
             await page.set_viewport_size({"width": 1200, "height": 820})
@@ -1234,6 +1234,61 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
     await checks.run(
         "a creative figure: name, live mode and shuffling as settings", creative_settings
     )
+
+    async def limits() -> None:
+        # Blocking and a limit of a figure, the limit of a Toniebox 2: kept, shown, taken back
+        await _goto(page, instance, "figures/list?key=fig-sea&view=settings", "ha-settings-row")
+        await page.get_by_role("switch", name="Blocked").evaluate("el => el.click()")
+        await page.get_by_role("textbox", name="Most minutes").fill("45")
+        await _rows_have_help(page)
+        await _save(page)
+
+        async def figure_saved() -> bool:
+            f = (await _library(api, instance))["fig-sea"]
+            return bool(f["blocked"] and f["limit"] and f["limit"]["minutes"] == 45)
+
+        await _until(figure_saved, "the figure blocked with a limit")
+        used = page.locator(f"{PANEL} ha-settings-row", has_text="Listened in the span")
+        await _until(lambda: used.count(), "how much of the span is used")
+        if shots is not None:
+            card = page.locator(f"{PANEL} ha-card", has_text="Blocking and listening limit")
+            await page.wait_for_timeout(400)
+            await card.screenshot(path=str(shots / "limits.png"))
+        reply = await api.ws(
+            instance.token,
+            {
+                "type": "storybox_plus/figure/limits",
+                "tonie_id": "fig-sea",
+                "blocked": False,
+                "limit_minutes": None,
+            },
+        )
+        expect(reply["success"], str(reply))
+        await _goto(
+            page,
+            instance,
+            f"boxes/overview?key={demo_cloud.KIDS_BOX}&view=settings",
+            "ha-settings-row",
+        )
+        await page.get_by_role("textbox", name="Most minutes").fill("90")
+        await _save(page)
+
+        async def box_saved() -> bool:
+            box = await _kids_box(api, instance)
+            return bool(box["limit"] and box["limit"]["minutes"] == 90)
+
+        await _until(box_saved, "the box's limit")
+        reply = await api.ws(
+            instance.token,
+            {
+                "type": "storybox_plus/box/settings",
+                "box_id": demo_cloud.KIDS_BOX,
+                "limit_minutes": None,
+            },
+        )
+        expect(reply["success"], str(reply))
+
+    await checks.run("blocking and listening limits of a figure and a box", limits)
 
     async def automations() -> None:
         # Ready-made automations with the figure's ID and the boxes' entities, valid YAML each,

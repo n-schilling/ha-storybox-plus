@@ -190,6 +190,7 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/figure/tune",
         f"{DOMAIN}/figure/redeem_token",
         f"{DOMAIN}/figure/lock",
+        f"{DOMAIN}/figure/limits",
         f"{DOMAIN}/figure/volume",
         f"{DOMAIN}/household/rename",
         f"{DOMAIN}/box/command",

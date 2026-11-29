@@ -84,6 +84,7 @@ from .const import (
 )
 from .favourites import Action, FavouriteChapters, Plan, Steering
 from .ids import account_identifier, box_of
+from .limits import Limit, Limits
 from .night import NightMode, NightModes
 from .notices import CloudNotices
 from .preferences import LOCKABLE, Preferences
@@ -91,6 +92,13 @@ from .shuffle import MIN_CHAPTERS, ShuffleOnSwap, new_order
 from .volumes import FigureVolumes
 
 _LOGGER = logging.getLogger(__name__)
+# A box paused for a limit is paused again after this long at the earliest
+LIMIT_RETRY = timedelta(seconds=5)
+LIMIT_REASONS = {
+    "blocked": "the figure is blocked",
+    "figure": "the figure reached its listening limit",
+    "box": "the box reached its listening limit",
+}
 # The recorded live channel (log.py): its lines go to the page, not to Home Assistant's log
 _LIVE = logging.getLogger(f"{__package__}.live")
 
@@ -211,6 +219,7 @@ class RuntimeData:
     notices: CloudNotices
     preferences: Preferences
     shuffles: ShuffleOnSwap
+    limits: Limits
 
 
 type StoryboxConfigEntry = ConfigEntry[RuntimeData]
@@ -240,6 +249,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         notices: CloudNotices,
         preferences: Preferences,
         shuffles: ShuffleOnSwap,
+        limits: Limits,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -253,6 +263,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self.notices = notices
         self.preferences = preferences
         self.shuffles = shuffles
+        self.limits = limits
+        # Per box: the check when a limit runs out, and when it was last paused for one
+        self._limit_timers: dict[str, CALLBACK_TYPE] = {}
+        self._limit_paused: dict[str, datetime] = {}
         # Creative figures being shuffled right now
         self._shuffling: set[str] = set()
         # Read now and then: the box pictures by colour and the cloud backend's version
@@ -306,6 +320,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         entry.async_on_unload(self._cancel_asleep_timers)
         entry.async_on_unload(self._cancel_night_timers)
         entry.async_on_unload(self._unwatch_presence)
+        entry.async_on_unload(self._cancel_limit_timers)
 
     async def async_load_details(self) -> None:
         """Read the chapters learned in earlier runs."""
@@ -387,6 +402,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         for box_state in state.boxes.values():
             self._check_alarm(box_state, state)
             self._check_night(box_state)
+            self._enforce_limits(box_state)
         await self._async_read_notices()
         await self._async_auto_lock(state)
         await self._async_read_tunes()
@@ -962,6 +978,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                     self._async_details_for_placement(box_state.box.id, placed),
                     f"{DOMAIN} chapters",
                 )
+        self._enforce_limits(box_state)
         self.async_update_listeners()
 
     def _follow_figure_volume(self, box_state: BoxState) -> None:
@@ -1017,6 +1034,130 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             if box_state.box.live and box_state.tonie_id == tonie_id:
                 # As if placed anew: the level before the figure stays the one to restore
                 self._follow_figure_volume(box_state)
+
+    # ------------------------------------------------------------ limits
+
+    def tonie_listened(self, tonie_id: str) -> int | None:
+        """Return the seconds a figure with a limit played in its span; None without either."""
+        limit = self.limits.tonie(tonie_id)
+        if limit is None or self.analytics is None:
+            return None
+        return self.analytics.listened(limit.days, tonie_id=tonie_id)
+
+    def box_listened(self, box_id: str) -> int | None:
+        """Return the seconds a box with a limit played in its span; None without either."""
+        limit = self.limits.box(box_id)
+        if limit is None or self.analytics is None:
+            return None
+        return self.analytics.listened(limit.days, box_id=box_id)
+
+    def _limits_left(self, box_id: str, tonie_id: str) -> list[int]:
+        """Return the seconds left of the figure's limit and the box's, as far as they count."""
+        left = []
+        limit = self.limits.tonie(tonie_id)
+        if limit is not None and (used := self.tonie_listened(tonie_id)) is not None:
+            left.append(limit.seconds - used)
+        limit = self.limits.box(box_id)
+        if limit is not None and (used := self.box_listened(box_id)) is not None:
+            left.append(limit.seconds - used)
+        return left
+
+    def limit_reason(self, box_id: str, tonie_id: str) -> str | None:
+        """Return why a figure may not play on a box now (blocked, figure, box); None: it may."""
+        if self.limits.blocked(tonie_id):
+            return "blocked"
+        limit = self.limits.tonie(tonie_id)
+        if limit is not None and (self.tonie_listened(tonie_id) or 0) >= limit.seconds:
+            return "figure"
+        limit = self.limits.box(box_id)
+        if limit is not None and (self.box_listened(box_id) or 0) >= limit.seconds:
+            return "box"
+        return None
+
+    def _enforce_limits(self, box_state: BoxState) -> None:
+        """Pause a Toniebox 2 that plays what it may not; else look again when a limit runs out."""
+        box = box_state.box
+        if (cancel := self._limit_timers.pop(box.id, None)) is not None:
+            cancel()
+        tonie_id = box_state.tonie_id
+        mac = box.mac
+        if (
+            not box.live
+            or mac is None
+            or tonie_id is None
+            or not box_state.playing
+            or not self.counts_box(box.id)
+        ):
+            return
+        reason = self.limit_reason(box.id, tonie_id)
+        if reason is None:
+            left = self._limits_left(box.id, tonie_id)
+            if left:
+
+                @callback
+                def _check(_now: datetime) -> None:
+                    self._limit_timers.pop(box.id, None)
+                    if self.data is not None and (again := self.data.boxes.get(box.id)):
+                        self._enforce_limits(again)
+                        self.async_update_listeners()
+
+                # A second late, so the time counted has surely reached the limit
+                self._limit_timers[box.id] = async_call_later(
+                    self.hass, max(1, min(left) + 1), _check
+                )
+            return
+        now = dt_util.utcnow()
+        last = self._limit_paused.get(box.id)
+        if last is not None and now - last < LIMIT_RETRY:
+            return
+        self._limit_paused[box.id] = now
+        _LOGGER.info(
+            "%s paused on %s: %s",
+            self._figure_name(tonie_id),
+            box.name,
+            LIMIT_REASONS[reason],
+        )
+
+        async def _pause() -> None:
+            try:
+                await self.push.async_pause(mac)
+            except CloudError as err:
+                _LOGGER.warning("The box was not paused: %s", err)
+
+        self.config_entry.async_create_background_task(self.hass, _pause(), f"{DOMAIN} limit")
+
+    def _enforce_all_limits(self) -> None:
+        """Apply changed limits at once to every box."""
+        for box_state in self.data.boxes.values():
+            self._enforce_limits(box_state)
+        self.async_update_listeners()
+
+    async def async_set_figure_limits(self, tonie_id: str, changes: dict[str, Any]) -> None:
+        """Block a figure or let it play, and set its limit (key limit; None takes it away)."""
+        if tonie_id not in self.data.tonies:
+            raise ChapterError("unknown_figure")
+        if "blocked" in changes:
+            await self.limits.async_set_blocked(tonie_id, changes["blocked"])
+        if "limit" in changes:
+            await self.limits.async_set_tonie(tonie_id, changes["limit"])
+        self._enforce_all_limits()
+
+    async def async_set_box_limit(self, box_id: str, limit: Limit | None) -> BoxState:
+        """Set or take away the limit of a Toniebox 2."""
+        box_state = self.data.boxes.get(box_id)
+        if box_state is None:
+            raise BoxError("unknown_box")
+        if not box_state.box.live:
+            raise BoxError("not_supported")
+        await self.limits.async_set_box(box_id, limit)
+        self._enforce_all_limits()
+        return box_state
+
+    @callback
+    def _cancel_limit_timers(self) -> None:
+        for cancel in self._limit_timers.values():
+            cancel()
+        self._limit_timers.clear()
 
     # ------------------------------------------------------------ favourites
 

@@ -284,6 +284,30 @@ class Analytics:
             for day, boxes in self._days_since(days)
         }
 
+    def listened(self, days: int, tonie_id: str | None = None, box_id: str | None = None) -> int:
+        """Return the seconds a figure or a box played today and the days before, up to now.
+
+        Unlike the sums, the playing that is not booked yet counts too, from
+        the first day's midnight on; that is what a limit needs.
+        """
+        seconds = 0
+        for _, boxes in self._days_since(days):
+            for box, tonies in boxes.items():
+                if box_id is not None and box != box_id:
+                    continue
+                if tonie_id is None:
+                    seconds += sum(tonies.values())
+                else:
+                    seconds += tonies.get(tonie_id, 0)
+        now = self._now()
+        first = datetime.combine(
+            now.date() - timedelta(days=days - 1), datetime.min.time(), now.tzinfo
+        )
+        for box, (tonie, _chapter, since) in self._active.items():
+            if (box_id is None or box == box_id) and (tonie_id is None or tonie == tonie_id):
+                seconds += max(0, int((now - max(since, first)).total_seconds()))
+        return seconds
+
     def total(self, days: int | None = None) -> int:
         """Return the seconds listened over the last days."""
         return sum(self.per_day(days).values())

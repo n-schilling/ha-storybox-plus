@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-11-29
+
+### Added
+
+- Blocked figures: a figure blocked on its page entry is paused on a Toniebox 2 as soon as it plays.
+- Listening limits per figure and per Toniebox 2, at most so many minutes per day or per 7 days: once used up, the box is paused, right when the time runs out and whenever it is started again, until the span has moved on. The page shows how much is used and why a box is paused. A limit counts with the listening times.
+
 ## [2.0.1] - 2026-11-28
 
 ### Fixed

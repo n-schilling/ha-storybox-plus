@@ -134,6 +134,7 @@ async def test_overview(
         "bedtime": {"schedules": [], "wake_up_light": None, "next_alarm": None},
         "settings": {"values": {"max_volume": 10}, "offline_mode": None, "applied": None},
         "night": {"mode": None, "phase": None},
+        "limit": {"minutes": None, "period": None, "listened": None, "reason": None},
         "entities": {
             "player": "media_player.kinderzimmer",
             "figure": "event.kinderzimmer_figure",
@@ -295,6 +296,8 @@ async def test_library(
         "volume": None,
         "live": None,
         "shuffle_on_swap": False,
+        "blocked": False,
+        "limit": None,
     }
     creative = tonies[1]
     assert creative["id"] == CREATIVE_ID

@@ -32,6 +32,7 @@ from .frontend import (
     async_unregister_panel,
 )
 from .ids import account_identifier, box_of
+from .limits import Limits
 from .log import DATA_LOG, async_get_log, async_remove_log
 from .night import NightModes
 from .notices import CloudNotices
@@ -97,6 +98,11 @@ def preferences_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any
 def shuffle_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store of the figures shuffled on swap and the last figure per box."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.shuffle")
+
+
+def limits_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store of the blocked figures and the listening limits."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.limits")
 
 
 def night_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
@@ -174,6 +180,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
     await notices.async_load()
     shuffles = ShuffleOnSwap(shuffle_store(hass, entry.entry_id))
     await shuffles.async_load()
+    limits = Limits(limits_store(hass, entry.entry_id))
+    await limits.async_load()
     coordinator = StoryboxCoordinator(
         hass,
         entry,
@@ -188,6 +196,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
         notices,
         preferences,
         shuffles,
+        limits,
     )
     await coordinator.async_load_details()
     await coordinator.async_config_entry_first_refresh()
@@ -204,6 +213,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
         notices=notices,
         preferences=preferences,
         shuffles=shuffles,
+        limits=limits,
     )
 
     @callback
@@ -269,6 +279,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     await notices_store(hass, entry.entry_id).async_remove()
     await preferences_store(hass, entry.entry_id).async_remove()
     await shuffle_store(hass, entry.entry_id).async_remove()
+    await limits_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(
