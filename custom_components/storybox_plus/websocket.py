@@ -1805,6 +1805,7 @@ def websocket_box_repeat(
     connection.send_result(msg["id"], _box_dict(entry, coordinator, box_state))
 
 
+@require_admin
 @websocket_command(
     {
         probatio.Required("type"): f"{DOMAIN}/box/keep_awake",
@@ -1816,7 +1817,11 @@ def websocket_box_repeat(
 async def websocket_box_keep_awake(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Switch the player's button "keep awake" of a Toniebox 2 on or off; every user may."""
+    """Switch the player's button "keep awake" of a Toniebox 2 on or off.
+
+    For the page, as its other commands for administrators only; every user may
+    switch it through the media player's action, as the dashboard card does.
+    """
     entry = _entry_for_box(hass, msg["box_id"])
     if entry is None:
         connection.send_error(msg["id"], "unknown_box", _BOX_MESSAGES["unknown_box"])

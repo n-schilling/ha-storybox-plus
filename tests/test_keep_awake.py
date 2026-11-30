@@ -326,3 +326,18 @@ async def test_a_box_gone_stops_its_timer(
     writes = len(_writes(cloud))
     await _later(hass, freezer)
     assert len(_writes(cloud)) == writes
+
+
+async def test_the_command_is_for_administrators(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_read_only_access_token: str,
+) -> None:
+    """Others switch the button through the media player's action, which tells no more."""
+    await _setup(hass, cloud, config_entry, hass_ws_client)
+    client = await hass_ws_client(hass, hass_read_only_access_token)
+    answer = await _call(client, _button(True))
+    assert answer["error"]["code"] == "unauthorized"
