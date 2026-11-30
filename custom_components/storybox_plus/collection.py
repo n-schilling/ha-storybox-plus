@@ -1,45 +1,55 @@
 """The library: own audio files kept in Home Assistant, ready to go onto creative figures.
 
-The files themselves are the library: they lie in a folder of Home Assistant's
-local media (``Storybox Plus``), so the media browser shows them, the action
-``add_chapter`` can pick them, and a backup with the media folder keeps them. A
-file's name without its ending is its title; renaming an entry renames the file.
-Nothing else is stored, so a file put there by other means is an entry as well.
+The files lie in a folder of Home Assistant's local media (``Storybox Plus``),
+each under an ID of its own and its ending (``01jd….mp3``), so the media browser
+shows them, the action ``add_chapter`` can pick them, and a backup with the media
+folder keeps them. What a file is, its title, the name it came with, when and
+from whom, is kept in a store beside it; a title is free text, two entries may
+share one, and renaming changes only the store.
+
+The folder is read again whenever the library is listed: an entry whose file is
+gone is dropped, and an audio file put there by other means (the media browser,
+a network share) is taken in under an ID of its own, titled after its name.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import asyncio
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
+import logging
 from pathlib import Path
-import re
 import shutil
-import threading
+from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.ulid import ulid_hex
 
-from .const import AUDIO_TYPES
+from .const import AUDIO_TYPES, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 # The folder inside the local media
 FOLDER = "Storybox Plus"
-# Longest title kept as a file name, in characters and in UTF-8 bytes: file systems
-# take 255 bytes, which leaves room for " (99)" and the ending
+# Longest title kept
 TITLE_MAX = 120
-TITLE_MAX_BYTES = 200
 # What the disk keeps free: a file that would leave less is refused
 FREE_MIN_BYTES = 1024 * 1024 * 1024
-# Changes one at a time, so two of them never pick the same free name
-_LOCK = threading.Lock()
-# Characters no file name of any system takes
-_UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
+# A file on its way in: hidden, so a listing does not take half a file
+PARTIAL = ".upload-"
 # What the page is told when a library change is refused
 _MESSAGES = {
     "unknown_item": "The library has no such file",
     "unknown_file": "The uploaded file is not there any more",
-    "not_audio": "Only audio files go into the library",
+    "not_audio": "The cloud takes only the audio formats my.tonies.com lists",
     "empty_file": "The uploaded file is empty",
     "no_space": "Home Assistant's disk is almost full",
 }
+
+DATA_COLLECTION: HassKey[Collection] = HassKey(f"{DOMAIN}_collection")
 
 
 class CollectionError(Exception):
@@ -56,10 +66,18 @@ class CollectionError(Exception):
 class Item:
     """One audio file of the library."""
 
-    name: str  # The file name, which is also its key
+    id: str
+    suffix: str  # The file's ending, lower case with its dot
     title: str
+    original: str  # The name the file came with
     size: int
     added: datetime
+    by: str | None  # Who uploaded it from another device: a user's name or an address
+
+    @property
+    def file(self) -> str:
+        """The file's name in the folder."""
+        return f"{self.id}{self.suffix}"
 
 
 def folder(hass: HomeAssistant) -> Path:
@@ -68,51 +86,14 @@ def folder(hass: HomeAssistant) -> Path:
     return Path(media) / FOLDER
 
 
-def media_id(name: str) -> str:
+def media_id(file: str) -> str:
     """Return the media source address of a library file, as the action add_chapter takes it."""
-    return f"media-source://media_source/local/{FOLDER}/{name}"
+    return f"media-source://media_source/local/{FOLDER}/{file}"
 
 
 def clean_title(title: str) -> str:
-    """Make a title fit for a file name: no separators or reserved characters, no leading dot."""
-    text = " ".join(_UNSAFE.sub(" ", title).split()).lstrip(".").strip()[:TITLE_MAX]
-    # Cut by bytes on a character's border: Chinese takes 3 bytes a character, emoji 4
-    text = text.encode()[:TITLE_MAX_BYTES].decode(errors="ignore")
-    return text.rstrip() or "Audio"
-
-
-def _is_audio(path: Path) -> bool:
-    return path.is_file() and not path.name.startswith(".") and path.suffix.lower() in AUDIO_TYPES
-
-
-def list_items(base: Path) -> list[Item]:
-    """Read the library, sorted by title; a missing folder is an empty library."""
-    if not base.is_dir():
-        return []
-    items = [_item(path) for path in base.iterdir() if _is_audio(path)]
-    return sorted(items, key=lambda i: (i.title.casefold(), i.name))
-
-
-def _free_name(base: Path, title: str, suffix: str, keep: str | None = None) -> str:
-    """Return a file name for a title that no other file of the library has.
-
-    ``keep`` is the file being renamed: its own name counts as free.
-    """
-    stem = clean_title(title)
-    name = f"{stem}{suffix}"
-    count = 1
-    while (base / name).exists() and name != keep:
-        count += 1
-        name = f"{stem} ({count}){suffix}"
-    return name
-
-
-def entry_path(base: Path, name: str) -> Path:
-    """Return the path of a library file by its name; an unknown or foreign name is refused."""
-    path = base / name
-    if Path(name).name != name or not _is_audio(path):
-        raise CollectionError("unknown_item")
-    return path
+    """Make a title one line of at most 120 characters; an empty one becomes "Audio"."""
+    return " ".join(title.split())[:TITLE_MAX].rstrip() or "Audio"
 
 
 def check_space(base: Path, size: int) -> None:
@@ -122,70 +103,220 @@ def check_space(base: Path, size: int) -> None:
         raise CollectionError("no_space")
 
 
-def add_file(base: Path, source: Path, title: str | None) -> Item:
-    """Move a file into the library under its title, or under its own name without one."""
+def partial_path(base: Path, suffix: str) -> Path:
+    """Return where a file waits in the folder until it is taken: hidden, under a new ID."""
+    return base / f"{PARTIAL}{ulid_hex()}{suffix}"
+
+
+def stage(base: Path, source: Path) -> Path:
+    """Move a file from elsewhere into the folder, hidden until it is taken (blocking)."""
     suffix = source.suffix.lower()
     if suffix not in AUDIO_TYPES:
         raise CollectionError("not_audio")
     if (size := source.stat().st_size) == 0:
         raise CollectionError("empty_file")
-    with _LOCK:
-        # A file uploaded into the library's folder is there already
-        if source.parent != base:
-            check_space(base, size)
-        name = _free_name(base, title or source.stem, suffix)
-        shutil.move(source, base / name)
-        return _item(base / name)
-
-
-def rename(base: Path, name: str, title: str) -> Item:
-    """Give a library file a new title, which renames it."""
-    with _LOCK:
-        path = entry_path(base, name)
-        new = _free_name(base, title, path.suffix.lower(), keep=name)
-        if new != name:
-            path.rename(base / new)
-        return _item(base / new)
-
-
-def remove(base: Path, name: str) -> None:
-    """Delete a library file for good."""
-    with _LOCK:
-        entry_path(base, name).unlink()
+    check_space(base, size)
+    target = partial_path(base, suffix)
+    shutil.move(source, target)
+    return target
 
 
 def remove_partial(base: Path) -> int:
     """Delete what uploads cut off by a restart left behind; returns how many."""
     if not base.is_dir():
         return 0
-    left = [p for p in base.glob(".upload-*") if p.is_file()]
+    left = [p for p in base.glob(f"{PARTIAL}*") if p.is_file()]
     for path in left:
         path.unlink(missing_ok=True)
     return len(left)
 
 
-def read(base: Path, name: str) -> tuple[bytes, Item]:
-    """Return the bytes of a library file and its entry."""
-    path = entry_path(base, name)
-    return path.read_bytes(), _item(path)
+def _scan(base: Path) -> dict[str, tuple[int, float]]:
+    """The audio files of the folder by name, with size and time; hidden ones left out."""
+    if not base.is_dir():
+        return {}
+    files = {}
+    for path in base.iterdir():
+        if path.name.startswith(".") or path.suffix.lower() not in AUDIO_TYPES:
+            continue
+        if path.is_file():
+            stat = path.stat()
+            files[path.name] = (stat.st_size, stat.st_mtime)
+    return files
 
 
-def _item(path: Path) -> Item:
-    stat = path.stat()
-    return Item(
-        name=path.name,
-        title=path.stem,
-        size=stat.st_size,
-        added=datetime.fromtimestamp(stat.st_mtime, UTC),
-    )
+def _finish(partial: Path, target: Path) -> int:
+    """Put a waiting file in its place under its ID; returns its size (blocking)."""
+    if partial.suffix.lower() not in AUDIO_TYPES:
+        partial.unlink(missing_ok=True)
+        raise CollectionError("not_audio")
+    if (size := partial.stat().st_size) == 0:
+        partial.unlink(missing_ok=True)
+        raise CollectionError("empty_file")
+    partial.rename(target)
+    return size
+
+
+class Collection:
+    """The entries of the library and their files; changes one at a time."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Start empty; the store is read by async_load."""
+        self._hass = hass
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.collection")
+        self._items: dict[str, Item] = {}
+        self._lock = asyncio.Lock()
+
+    @property
+    def base(self) -> Path:
+        """The folder of the files."""
+        return folder(self._hass)
+
+    async def async_load(self) -> None:
+        """Read the store; an entry it cannot read is left out."""
+        data = await self._store.async_load() or {}
+        for raw in data.get("items", []):
+            try:
+                item = Item(
+                    id=str(raw["id"]),
+                    suffix=str(raw["suffix"]),
+                    title=str(raw["title"]),
+                    original=str(raw["original"]),
+                    size=int(raw["size"]),
+                    added=datetime.fromisoformat(raw["added"]),
+                    by=raw.get("by"),
+                )
+            except KeyError, TypeError, ValueError:
+                _LOGGER.warning("A library entry of the store could not be read: %s", raw)
+                continue
+            self._items[item.id] = item
+
+    async def _async_save(self) -> None:
+        await self._store.async_save(
+            {
+                "items": [
+                    {
+                        "id": i.id,
+                        "suffix": i.suffix,
+                        "title": i.title,
+                        "original": i.original,
+                        "size": i.size,
+                        "added": i.added.isoformat(),
+                        "by": i.by,
+                    }
+                    for i in self._items.values()
+                ]
+            }
+        )
+
+    async def async_items(self) -> list[Item]:
+        """Return the library after reading the folder again, sorted by title and age."""
+        async with self._lock:
+            await self._async_sync()
+            return sorted(self._items.values(), key=lambda i: (i.title.casefold(), i.added))
+
+    async def _async_sync(self) -> None:
+        """Drop entries whose file is gone and take in files put there by other means."""
+        files = await self._hass.async_add_executor_job(_scan, self.base)
+        known = {i.file for i in self._items.values()}
+        gone = [i for i in self._items.values() if i.file not in files]
+        for item in gone:
+            _LOGGER.info("%r is no longer in the library's folder", item.title)
+            del self._items[item.id]
+        new = [name for name in files if name not in known]
+        for name in new:
+            size, mtime = files[name]
+            suffix = Path(name).suffix.lower()
+            item_id = ulid_hex()
+            await self._hass.async_add_executor_job(
+                (self.base / name).rename, self.base / f"{item_id}{suffix}"
+            )
+            self._items[item_id] = Item(
+                id=item_id,
+                suffix=suffix,
+                title=clean_title(Path(name).stem),
+                original=name,
+                size=size,
+                added=datetime.fromtimestamp(mtime, UTC),
+                by=None,
+            )
+            _LOGGER.info("Took %r into the library", name)
+        if gone or new:
+            await self._async_save()
+
+    async def async_take(
+        self, partial: Path, title: str | None, original: str, by: str | None = None
+    ) -> Item:
+        """Take a file waiting hidden in the folder as a new entry under its ID."""
+        suffix = partial.suffix.lower()
+        item_id = partial.stem.removeprefix(PARTIAL)
+        async with self._lock:
+            size = await self._hass.async_add_executor_job(
+                _finish, partial, self.base / f"{item_id}{suffix}"
+            )
+            item = Item(
+                id=item_id,
+                suffix=suffix,
+                title=clean_title(title or Path(original).stem),
+                original=Path(original).name,
+                size=size,
+                added=dt_util.utcnow(),
+                by=by,
+            )
+            self._items[item_id] = item
+            await self._async_save()
+        return item
+
+    async def async_rename(self, item_id: str, title: str) -> Item:
+        """Give an entry a new title; the file keeps its name."""
+        async with self._lock:
+            item = replace(self._get(item_id), title=clean_title(title))
+            self._items[item_id] = item
+            await self._async_save()
+        return item
+
+    async def async_remove(self, item_id: str) -> None:
+        """Delete an entry and its file for good."""
+        async with self._lock:
+            path = self.base / self._get(item_id).file
+            await self._hass.async_add_executor_job(path.unlink, True)
+            del self._items[item_id]
+            await self._async_save()
+
+    async def async_read(self, item_id: str) -> tuple[bytes, Item]:
+        """Return the bytes of an entry's file and the entry."""
+        item = self._get(item_id)
+        try:
+            data = await self._hass.async_add_executor_job((self.base / item.file).read_bytes)
+        except FileNotFoundError as err:
+            raise CollectionError("unknown_item") from err
+        return data, item
+
+    def _get(self, item_id: str) -> Item:
+        if (item := self._items.get(item_id)) is None:
+            raise CollectionError("unknown_item")
+        return item
+
+
+async def async_setup_collection(hass: HomeAssistant) -> Collection:
+    """Read the library once per run of Home Assistant and clear unfinished uploads."""
+    if (collection := hass.data.get(DATA_COLLECTION)) is not None:
+        return collection
+    collection = hass.data[DATA_COLLECTION] = Collection(hass)
+    await collection.async_load()
+    if left := await hass.async_add_executor_job(remove_partial, collection.base):
+        _LOGGER.info("Removed %s unfinished uploads from the library", left)
+    return collection
 
 
 def item_dict(item: Item) -> dict[str, object]:
-    """Return a library entry as the page reads it."""
+    """Return a library entry as the page and the upload's answer show it."""
     return {
-        "name": item.name,
+        "id": item.id,
         "title": item.title,
+        "original": item.original,
         "size": item.size,
         "added": item.added.isoformat(),
-        "media_id": media_id(item.name),
+        "by": item.by,
+        "media_id": media_id(item.file),
     }

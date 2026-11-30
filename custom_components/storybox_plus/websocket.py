@@ -7,7 +7,7 @@ the listening statistics, and changes the chapters of creative figures.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable, Coroutine
+from collections.abc import Coroutine
 from datetime import timedelta
 import logging
 import mimetypes
@@ -652,10 +652,7 @@ async def websocket_library(
         )
         tunes.extend(_tune_dict(t, coordinator) for t in coordinator.tunes or ())
     tonies.sort(key=lambda t: str(t["name"]).lower())
-    items, found = await asyncio.gather(
-        hass.async_add_executor_job(_list_collection, collection.folder(hass)),
-        fetcher.async_find(hass),
-    )
+    items, found = await asyncio.gather(_collection(hass), fetcher.async_find(hass))
     connection.send_result(
         msg["id"],
         {
@@ -791,7 +788,7 @@ async def websocket_add_chapter(
     {
         probatio.Required("type"): f"{DOMAIN}/chapters/add_from_collection",
         probatio.Required("tonie_id"): str,
-        probatio.Required("name"): str,
+        probatio.Required("item_id"): str,
     }
 )
 @async_response
@@ -804,9 +801,7 @@ async def websocket_add_from_collection(
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
     try:
-        data, item = await hass.async_add_executor_job(
-            collection.read, collection.folder(hass), msg["name"]
-        )
+        data, item = await hass.data[collection.DATA_COLLECTION].async_read(msg["item_id"])
     except collection.CollectionError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
@@ -816,7 +811,7 @@ async def websocket_add_from_collection(
         msg,
         coordinator,
         coordinator.async_add_chapter(
-            msg["tonie_id"], item.title, data, item.name, content_type(item.name)
+            msg["tonie_id"], item.title, data, item.original, content_type(item.file)
         ),
     )
 
@@ -824,26 +819,21 @@ async def websocket_add_from_collection(
 # ---------------------------------------------------------------- library
 
 
-def _list_collection(base: Path) -> list[dict[str, Any]]:
-    """Return the files of the library as the page reads them (blocking)."""
-    return [collection.item_dict(i) for i in collection.list_items(base)]
+async def _collection(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Return the files of the library as the page reads them."""
+    items = await hass.data[collection.DATA_COLLECTION].async_items()
+    return [collection.item_dict(i) for i in items]
 
 
 async def _answer_with_collection(
     hass: HomeAssistant,
     connection: ActiveConnection,
     msg: dict[str, Any],
-    change: Callable[[], object],
+    change: Coroutine[Any, Any, object],
 ) -> None:
     """Run a change to the library and answer with the library as it is then."""
-    base = collection.folder(hass)
-
-    def change_and_list() -> list[dict[str, Any]]:
-        change()
-        return _list_collection(base)
-
     try:
-        items = await hass.async_add_executor_job(change_and_list)
+        await change
     except collection.CollectionError as err:
         connection.send_error(msg["id"], err.code, err.message)
         return
@@ -851,7 +841,7 @@ async def _answer_with_collection(
         _LOGGER.warning("The library could not be changed: %s", err)
         connection.send_error(msg["id"], "collection_failed", str(err))
         return
-    connection.send_result(msg["id"], {"collection": items})
+    connection.send_result(msg["id"], {"collection": await _collection(hass)})
 
 
 _TITLE = probatio.All(str, probatio.Strip, probatio.Length(min=1, max=collection.TITLE_MAX))
@@ -871,24 +861,28 @@ async def websocket_collection_add(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Keep a file the page uploaded (through /api/file_upload) in the library."""
-    base = collection.folder(hass)
+    library = hass.data[collection.DATA_COLLECTION]
 
-    def take() -> None:
+    def stage() -> tuple[Path, str]:
         try:
             with process_uploaded_file(hass, msg["file_id"]) as path:
-                item = collection.add_file(base, path, msg.get("title") or None)
+                return collection.stage(library.base, path), path.name
         except ValueError as err:
             raise collection.CollectionError("unknown_file") from err
-        _LOGGER.info("Added %r to the library", item.name)
 
-    await _answer_with_collection(hass, connection, msg, take)
+    async def take() -> None:
+        partial, original = await hass.async_add_executor_job(stage)
+        item = await library.async_take(partial, msg.get("title") or None, original)
+        _LOGGER.info("Added %r to the library", item.title)
+
+    await _answer_with_collection(hass, connection, msg, take())
 
 
 @require_admin
 @websocket_command(
     {
         probatio.Required("type"): f"{DOMAIN}/collection/rename",
-        probatio.Required("name"): str,
+        probatio.Required("item_id"): str,
         probatio.Required("title"): _TITLE,
     }
 )
@@ -896,10 +890,10 @@ async def websocket_collection_add(
 async def websocket_collection_rename(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Give a file of the library a new title."""
-    base = collection.folder(hass)
+    """Give a file of the library a new title; its file keeps its name."""
+    library = hass.data[collection.DATA_COLLECTION]
     await _answer_with_collection(
-        hass, connection, msg, lambda: collection.rename(base, msg["name"], msg["title"])
+        hass, connection, msg, library.async_rename(msg["item_id"], msg["title"])
     )
 
 
@@ -907,7 +901,7 @@ async def websocket_collection_rename(
 @websocket_command(
     {
         probatio.Required("type"): f"{DOMAIN}/collection/remove",
-        probatio.Required("name"): str,
+        probatio.Required("item_id"): str,
     }
 )
 @async_response
@@ -915,13 +909,8 @@ async def websocket_collection_remove(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """Delete a file of the library; chapters made from it stay on their figures."""
-    base = collection.folder(hass)
-
-    def drop() -> None:
-        collection.remove(base, msg["name"])
-        _LOGGER.info("Removed %r from the library", msg["name"])
-
-    await _answer_with_collection(hass, connection, msg, drop)
+    library = hass.data[collection.DATA_COLLECTION]
+    await _answer_with_collection(hass, connection, msg, library.async_remove(msg["item_id"]))
 
 
 @websocket_command({probatio.Required("type"): f"{DOMAIN}/upload/allowed"})
@@ -931,7 +920,7 @@ def websocket_upload_allowed(
 ) -> None:
     """Tell any signed-in user whether uploading from other devices is open at all.
 
-    The upload card asks it and stays out of sight while nobody may upload.
+    The upload card asks it and says uploading is switched off while nobody may.
     """
     allowed = hass.data[upload.DATA_UPLOAD].access != upload.ACCESS_OFF
     connection.send_result(msg["id"], {"allowed": allowed})

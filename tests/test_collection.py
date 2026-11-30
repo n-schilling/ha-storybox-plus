@@ -24,64 +24,130 @@ async def _ask(client: Any, msg: dict[str, Any]) -> dict[str, Any]:
     return await client.receive_json()
 
 
+def _files(base: Path) -> list[str]:
+    folder = base / "Storybox Plus"
+    return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
+
+
 def test_folder_and_titles(hass: HomeAssistant, tmp_path: Path) -> None:
-    """The library lies in the local media; titles become safe file names."""
+    """The library lies in the local media; a title is one line of free text."""
     hass.config.media_dirs = {"local": str(tmp_path)}
     assert collection.folder(hass) == tmp_path / "Storybox Plus"
     hass.config.media_dirs = {}
     assert collection.folder(hass) == Path(hass.config.path("media")) / "Storybox Plus"
-    assert collection.clean_title("  ../Gute: Nacht?  ") == "Gute Nacht"
-    assert collection.clean_title("...") == "Audio"
-    assert len(collection.clean_title("x" * 300)) == collection.TITLE_MAX
-    # Cut by bytes on a character's border: a file name takes 255 bytes
-    wide = collection.clean_title("故事" * 100)
-    assert len(wide.encode()) <= collection.TITLE_MAX_BYTES
-    assert wide == "故事" * 33
-    assert collection.clean_title("🐻" * 60).encode().decode() == "🐻" * 50
+    assert collection.clean_title("  Gute:\n Nacht?  ") == "Gute: Nacht?"
+    assert collection.clean_title("   ") == "Audio"
+    assert len(collection.clean_title("故事" * 100)) == collection.TITLE_MAX
     assert (
-        collection.media_id("a b.mp3") == "media-source://media_source/local/Storybox Plus/a b.mp3"
+        collection.media_id("01ab.mp3")
+        == "media-source://media_source/local/Storybox Plus/01ab.mp3"
     )
 
 
-def test_files(tmp_path: Path) -> None:
-    """Files are added under their title, kept apart, renamed, read and deleted."""
+def test_stage_and_leftovers(tmp_path: Path) -> None:
+    """A file from elsewhere waits hidden in the folder; what a restart cut off goes."""
     base = tmp_path / "lib"
-    assert collection.list_items(base) == []
-    aiff = tmp_path / "Klavier.AIFF"
-    aiff.write_bytes(b"FORM")
-    assert collection.add_file(tmp_path / "aif", aiff, None).name == "Klavier.aiff"
-    source = tmp_path / "in.MP3"
-    source.write_bytes(b"one")
-    first = collection.add_file(base, source, "Lied")
-    assert first.name == "Lied.mp3"
+    source = tmp_path / "Klavier.AIFF"
+    source.write_bytes(b"FORM")
+    partial = collection.stage(base, source)
+    assert partial.parent == base
+    assert partial.name.startswith(collection.PARTIAL)
+    assert partial.suffix == ".aiff"
     assert not source.exists()
-    source.write_bytes(b"two")
-    second = collection.add_file(base, source, "Lied")
-    assert second.name == "Lied (2).mp3"
-    source.write_bytes(b"three")
-    assert collection.add_file(base, source, None).title == "in"
-    # Only audio files count; hidden ones and folders do not
-    (base / "notes.txt").write_text("x")
-    (base / "._Lied.mp3").write_bytes(b"x")
-    (base / "sub.mp3").mkdir()
-    assert [i.title for i in collection.list_items(base)] == ["in", "Lied", "Lied (2)"]
-    # Renaming to its own title keeps the name; to another one's, it is kept apart
-    assert collection.rename(base, "Lied.mp3", "Lied").name == "Lied.mp3"
-    assert collection.rename(base, "Lied.mp3", "Lied (2)").name == "Lied (2) (2).mp3"
-    data, item = collection.read(base, "in.mp3")
-    assert (data, item.name, item.title) == (b"three", "in.mp3", "in")
-    collection.remove(base, "in.mp3")
-    for name in ("in.mp3", "../in.mp3", "notes.txt", "sub.mp3"):
-        with pytest.raises(collection.CollectionError, match="unknown_item"):
-            collection.read(base, name)
     other = tmp_path / "x.txt"
     other.write_text("x")
     with pytest.raises(collection.CollectionError, match="not_audio"):
-        collection.add_file(base, other, None)
+        collection.stage(base, other)
     empty = tmp_path / "e.mp3"
     empty.write_bytes(b"")
     with pytest.raises(collection.CollectionError, match="empty_file"):
-        collection.add_file(base, empty, None)
+        collection.stage(base, empty)
+    with (
+        patch.object(collection, "FREE_MIN_BYTES", 2**62),
+        pytest.raises(collection.CollectionError, match="no_space"),
+    ):
+        collection.check_space(base, 1)
+    assert collection.remove_partial(base) == 1
+    assert collection.remove_partial(tmp_path / "nothing") == 0
+
+
+async def test_entries(hass: HomeAssistant, tmp_path: Path, hass_storage: dict[str, Any]) -> None:
+    """Files go by ID, titles may repeat, the store keeps them, and the folder is read again."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    library = collection.Collection(hass)
+    await library.async_load()
+    assert await library.async_items() == []
+
+    async def take(title: str | None, original: str) -> collection.Item:
+        source = tmp_path / original
+        source.write_bytes(b"ID3 song")
+        partial = await hass.async_add_executor_job(collection.stage, library.base, source)
+        return await library.async_take(partial, title, original, by="Oma")
+
+    first = await take("Gute Nacht", "lied.mp3")
+    second = await take("Gute Nacht", "lied.mp3")
+    third = await take(None, "Morgen.m4a")
+    assert first.id != second.id
+    assert (first.title, second.title, third.title) == ("Gute Nacht", "Gute Nacht", "Morgen")
+    assert (first.original, first.by, first.size) == ("lied.mp3", "Oma", len(b"ID3 song"))
+    assert _files(tmp_path) == sorted(i.file for i in (first, second, third))
+    titles = [i.title for i in await library.async_items()]
+    assert titles == ["Gute Nacht", "Gute Nacht", "Morgen"]
+
+    # Renaming changes only the store
+    renamed = await library.async_rename(third.id, "  Guten   Morgen ")
+    assert renamed.title == "Guten Morgen"
+    assert renamed.file == third.file
+    data, item = await library.async_read(first.id)
+    assert (data, item.title) == (b"ID3 song", "Gute Nacht")
+
+    # Kept across restarts; an entry the store cannot read is left out
+    await hass.async_block_till_done()
+    stored = hass_storage[f"{DOMAIN}.collection"]["data"]["items"]
+    hass_storage[f"{DOMAIN}.collection"]["data"]["items"] = [*stored, {"id": "broken"}]
+    again = collection.Collection(hass)
+    await again.async_load()
+    assert {i.id: i.title for i in await again.async_items()} == {
+        first.id: "Gute Nacht",
+        second.id: "Gute Nacht",
+        third.id: "Guten Morgen",
+    }
+
+    # A file put there by other means is taken in under an ID, one that is gone is dropped
+    (library.base / "Von Oma.wav").write_bytes(b"RIFF")
+    (library.base / "notes.txt").write_text("x")
+    (library.base / second.file).unlink()
+    items = {i.title: i for i in await again.async_items()}
+    assert set(items) == {"Gute Nacht", "Guten Morgen", "Von Oma"}
+    taken = items["Von Oma"]
+    assert (taken.original, taken.by, taken.suffix) == ("Von Oma.wav", None, ".wav")
+    assert not (library.base / "Von Oma.wav").exists()
+    assert (library.base / taken.file).exists()
+
+    # Deleting removes the file; an unknown ID is refused everywhere
+    await again.async_remove(first.id)
+    assert not (library.base / first.file).exists()
+    for call in (
+        again.async_read(first.id),
+        again.async_rename(first.id, "x"),
+        again.async_remove(first.id),
+    ):
+        with pytest.raises(collection.CollectionError, match="unknown_item"):
+            await call
+    # A file that vanished after the listing reads as unknown
+    (library.base / third.file).unlink()
+    with pytest.raises(collection.CollectionError, match="unknown_item"):
+        await again.async_read(third.id)
+    # A waiting file that is no audio or empty is refused and goes
+    for name, content, code in (
+        (".upload-zz.txt", b"x", "not_audio"),
+        (".upload-zy.mp3", b"", "empty_file"),
+    ):
+        waiting = library.base / name
+        waiting.write_bytes(content)
+        with pytest.raises(collection.CollectionError, match=code):
+            await again.async_take(waiting, None, "x")
+        assert not waiting.exists()
 
 
 async def test_library_commands(
@@ -105,28 +171,29 @@ async def test_library_commands(
     )
     assert added["success"], added
     (item,) = added["result"]["collection"]
-    assert item["name"] == "Schlaflied.mp3"
+    assert (item["title"], item["original"]) == ("Schlaflied", "Gute Nacht.mp3")
     assert item["size"] == len(b"ID3 lullaby")
-    assert item["media_id"].endswith("/Storybox Plus/Schlaflied.mp3")
+    assert item["media_id"].endswith(f"/Storybox Plus/{item['id']}.mp3")
     again = await _ask(client, {"type": f"{DOMAIN}/collection/add", "file_id": file_id})
     assert again["error"]["code"] == "unknown_file"
 
     renamed = await _ask(
         client,
-        {"type": f"{DOMAIN}/collection/rename", "name": "Schlaflied.mp3", "title": "Gute Nacht"},
+        {"type": f"{DOMAIN}/collection/rename", "item_id": item["id"], "title": "Gute Nacht"},
     )
-    assert [i["name"] for i in renamed["result"]["collection"]] == ["Gute Nacht.mp3"]
+    assert [i["title"] for i in renamed["result"]["collection"]] == ["Gute Nacht"]
 
     chapter = await _ask(
         client,
         {
             "type": f"{DOMAIN}/chapters/add_from_collection",
             "tonie_id": CREATIVE_ID,
-            "name": "Gute Nacht.mp3",
+            "item_id": item["id"],
         },
     )
     assert chapter["success"], chapter
     assert [c["title"] for c in chapter["result"]["chapters"]] == ["Song", "Gute Nacht"]
+    # The cloud gets the file under the name it came with
     assert cloud.s3_uploads[-1]["fields"][-1] == (
         "file",
         "Gute Nacht.mp3",
@@ -139,22 +206,22 @@ async def test_library_commands(
         {"title": "Gute Nacht", "file": "file-1", "type": "file"},
     )
     # The file stays in the library
-    assert (tmp_path / "Storybox Plus" / "Gute Nacht.mp3").exists()
+    assert _files(tmp_path) == [f"{item['id']}.mp3"]
 
     for msg, code in (
-        ({"type": f"{DOMAIN}/chapters/add_from_collection", "tonie_id": "nope", "name": "x"}, "unknown_figure"),
-        ({"type": f"{DOMAIN}/chapters/add_from_collection", "tonie_id": CREATIVE_ID, "name": "x.mp3"}, "unknown_item"),
-        ({"type": f"{DOMAIN}/collection/rename", "name": "x.mp3", "title": "y"}, "unknown_item"),
-        ({"type": f"{DOMAIN}/collection/remove", "name": "../x.mp3"}, "unknown_item"),
+        ({"type": f"{DOMAIN}/chapters/add_from_collection", "tonie_id": "nope", "item_id": "x"}, "unknown_figure"),
+        ({"type": f"{DOMAIN}/chapters/add_from_collection", "tonie_id": CREATIVE_ID, "item_id": "x"}, "unknown_item"),
+        ({"type": f"{DOMAIN}/collection/rename", "item_id": "x", "title": "y"}, "unknown_item"),
+        ({"type": f"{DOMAIN}/collection/remove", "item_id": "../x"}, "unknown_item"),
     ):  # fmt: skip
         answer = await _ask(client, msg)
         assert answer["error"]["code"] == code, msg
 
-    removed = await _ask(client, {"type": f"{DOMAIN}/collection/remove", "name": "Gute Nacht.mp3"})
+    removed = await _ask(client, {"type": f"{DOMAIN}/collection/remove", "item_id": item["id"]})
     assert removed["result"]["collection"] == []
 
     # The folder itself failing is named as such
     file_id = await _upload(hass_client, "a.mp3", b"a")
-    with patch.object(collection, "add_file", side_effect=PermissionError("read-only")):
+    with patch.object(collection, "stage", side_effect=PermissionError("read-only")):
         failed = await _ask(client, {"type": f"{DOMAIN}/collection/add", "file_id": file_id})
     assert failed["error"]["code"] == "collection_failed"

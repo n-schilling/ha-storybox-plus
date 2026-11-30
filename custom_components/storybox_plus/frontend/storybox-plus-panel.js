@@ -1024,14 +1024,14 @@ if (!customElements.get("storybox-plus-panel")) {
           this._render();
           return;
         case "collrenok":
-          this._changeCollection("rename", { name: this._coll.renaming, title: String(this._coll.title || "").trim() });
+          this._changeCollection("rename", { item_id: this._coll.renaming, title: String(this._coll.title || "").trim() });
           return;
         case "colldel":
           this._coll = { del: arg };
           this._render();
           return;
         case "colldelyes":
-          this._changeCollection("remove", { name: this._coll.del });
+          this._changeCollection("remove", { item_id: this._coll.del });
           return;
         case "collno":
           if (!this._coll.busy) this._coll = {};
@@ -2639,20 +2639,22 @@ if (!customElements.get("storybox-plus-panel")) {
       const up = this._uploads[COLLECTION];
       const busy = (!!up && !up.error) || !!c.busy;
       let body = this._progressHtml({ id: COLLECTION });
-      if (c.renaming && items.some((i) => i.name === c.renaming)) {
+      if (c.renaming && items.some((i) => i.id === c.renaming)) {
         body += `<div class="form-row">${this._formSlot("collname", [{ name: "title", label: t.collTitle, required: true, selector: { text: {} } }],
           { title: c.title }, (v) => { c.title = v.title || ""; }, { enter: "collrenok" })}` +
           `${this._btn("collrenok", t.apply, "check", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>`;
       }
       const rows = items.map((i) => {
-        if (c.del === i.name) {
+        if (c.del === i.id) {
           return `<div class="clear-ask"><ha-alert alert-type="warning">${esc(fill(t.collDelAsk, { t: i.title }))}</ha-alert>` +
             `<div class="bar-row">${this._btn("collno", t.collKeep, "check", { look: "filled", disabled: busy })}${this._btn("colldelyes", t.remove, "remove", { look: "danger", disabled: busy })}</div></div>`;
         }
-        const sub = `${this._fmt(i.size / 1048576, 1)} MB · ${new Date(i.added).toLocaleDateString(this._lang)}`;
+        // The name it came with tells two entries of the same title apart
+        const came = i.original && i.original.replace(/\.[^.]+$/, "") !== i.title ? ` · ${i.original}` : "";
+        const sub = `${this._fmt(i.size / 1048576, 1)} MB · ${new Date(i.added).toLocaleDateString(this._lang)}${came}`;
         return `<div class="item"><div class="text"><span class="headline">${esc(i.title)}</span><span class="supporting">${esc(sub)}</span></div>` +
-          `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.name)}"${busy ? " disabled" : ""}`)}` +
-          `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.name)}"${busy ? " disabled" : ""}`)}</span></div>`;
+          `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.id)}"${busy ? " disabled" : ""}`)}` +
+          `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.id)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
       return this._uploadInfo() + this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
         actions: this._btn(`upload:${COLLECTION}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
@@ -2681,7 +2683,7 @@ if (!customElements.get("storybox-plus-panel")) {
     // Renaming or deleting a file of the library; the answer is the library as it is then
     async _changeCollection(kind, msg) {
       const c = this._coll;
-      if (!this._hass || c.busy || !msg.name || (kind === "rename" && !msg.title)) return;
+      if (!this._hass || c.busy || !msg.item_id || (kind === "rename" && !msg.title)) return;
       c.busy = true;
       this._note = null;
       this._render();
@@ -2702,14 +2704,14 @@ if (!customElements.get("storybox-plus-panel")) {
       if (!items.length) return this._section(t.fromCollection, `<div class="muted">${esc(t.collEmptyAdd)}</div>`, { help: t.collAddHint });
       const picked = this._collPicked(f.id);
       const form = this._formSlot(`coll:${f.id}`, [{ name: "files", label: t.collPick, required: true,
-        selector: { select: { multiple: true, mode: "list", options: items.map((i) => ({ value: i.name, label: i.title })) } } }],
+        selector: { select: { multiple: true, mode: "list", options: items.map((i) => ({ value: i.id, label: i.title })) } } }],
       { files: picked }, (v) => { this._collPick[f.id] = v.files || []; });
       return this._section(t.fromCollection, form, { help: t.collAddHint,
         actions: this._btn(`colladd:${f.id}`, t.add, "check", { look: "filled", disabled: busy }) });
     }
 
-    _collItem(name) {
-      return (this._library?.collection || []).find((i) => i.name === name);
+    _collItem(itemId) {
+      return (this._library?.collection || []).find((i) => i.id === itemId);
     }
 
     // The files picked for a figure that are still in the library
@@ -2719,14 +2721,14 @@ if (!customElements.get("storybox-plus-panel")) {
 
     // Each file picked becomes a chapter, one after the other, as an upload does
     async _addFromCollection(id) {
-      const names = this._collPicked(id);
-      if (!names.length || !this._hass || (this._uploads[id] && !this._uploads[id].error)) return;
-      const done = await this._runSteps(id, names, (n) => this._collItem(n)?.title || n, async (name) => {
-        this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add_from_collection", tonie_id: id, name }));
+      const picked = this._collPicked(id);
+      if (!picked.length || !this._hass || (this._uploads[id] && !this._uploads[id].error)) return;
+      const done = await this._runSteps(id, picked, (n) => this._collItem(n)?.title || n, async (itemId) => {
+        this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add_from_collection", tonie_id: id, item_id: itemId }));
       });
       if (done) {
         this._collPick[id] = [];
-        this._done = { kind: "success", text: fill(this._t.collAdded, { n: this._fmt(names.length) }) };
+        this._done = { kind: "success", text: fill(this._t.collAdded, { n: this._fmt(picked.length) }) };
       }
       this._render();
     }

@@ -110,11 +110,13 @@ async def test_users(
     response = await http.post(upload.URL, data=_form(title="Gute Nacht"))
     assert response.status == 201, await response.text()
     body = await response.json()
-    assert body["name"] == "Gute Nacht.mp3"
+    assert (body["title"], body["original"]) == ("Gute Nacht", "Lied.mp3")
     assert body["size"] == len(b"ID3 song")
-    assert _files(tmp_path) == ["Gute Nacht.mp3"]
+    assert body["by"]
+    # The file goes by its ID; the title lives in the store
+    assert _files(tmp_path) == [f"{body['id']}.mp3"]
     await hass.async_block_till_done()
-    assert events[0].data["name"] == "Gute Nacht.mp3"
+    assert events[0].data["id"] == body["id"]
     assert events[0].data["by"]
 
     anonymous = await hass_client_no_auth()
@@ -138,7 +140,7 @@ async def test_local(
     hass_client_no_auth: ClientSessionGenerator,
     tmp_path: Path,
 ) -> None:
-    """Without signing in from the home network with the header; files keep their names."""
+    """Without signing in from the home network with the header; a file is titled after its name."""
     hass.config.media_dirs = {"local": str(tmp_path)}
     await hass.data[upload.DATA_UPLOAD].async_set("local")
     http = await hass_client_no_auth()
@@ -152,7 +154,16 @@ async def test_local(
 async def _local_uploads(hass: HomeAssistant, http: Any, tmp_path: Path) -> None:
     response = await http.post(upload.URL, data=_form("Morgen Lied.MP3"), headers=HEADERS)
     assert response.status == 201, await response.text()
-    assert _files(tmp_path) == ["Morgen Lied.mp3"]
+    first = await response.json()
+    assert first["title"] == "Morgen Lied"
+    kept = [f"{first['id']}.mp3"]
+    assert _files(tmp_path) == kept
+    # The same title again is a second entry of its own
+    again = await http.post(upload.URL, data=_form("Morgen Lied.mp3"), headers=HEADERS)
+    second = await again.json()
+    assert second["title"] == "Morgen Lied"
+    assert second["id"] != first["id"]
+    kept = sorted([*kept, f"{second['id']}.mp3"])
     # A form of another web page cannot send the header
     assert (await http.post(upload.URL, data=_form())).status == 403
     # Through Home Assistant Cloud never
@@ -197,7 +208,7 @@ async def _local_uploads(hass: HomeAssistant, http: Any, tmp_path: Path) -> None
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert (answer.status, (await answer.json())["code"]) == (408, "stalled")
     # Nothing half is left behind
-    assert _files(tmp_path) == ["Morgen Lied.mp3"]
+    assert _files(tmp_path) == kept
     # A folder that cannot be written answers with its own code, early or late
     with patch.object(upload.collection, "check_space", side_effect=PermissionError("ro")):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
@@ -205,10 +216,10 @@ async def _local_uploads(hass: HomeAssistant, http: Any, tmp_path: Path) -> None
     with patch.object(upload, "_open", side_effect=PermissionError("read-only")):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert (answer.status, (await answer.json())["code"]) == (500, "write_failed")
-    with patch.object(upload.collection, "add_file", side_effect=OSError("disk full")):
+    with patch.object(upload.collection, "_finish", side_effect=OSError("disk full")):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert (answer.status, (await answer.json())["code"]) == (500, "write_failed")
-    assert _files(tmp_path) == ["Morgen Lied.mp3"]
+    assert _files(tmp_path) == kept
 
 
 async def test_leftovers(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -219,6 +230,7 @@ async def test_leftovers(hass: HomeAssistant, tmp_path: Path) -> None:
     (folder / ".upload-abc.mp3").write_bytes(b"half")
     (folder / "Lied.mp3").write_bytes(b"whole")
     hass.data.pop(upload.DATA_UPLOAD, None)
+    hass.data.pop(upload.collection.DATA_COLLECTION, None)
     with patch.object(hass, "http", MagicMock()):
         await upload.async_setup_upload(hass)
     assert _files(tmp_path) == ["Lied.mp3"]

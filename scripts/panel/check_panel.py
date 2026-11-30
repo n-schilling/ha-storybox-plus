@@ -525,9 +525,9 @@ async def _library(api: Api, instance: Instance) -> dict[str, dict[str, Any]]:
 
 
 async def _collection_names(api: Api, instance: Instance) -> list[str]:
-    """The file names in the library, as the integration lists them."""
+    """The titles in the library, as the integration lists them; the files go by ID."""
     reply = await api.ws(instance.token, {"type": "storybox_plus/library"})
-    return [item["name"] for item in reply["result"]["collection"]]
+    return [item["title"] for item in reply["result"]["collection"]]
 
 
 async def _entry(api: Api, instance: Instance) -> dict[str, Any]:
@@ -1635,17 +1635,18 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             return await _collection_names(api, instance)
 
         async def kept() -> bool:
-            return await names() == ["Night song.mp3"]
+            return await names() == ["Night song"]
 
         await _until(kept, "the file in the library")
         # Renamed in its own form; Enter takes the new title
-        await page.locator(f"{PANEL} [data-act='collren:Night song.mp3']").click()
+        row = page.locator(f"{PANEL} .item", has_text="Night song")
+        await row.locator("[data-act^='collren:']").click()
         field = page.locator(f"{PANEL} .haform[data-form=collname] input")
         await field.fill("Moon song")
         await page.locator(f"{PANEL} ha-button[data-act=collrenok]").click()
 
         async def renamed() -> bool:
-            return await names() == ["Moon song.mp3"]
+            return await names() == ["Moon song"]
 
         await _until(renamed, "the new title")
         # Picked in the figure's view Add, it becomes a chapter and stays in the library
@@ -1663,13 +1664,16 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
 
         await _until(chapter, "the chapter from the library")
         await page.get_by_text("1 chapters from the library were added.").wait_for()
-        expect(await names() == ["Moon song.mp3"], "the file left the library")
+        expect(await names() == ["Moon song"], "the file left the library")
         # Deleting asks first
         await _goto(page, instance, "figures/collection", "ha-card")
-        await page.locator(f"{PANEL} [data-act='colldel:Moon song.mp3']").click()
+        moon = page.locator(f"{PANEL} .item", has_text="Moon song").locator(
+            "[data-act^='colldel:']"
+        )
+        await moon.click()
         await page.locator(f"{PANEL} ha-button[data-act=collno]").click()
-        expect(await names() == ["Moon song.mp3"], "deleted without asking")
-        await page.locator(f"{PANEL} [data-act='colldel:Moon song.mp3']").click()
+        expect(await names() == ["Moon song"], "deleted without asking")
+        await moon.click()
         await page.locator(f"{PANEL} ha-button[data-act=colldelyes]").click()
 
         async def empty() -> bool:
@@ -2721,7 +2725,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await card.locator("input.title").fill("Grandma sings")
             await card.locator("ha-button[data-act=send]").click()
             await card.get_by_text("1 files are in the library.").wait_for()
-            expect(await names() == ["Grandma sings.mp3"], str(await names()))
+            expect(await names() == ["Grandma sings"], str(await names()))
         finally:
             await user.context.close()
 
@@ -2749,7 +2753,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await access("local")
             await anonymous.locator("#send").click()
             await anonymous.get_by_text("1 Dateien sind in der Bibliothek.").wait_for()
-            expect(await names() == ["Grandma sings.mp3", "Lullaby.m4a"], str(await names()))
+            expect(await names() == ["Grandma sings", "Lullaby"], str(await names()))
             await access("off")
             response = await guest.request.get(f"{instance.base}/api/storybox_plus/upload")
             expect(response.status == 404, f"the page while off: {response.status}")

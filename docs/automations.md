@@ -197,16 +197,16 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | Command | Parameters |
 |---|---|
 | `storybox_plus/overview` | none; boxes with their live state, the version, and per account the Piper entity that speaks while none is chosen (`speech_auto`) |
-| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, `choices` (the genres, ages and languages the bought figures carry, with how many each, as `storybox_plus.suggest_figure` answers them), the bought Tunes, the library (`collection`: `name`, `title`, `size`, `added`, `media_id`), whether links can be fetched and whether a voice can speak |
+| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, `choices` (the genres, ages and languages the bought figures carry, with how many each, as `storybox_plus.suggest_figure` answers them), the bought Tunes, the library (`collection`: `id`, `title`, `original` (the name it came with), `size`, `added`, `by` (who uploaded it from another device), `media_id`), whether links can be fetched and whether a voice can speak |
 | `storybox_plus/analytics` | `days` (or none for all), `limit` |
 | `storybox_plus/chapters/arrange` | `tonie_id`, `chapters` (IDs in the new order; the rest is removed), optional `titles` (chapter ID → new name) |
 | `storybox_plus/chapters/add_text` | `tonie_id`, `text` (up to 5000 characters), optional `title` (else the first words); the account's voice speaks it |
 | `storybox_plus/chapters/add` | `tonie_id`, `file_id` (from `/api/file_upload`), optional `title` |
 | `storybox_plus/chapters/add_link` | `tonie_id`, `url`; a subscription that reports the stages |
-| `storybox_plus/chapters/add_from_collection` | `tonie_id`, `name` (a file of the library's `collection`); appends it as a chapter named after its title, the file stays |
+| `storybox_plus/chapters/add_from_collection` | `tonie_id`, `item_id` (an entry of the library's `collection`); appends it as a chapter named after its title, the file stays |
 | `storybox_plus/collection/add` | `file_id` (from `/api/file_upload`), optional `title` (else the file name); answers with the library |
-| `storybox_plus/collection/rename` | `name`, `title`; answers with the library |
-| `storybox_plus/collection/remove` | `name`; deletes the file, answers with the library |
+| `storybox_plus/collection/rename` | `item_id`, `title`; changes the title only, answers with the library |
+| `storybox_plus/collection/remove` | `item_id`; deletes the entry and its file, answers with the library |
 | `storybox_plus/upload/allowed` | none; for every signed-in user: `allowed`, whether uploading from other devices is open at all. The upload card asks it and says it is switched off while it is not |
 | `storybox_plus/collection/access` | `access` (`off`, `users` or `local`); who may upload from other devices, see [Uploading from other devices](features.md#uploading-from-other-devices) |
 | `storybox_plus/favourites/set` | `tonie_id`, optional `chapters` (positions from 0; without them the stars stay and only the mode changes), `mode` (`first`, `random`, `only`, `bedtime`, `off`, or null for the account's mode) |
@@ -238,8 +238,8 @@ For administrators only; the page uses them. Their answers serve the page and ar
 
 ### Events
 
-`storybox_plus_collection_added`: a file came into the library from another device (the upload card, the upload page or `/api/storybox_plus/upload`), with `name`, `title` and `by`.
+`storybox_plus_collection_added`: a file came into the library from another device (the upload card, the upload page or `/api/storybox_plus/upload`), with `id`, `title` and `by`.
 
 ### Stores
 
-`.storage/storybox_plus.upload` (who may upload into the library from other devices; one for the integration). `.storage/storybox_plus.<entry>.analytics` (daily sums per figure and box, per chapter, per hour), `.battery` (charges), `.chapters` (chapters learned from the boxes), `.favourites` (the stars and own mode per figure, and what each box plays of its figure), `.night` (night modes with the phase set last), `.volumes` (levels per figure and the levels to restore per box), `.notices` (the cloud's notifications passed on), `.settings` (the preferences, the figures looked at for locking, and per box the wake-up light and how the last one rang) and `.shuffle` (the figures shuffled on swap and the last figure per box), version 1 each. Deleting the entry deletes them. For all accounts together, `.storage/storybox_plus.log` keeps the log's level, its retention and until when the live channel is recorded; the lines lie in `.storage/storybox_plus_log/`, one file per day. Both go with the last account.
+`.storage/storybox_plus.collection` (the entries of the library: ID, ending, title, the name each came with, size, when and from whom). `.storage/storybox_plus.upload` (who may upload into the library from other devices; one for the integration). `.storage/storybox_plus.<entry>.analytics` (daily sums per figure and box, per chapter, per hour), `.battery` (charges), `.chapters` (chapters learned from the boxes), `.favourites` (the stars and own mode per figure, and what each box plays of its figure), `.night` (night modes with the phase set last), `.volumes` (levels per figure and the levels to restore per box), `.notices` (the cloud's notifications passed on), `.settings` (the preferences, the figures looked at for locking, and per box the wake-up light and how the last one rang) and `.shuffle` (the figures shuffled on swap and the last figure per box), version 1 each. Deleting the entry deletes them. For all accounts together, `.storage/storybox_plus.log` keeps the log's level, its retention and until when the live channel is recorded; the lines lie in `.storage/storybox_plus_log/`, one file per day. Both go with the last account.

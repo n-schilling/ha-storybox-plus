@@ -39,7 +39,6 @@ from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
 from homeassistant.util.network import is_link_local, is_private
-from homeassistant.util.ulid import ulid_hex
 
 from . import collection
 from .const import AUDIO_TYPES, DOMAIN, MEDIA_MAX_BYTES
@@ -53,7 +52,7 @@ ACCESS_LOCAL = "local"
 ACCESSES = (ACCESS_OFF, ACCESS_USERS, ACCESS_LOCAL)
 # A request without signing in must carry it; a form of another web page cannot
 HEADER = "X-Storybox-Upload"
-# Fired for every file that came in this way: name, title, by (a user's name or an address)
+# Fired for every file that came in this way: id, title, by (a user's name or an address)
 EVENT_ADDED = f"{DOMAIN}_collection_added"
 # The Supervisor's network of the apps: a proxy or tunnel app sends from there
 SUPERVISOR_NETWORK = ip_network("172.30.32.0/23")
@@ -104,10 +103,7 @@ async def async_setup_upload(hass: HomeAssistant) -> None:
         return
     settings = hass.data[DATA_UPLOAD] = UploadSettings(hass)
     await settings.async_load()
-    if left := await hass.async_add_executor_job(
-        collection.remove_partial, collection.folder(hass)
-    ):
-        _LOGGER.info("Removed %s unfinished uploads from the library", left)
+    await collection.async_setup_collection(hass)
     hass.http.register_view(UploadView())
 
 
@@ -265,9 +261,9 @@ class UploadView(HomeAssistantView):
         suffix = Path(filename).suffix.lower()
         if suffix not in AUDIO_TYPES:
             return _refuse("not_audio", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
-        base = collection.folder(hass)
+        library = hass.data[collection.DATA_COLLECTION]
         # Hidden while it arrives, so the library does not show half a file
-        partial = base / f".upload-{ulid_hex()}{suffix}"
+        partial = collection.partial_path(library.base, suffix)
         try:
             handle = await hass.async_add_executor_job(_open, partial)
         except OSError as err:
@@ -281,9 +277,7 @@ class UploadView(HomeAssistantView):
                     return _refuse("too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
                 await hass.async_add_executor_job(handle.write, chunk)
             await hass.async_add_executor_job(handle.close)
-            item = await hass.async_add_executor_job(
-                collection.add_file, base, partial, title or Path(filename).stem
-            )
+            item = await library.async_take(partial, title, filename, by)
         except collection.CollectionError as err:
             return _refuse(err.code, HTTPStatus.BAD_REQUEST)
         except OSError as err:
@@ -291,8 +285,8 @@ class UploadView(HomeAssistantView):
             return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
         finally:
             await hass.async_add_executor_job(_drop, handle, partial)
-        _LOGGER.info("%s uploaded %r into the library", by, item.name)
-        hass.bus.async_fire(EVENT_ADDED, {"name": item.name, "title": item.title, "by": by})
+        _LOGGER.info("%s uploaded %r into the library", by, item.title)
+        hass.bus.async_fire(EVENT_ADDED, {"id": item.id, "title": item.title, "by": by})
         return web.json_response(collection.item_dict(item), status=HTTPStatus.CREATED)
 
 
