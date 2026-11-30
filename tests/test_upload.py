@@ -1,0 +1,189 @@
+"""Uploading into the library from other devices: the setting, the page and the endpoint."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+from unittest.mock import MagicMock, patch
+
+import aiohttp
+from pytest_homeassistant.common import MockConfigEntry, async_capture_events
+from pytest_homeassistant.typing import ClientSessionGenerator, WebSocketGenerator
+
+from homeassistant.core import HomeAssistant
+
+from custom_components.storybox_plus import upload
+from custom_components.storybox_plus.const import DOMAIN
+
+from .conftest import FakeCloud, PushChannels
+
+HEADERS = {upload.HEADER: "1"}
+
+
+async def _ask(client: Any, msg: dict[str, Any]) -> dict[str, Any]:
+    await client.send_json_auto_id(msg)
+    return await client.receive_json()
+
+
+def _form(name: str = "Lied.mp3", content: bytes = b"ID3 song", title: str | None = None) -> Any:
+    data = aiohttp.FormData(quote_fields=False)
+    if title is not None:
+        data.add_field("title", title)
+    data.add_field("file", content, filename=name, content_type="audio/mpeg")
+    return data
+
+
+def _files(base: Path) -> list[str]:
+    folder = base / "Storybox Plus"
+    return sorted(p.name for p in folder.iterdir()) if folder.exists() else []
+
+
+async def test_access_setting(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_storage: dict[str, Any],
+) -> None:
+    """Uploading starts off; the page switches it, and it is kept across restarts."""
+    client = await hass_ws_client(hass)
+    library = await _ask(client, {"type": f"{DOMAIN}/library"})
+    assert library["result"]["upload_access"] == "off"
+    answer = await _ask(client, {"type": f"{DOMAIN}/collection/access", "access": "local"})
+    assert answer["result"] == {"upload_access": "local"}
+    wrong = await _ask(client, {"type": f"{DOMAIN}/collection/access", "access": "all"})
+    assert not wrong["success"]
+    await hass.async_block_till_done()
+    settings = upload.UploadSettings(hass)
+    await settings.async_load()
+    assert settings.access == "local"
+    hass_storage[f"{DOMAIN}.upload"] = {"version": 1, "data": {"access": "everybody"}}
+    settings = upload.UploadSettings(hass)
+    await settings.async_load()
+    assert settings.access == "off"
+
+
+async def test_off(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+    tmp_path: Path,
+) -> None:
+    """Switched off, there is neither page nor endpoint, not even for a user."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    http = await hass_client()
+    assert (await http.get(upload.URL)).status == 404
+    response = await http.post(upload.URL, data=_form())
+    assert response.status == 404
+    assert (await response.json())["code"] == "off"
+    assert _files(tmp_path) == []
+
+
+async def test_users(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_client: ClientSessionGenerator,
+    hass_client_no_auth: ClientSessionGenerator,
+    tmp_path: Path,
+) -> None:
+    """Every signed-in user uploads; nobody without signing in, even from the home network."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    await hass.data[upload.DATA_UPLOAD].async_set("users")
+    events = async_capture_events(hass, upload.EVENT_ADDED)
+    http = await hass_client()
+    response = await http.post(upload.URL, data=_form(title="Gute Nacht"))
+    assert response.status == 201, await response.text()
+    body = await response.json()
+    assert body["name"] == "Gute Nacht.mp3"
+    assert body["size"] == len(b"ID3 song")
+    assert _files(tmp_path) == ["Gute Nacht.mp3"]
+    await hass.async_block_till_done()
+    assert events[0].data["name"] == "Gute Nacht.mp3"
+    assert events[0].data["by"]
+
+    anonymous = await hass_client_no_auth()
+    refused = await anonymous.post(upload.URL, data=_form(), headers=HEADERS)
+    assert refused.status == 403
+    assert (await refused.json())["code"] == "not_allowed"
+    # The page itself is there, and tells why on posting
+    page = await anonymous.get(upload.URL)
+    assert page.status == 200
+    assert "X-Storybox-Upload" in await page.text()
+    assert "frame-ancestors" in page.headers["Content-Security-Policy"]
+
+
+async def test_local(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_client_no_auth: ClientSessionGenerator,
+    tmp_path: Path,
+) -> None:
+    """Without signing in from the home network with the header; files keep their names."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    await hass.data[upload.DATA_UPLOAD].async_set("local")
+    http = await hass_client_no_auth()
+    response = await http.post(upload.URL, data=_form("Morgen Lied.MP3"), headers=HEADERS)
+    assert response.status == 201, await response.text()
+    assert _files(tmp_path) == ["Morgen Lied.mp3"]
+    # A form of another web page cannot send the header
+    assert (await http.post(upload.URL, data=_form())).status == 403
+    # Through Home Assistant Cloud never
+    with patch.object(upload, "is_cloud_connection", return_value=True):
+        assert (await http.post(upload.URL, data=_form(), headers=HEADERS)).status == 403
+
+    for form, status, code in (
+        (_form("notes.txt"), 415, "not_audio"),
+        (_form("leer.mp3", b""), 400, "empty_file"),
+    ):
+        answer = await http.post(upload.URL, data=form, headers=HEADERS)
+        assert answer.status == status
+        assert (await answer.json())["code"] == code
+    no_file = aiohttp.FormData()
+    no_file.add_field("title", "x")
+    answer = await http.post(upload.URL, data=no_file, headers=HEADERS)
+    assert (await answer.json())["code"] == "no_file"
+    answer = await http.post(upload.URL, data=b"plain", headers=HEADERS)
+    assert (await answer.json())["code"] == "no_file"
+    with patch.object(upload, "MAX_BYTES", 4):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert answer.status == 413
+    # Nothing half is left behind
+    assert _files(tmp_path) == ["Morgen Lied.mp3"]
+    # A folder that cannot be written answers with its own code, also when it fails late
+    with patch.object(upload, "_open", side_effect=PermissionError("read-only")):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (500, "write_failed")
+    with patch.object(upload.collection, "add_file", side_effect=OSError("disk full")):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (500, "write_failed")
+    assert _files(tmp_path) == ["Morgen Lied.mp3"]
+
+
+def test_who(hass: HomeAssistant) -> None:
+    """Without signing in only an address of the home network counts."""
+
+    def request(remote: str | None) -> Any:
+        req = MagicMock()
+        req.get.return_value = None
+        req.headers = HEADERS
+        req.remote = remote
+        return req
+
+    assert upload.who(hass, request("192.168.1.20"), "local") == "192.168.1.20"
+    assert upload.who(hass, request("fd00::5"), "local") == "fd00::5"
+    assert upload.who(hass, request("8.8.8.8"), "local") is None
+    assert upload.who(hass, request(None), "local") is None
+    assert upload.who(hass, request("192.168.1.20"), "users") is None
+    user = MagicMock(is_active=True, name="x")
+    user.name = "Oma"
+    signed_in = request("8.8.8.8")
+    signed_in.get.return_value = user
+    assert upload.who(hass, signed_in, "users") == "Oma"
+    assert upload.who(hass, signed_in, "off") is None

@@ -9,6 +9,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - A library of your own audio files: **Figures → Library** keeps files in Home Assistant's media, in the folder `Storybox Plus`, where they can be renamed and deleted. In the view **Add** of a creative figure, **From the library** puts one or more of them on the figure as chapters, as often as you like; the files stay in the library. Files put into that folder by other means, such as the media browser, show in the library too, and the action `add_chapter` picks them with the media selector.
+- Uploading into the library from other devices, switched off until set under **Figures → Library**: either every user of Home Assistant may upload (through the new dashboard card **Storybox Plus · Library upload**, or with an access token at `/api/storybox_plus/upload`), or also anybody without signing in from an address of the home network, never through Home Assistant Cloud, with a small upload page at the same address. Uploads land in the library only and fire the event `storybox_plus_collection_added`; nothing reaches a figure until it is added on the page.
 
 ## [2.4.0] - 2026-11-30
 

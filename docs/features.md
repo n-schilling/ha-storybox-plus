@@ -94,6 +94,21 @@ The library keeps your own audio files in Home Assistant, ready to go onto creat
 
 In the view **Add** of a creative figure, **From the library** picks one or more files, which become chapters named after their titles in the order picked. Each goes to the cloud as an upload from the computer does, while the file stays in the library for the next figure. The action `add_chapter` reaches the same files through the media selector (`media-source://media_source/local/Storybox Plus/<file>`).
 
+### Uploading from other devices
+
+Other devices can put files into the library, never onto a figure: what comes in this way waits in the library until somebody adds it on the page. Who may is one setting under **Figures → Library**, off until changed:
+
+- **Nobody**: only the page itself, for administrators.
+- **Every user of Home Assistant**: signed in as anywhere else. Users without administrator rights upload through the dashboard card **Storybox Plus · Library upload** (`custom:storybox-plus-upload-card`, option `title`); scripts and devices post to `/api/storybox_plus/upload` with a long-lived access token.
+- **Also without signing in, from the home network**: additionally anybody whose address is private, loopback or link-local and who does not come through Home Assistant Cloud. The same address then opens a small upload page in the browser, for phones, tablets and computers without a Home Assistant account. A request without signing in must carry the header `X-Storybox-Upload`, which a form on a foreign web page cannot send. Behind a reverse proxy, Home Assistant must know the proxy (`trusted_proxies`), or every request through it counts as the proxy's own address.
+
+A post is `multipart/form-data` with the field `file` and, before it, an optional `title`; one file per request, at most 200 MB, audio endings only. The answer is the new entry as JSON (status 201), or a `code`: `off`, `not_allowed`, `not_audio`, `too_large`, `empty_file`, `no_file` or `write_failed` (the folder cannot be written). Every file taken fires the event `storybox_plus_collection_added` with `name`, `title` and `by` (the user's name or the address), for example to announce it:
+
+```bash
+curl -H "Authorization: Bearer <token>" -F "title=Gute Nacht" -F "file=@lied.mp3" \
+  http://homeassistant.local:8123/api/storybox_plus/upload
+```
+
 ## Volume per figure
 
 Every figure can carry a volume level of its own (1 to 12, the box's steps), set on its page entry. When it is placed on a Toniebox 2, the integration remembers the level the box had and sets the figure's; taken off or replaced, the box gets the remembered level back exactly, whatever was turned at the box in between. A figure placed right after another one with a level starts from the level before that one, so a chain of figures never drifts. A level changed while the figure stands on a box applies at once.

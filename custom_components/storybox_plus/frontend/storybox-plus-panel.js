@@ -2610,7 +2610,32 @@ if (!customElements.get("storybox-plus-panel")) {
           `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.name)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
       return this._section(t.collTitleList, body + rows, { cls: "list", help: t.collHelp,
-        actions: this._btn("collup", t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
+        actions: this._btn("collup", t.uploadFiles, "upload", { look: "filled", disabled: busy }) }) + this._uploadAccess();
+    }
+
+    // Who may upload into the library from other devices, and where
+    _uploadAccess() {
+      const t = this._t;
+      const access = this._library.upload_access || "off";
+      let body = this._formSlot("uploadaccess", [{ name: "access", label: t.upAccess, required: true,
+        selector: { select: { mode: "dropdown", options: ["off", "users", "local"].map((v) => ({ value: v, label: t[`upAccess_${v}`] })) } } }],
+      { access }, (v) => { if (v.access && v.access !== this._library.upload_access) this._setUploadAccess(v.access); });
+      if (access !== "off") {
+        const url = `${location.origin}/api/storybox_plus/upload`;
+        body += `<div class="muted">${esc(t[`upWhere_${access}`])} <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></div>`;
+      }
+      return this._section(t.upAccessTitle, body, { help: t.upAccessHelp });
+    }
+
+    async _setUploadAccess(access) {
+      if (!this._hass) return;
+      this._note = null;
+      try {
+        this._library.upload_access = (await this._hass.callWS({ type: "storybox_plus/collection/access", access })).upload_access;
+      } catch (err) {
+        this._note = this._error(err);
+      }
+      this._render();
     }
 
     // Renaming or deleting a file of the library; the answer is the library as it is then

@@ -10,7 +10,7 @@
 // fewer rows in a sections view it draws itself large, then medium, then small,
 // and keeps the first that fits.
 const {
-  STYLE, BoxView, textsFor, esc,
+  STYLE, BoxView, textsFor, esc, fill,
 } = await import(new URL(`./storybox-plus-common.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 const CARD = "storybox-plus-card";
@@ -623,6 +623,154 @@ if (!customElements.get(CARD)) {
       description: t.cardDescription,
       preview: true,
       documentationURL: "https://github.com/n-schilling/ha-storybox-plus/blob/main/docs/page-and-card.md#dashboard-card",
+    });
+  }
+}
+
+// The card that puts audio files into the library, for every user of Home Assistant.
+// It posts each file to the integration's upload endpoint, signed in as the user;
+// whether users may, the setting on the page decides (Figures → Library).
+const UPLOAD_CARD = "storybox-plus-upload-card";
+const UPLOAD_URL = `/api/${DOMAIN}/upload`;
+const UPLOAD_STYLE = `
+  :host { display: block; }
+  .card-content { display: flex; flex-direction: column; gap: 12px; }
+  .intro { color: var(--secondary-text-color); margin: 0; }
+  input[type=file] { display: none; }
+  .title { font: inherit; padding: 10px 12px; border: 1px solid var(--divider-color); border-radius: var(--ha-border-radius-md, 8px);
+    background: transparent; color: var(--primary-text-color); }
+  .title:disabled { opacity: 0.5; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .picked { color: var(--secondary-text-color); overflow-wrap: anywhere; }
+`;
+
+if (!customElements.get(UPLOAD_CARD)) {
+  class StoryboxPlusUploadCard extends HTMLElement {
+    static getStubConfig() {
+      return {};
+    }
+
+    static getConfigForm() {
+      return {
+        schema: [{ name: "title", selector: { text: {} } }],
+        computeLabel: () => texts(language).cardTitle,
+      };
+    }
+
+    setConfig(config) {
+      this._config = config || {};
+      this._render();
+    }
+
+    set hass(hass) {
+      const first = !this._hass;
+      this._hass = hass;
+      if (first || this._lang !== hass.language) {
+        this._lang = hass.language;
+        language = hass.language || "en";
+        this._render();
+      }
+    }
+
+    getCardSize() {
+      return 4;
+    }
+
+    getGridOptions() {
+      return { columns: 6, min_columns: 4, rows: "auto" };
+    }
+
+    get _t() {
+      return texts(this._lang, () => this._render());
+    }
+
+    _render() {
+      if (!this._hass || !this._config) return;
+      if (!this.shadowRoot) {
+        this.attachShadow({ mode: "open" });
+        this.shadowRoot.addEventListener("click", (e) => this._click(e));
+        this.shadowRoot.addEventListener("change", (e) => {
+          if (e.target.id === "file") this._picked();
+        });
+      }
+      const t = this._t;
+      const s = this._state || (this._state = { files: [], busy: false, line: null });
+      const n = s.files.length;
+      const picked = n === 1 ? s.files[0].name : n ? fill(t.upPicked, { n: String(n) }) : "";
+      const line = s.line ? `<ha-alert alert-type="${s.line.kind}">${esc(s.line.text)}</ha-alert>` : "";
+      this.shadowRoot.innerHTML = `<style>${UPLOAD_STYLE}</style><ha-card header="${esc(this._config.title || t.upCardTitle)}">` +
+        `<div class="card-content"><p class="intro">${esc(t.upIntro)}</p>` +
+        `<input id="file" type="file" multiple accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.opus,.wav,.flac,.wma">` +
+        `<div class="row"><ha-button appearance="plain" data-act="pick"${s.busy ? " disabled" : ""}>${esc(t.upPick)}</ha-button><span class="picked">${esc(picked)}</span></div>` +
+        `<input class="title" id="title" type="text" maxlength="120" placeholder="${esc(t.upTitleField)}" aria-label="${esc(t.upTitleField)}"` +
+        `${n > 1 || s.busy ? " disabled" : ""} value="${esc(s.title || "")}">` +
+        `<div class="row"><ha-button data-act="send"${!n || s.busy ? " disabled" : ""}>${esc(t.upSend)}</ha-button></div>${line}</div></ha-card>`;
+      this.shadowRoot.getElementById("title").addEventListener("input", (e) => { s.title = e.target.value; });
+    }
+
+    _picked() {
+      const input = this.shadowRoot.getElementById("file");
+      this._state.files = [...input.files];
+      this._state.line = null;
+      this._render();
+    }
+
+    _click(e) {
+      const act = e.target.closest?.("[data-act]")?.dataset.act;
+      if (act === "pick") this.shadowRoot.getElementById("file").click();
+      else if (act === "send") this._send();
+    }
+
+    async _send() {
+      const s = this._state;
+      const t = this._t;
+      if (!s.files.length || s.busy) return;
+      s.busy = true;
+      let done = 0;
+      for (const [i, file] of s.files.entries()) {
+        s.line = { kind: "info", text: fill(t.upBusy, { name: file.name, i: String(i + 1), n: String(s.files.length) }) };
+        this._render();
+        const form = new FormData();
+        if (s.files.length === 1 && (s.title || "").trim()) form.append("title", s.title.trim());
+        form.append("file", file);
+        let code;
+        let resp = null;
+        try {
+          resp = await this._hass.fetchWithAuth(UPLOAD_URL, { method: "POST", body: form });
+        } catch {
+          code = "network";
+        }
+        if (resp?.ok) {
+          done += 1;
+          continue;
+        }
+        if (resp) {
+          // Our answers carry a code; a proxy's or a server error's page does not
+          const body = await resp.json().catch(() => null);
+          code = typeof body?.code === "string" ? body.code : resp.status === 413 ? "too_large" : `HTTP ${resp.status}`;
+        }
+        const key = { network: "upNetwork", not_allowed: "upNotAllowed", off: "upOff", not_audio: "upNotAudio", too_large: "upTooLarge" }[code] || "upOther";
+        s.line = { kind: "error", text: fill(t[key], { name: file.name, e: code.slice(0, 40) }) };
+        s.files = s.files.slice(i);
+        s.busy = false;
+        this._render();
+        return;
+      }
+      this._state = { files: [], busy: false, line: { kind: "success", text: fill(t.upDone, { n: String(done) }) } };
+      this._render();
+    }
+  }
+
+  customElements.define(UPLOAD_CARD, StoryboxPlusUploadCard);
+  window.customCards = window.customCards || [];
+  if (!window.customCards.some((card) => card.type === UPLOAD_CARD)) {
+    const t = texts(document.querySelector("home-assistant")?.hass?.language);
+    window.customCards.push({
+      type: UPLOAD_CARD,
+      name: `Storybox Plus · ${t.upCardName}`,
+      description: t.upCardDescription,
+      preview: false,
+      documentationURL: "https://github.com/n-schilling/ha-storybox-plus/blob/main/docs/page-and-card.md#upload-card",
     });
   }
 }

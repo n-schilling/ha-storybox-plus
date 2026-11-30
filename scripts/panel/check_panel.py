@@ -2637,6 +2637,92 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await user.context.close()
 
     await checks.run("the dashboard card for a user without administrator rights", dashboard_card)
+
+    async def upload_elsewhere() -> None:
+        # Uploading from other devices: off at first, then for users through their card,
+        # then without signing in through the page of the home network
+        async def names() -> list[str]:
+            lib = await api.ws(instance.token, {"type": "storybox_plus/library"})
+            return [i["name"] for i in lib["result"]["collection"]]
+
+        async def access(value: str) -> None:
+            set_to = await api.ws(
+                instance.token, {"type": "storybox_plus/collection/access", "access": value}
+            )
+            expect(set_to["success"], str(set_to))
+
+        await _goto(page, instance, "figures/collection", "ha-card")
+        sheet = page.locator(f"{PANEL} #sheet")
+        expect("Uploading from other devices" in await sheet.inner_text(), "no setting")
+        expect(
+            await page.locator(f"{PANEL} a[href$='/api/storybox_plus/upload']").count() == 0,
+            "an address while off",
+        )
+        await access("users")
+        await _goto(page, instance, "figures/collection", "ha-card")
+        await page.locator(f"{PANEL} a[href$='/api/storybox_plus/upload']").wait_for()
+
+        saved = await api.ws(
+            instance.token,
+            {
+                "type": "lovelace/config/save",
+                "url_path": "storybox-test",
+                "config": {
+                    "views": [
+                        {
+                            "title": "Upload",
+                            "path": "upload",
+                            "cards": [{"type": "custom:storybox-plus-upload-card"}],
+                        }
+                    ]
+                },
+            },
+        )
+        expect(saved["success"], str(saved))
+        user = await _open(browser, instance, USER, path="/storybox-test/upload")
+        try:
+            card = user.locator("storybox-plus-upload-card ha-card")
+            await card.wait_for(timeout=90000)
+            async with user.expect_file_chooser() as chooser:
+                await card.locator("ha-button[data-act=pick]").click()
+            await (await chooser.value).set_files(
+                {"name": "From grandma.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3" + bytes(64)}
+            )
+            await card.locator("input.title").fill("Grandma sings")
+            await card.locator("ha-button[data-act=send]").click()
+            await card.get_by_text("1 files are in the library.").wait_for()
+            expect(await names() == ["Grandma sings.mp3"], str(await names()))
+        finally:
+            await user.context.close()
+
+        # Without signing in: refused while only users may, taken once the home network may
+        guest = await browser.new_context(locale="de-DE")
+        try:
+            anonymous = await guest.new_page()
+            await anonymous.goto(f"{instance.base}/api/storybox_plus/upload")
+            # How scripts and devices upload, with this very address
+            await anonymous.get_by_text("Für Skripte und Geräte").click()
+            example = await anonymous.locator("#apiLocal").inner_text()
+            expect(f"{instance.base}/api/storybox_plus/upload" in example, example)
+            await anonymous.locator("#file").set_input_files(
+                {"name": "Lullaby.m4a", "mimeType": "audio/mp4", "buffer": b"m4a" + bytes(64)}
+            )
+            await anonymous.locator("#send").click()
+            await anonymous.get_by_text("nur für angemeldete Benutzer").wait_for()
+            await access("local")
+            await anonymous.locator("#send").click()
+            await anonymous.get_by_text("1 Dateien sind in der Bibliothek.").wait_for()
+            expect(await names() == ["Grandma sings.mp3", "Lullaby.m4a"], str(await names()))
+            await access("off")
+            response = await guest.request.get(f"{instance.base}/api/storybox_plus/upload")
+            expect(response.status == 404, f"the page while off: {response.status}")
+        finally:
+            await guest.close()
+
+    await checks.run(
+        "uploading from other devices: off, the users' card, the page of the home network",
+        upload_elsewhere,
+    )
     await page.context.close()
 
     async def phone_dark() -> None:

@@ -1,0 +1,221 @@
+"""Uploading into the library from other devices: a page and an endpoint outside the panel.
+
+Who may upload is one setting for the whole integration, kept in its own store:
+
+- ``off`` (the default): nobody; the panel keeps its own way in.
+- ``users``: every user of Home Assistant, signed in as anywhere else (the
+  dashboard card through the frontend, scripts and devices with a long-lived
+  access token).
+- ``local``: also without signing in, from an address of the home network
+  (private, loopback or link-local) that did not come through Home Assistant
+  Cloud. A request without signing in must carry the header
+  ``X-Storybox-Upload``, which a form of a foreign web page cannot send.
+
+An upload only ever lands in the library; nothing reaches a figure until
+somebody adds it on the page.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from http import HTTPStatus
+from ipaddress import ip_address
+import logging
+from pathlib import Path
+from typing import Any
+
+from aiohttp import BodyPartReader, web
+
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
+from homeassistant.components.http.const import KEY_HASS_USER
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.network import is_cloud_connection
+from homeassistant.helpers.storage import Store
+from homeassistant.util.hass_dict import HassKey
+from homeassistant.util.network import is_local
+from homeassistant.util.ulid import ulid_hex
+
+from . import collection
+from .const import AUDIO_TYPES, DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+URL = f"/api/{DOMAIN}/upload"
+ACCESS_OFF = "off"
+ACCESS_USERS = "users"
+ACCESS_LOCAL = "local"
+ACCESSES = (ACCESS_OFF, ACCESS_USERS, ACCESS_LOCAL)
+# A request without signing in must carry it; a form of another web page cannot
+HEADER = "X-Storybox-Upload"
+# The largest file taken, as the action add_chapter takes from a media source
+MAX_BYTES = 200 * 1024 * 1024
+# Fired for every file that came in this way: name, title, by (a user's name or an address)
+EVENT_ADDED = f"{DOMAIN}_collection_added"
+PAGE = Path(__file__).parent / "pages" / "upload.html"
+
+DATA_UPLOAD: HassKey[UploadSettings] = HassKey(f"{DOMAIN}_upload")
+
+
+class UploadSettings:
+    """Who may upload; kept across restarts."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Start with uploading off."""
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.upload")
+        self.access = ACCESS_OFF
+
+    async def async_load(self) -> None:
+        """Read the setting; an unknown value counts as off."""
+        data = await self._store.async_load() or {}
+        access = data.get("access")
+        self.access = access if access in ACCESSES else ACCESS_OFF
+
+    async def async_set(self, access: str) -> None:
+        """Change who may upload."""
+        if access not in ACCESSES:
+            raise ValueError(access)
+        if access != self.access:
+            _LOGGER.info("Uploading into the library from other devices: %s", access)
+        self.access = access
+        await self._store.async_save({"access": access})
+
+
+async def async_setup_upload(hass: HomeAssistant) -> None:
+    """Load the setting and register the page and endpoint, once per run of Home Assistant."""
+    if DATA_UPLOAD in hass.data:
+        return
+    settings = hass.data[DATA_UPLOAD] = UploadSettings(hass)
+    await settings.async_load()
+    hass.http.register_view(UploadView())
+
+
+def who(hass: HomeAssistant, request: web.Request, access: str) -> str | None:
+    """Name who uploads (a user, or an address of the home network), or None if not allowed."""
+    if access == ACCESS_OFF:
+        return None
+    user = request.get(KEY_HASS_USER)
+    if user is not None and user.is_active:
+        return str(user.name or user.id)
+    if access != ACCESS_LOCAL or HEADER not in request.headers or is_cloud_connection(hass):
+        return None
+    try:
+        address = ip_address(request.remote or "")
+    except ValueError:
+        return None
+    return str(address) if is_local(address) else None
+
+
+def _refuse(code: str, status: HTTPStatus) -> web.Response:
+    return web.json_response({"code": code}, status=status)
+
+
+class UploadView(HomeAssistantView):
+    """The upload page and the endpoint it posts to.
+
+    Signing in is checked here, not by Home Assistant: without it the request
+    would never reach the check for the home network.
+    """
+
+    url = URL
+    name = f"api:{DOMAIN}:upload"
+    requires_auth = False
+
+    def __init__(self) -> None:
+        """One upload at a time."""
+        self._lock = asyncio.Lock()
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """Serve the page, unless uploading is off."""
+        hass = request.app[KEY_HASS]
+        if hass.data[DATA_UPLOAD].access == ACCESS_OFF:
+            return web.Response(status=HTTPStatus.NOT_FOUND)
+        html = await hass.async_add_executor_job(PAGE.read_text, "utf-8")
+        return web.Response(
+            text=html,
+            content_type="text/html",
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": "default-src 'none'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; connect-src 'self'; form-action 'none'; "
+                "frame-ancestors 'self'",
+            },
+        )
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Take one audio file (field ``file``, optionally ``title`` before it) into the library."""
+        hass = request.app[KEY_HASS]
+        access = hass.data[DATA_UPLOAD].access
+        if access == ACCESS_OFF:
+            return _refuse("off", HTTPStatus.NOT_FOUND)
+        if (by := who(hass, request, access)) is None:
+            _LOGGER.warning("An upload into the library from %s was refused", request.remote)
+            return _refuse("not_allowed", HTTPStatus.FORBIDDEN)
+        async with self._lock:
+            return await self._take(hass, request, by)
+
+    async def _take(self, hass: HomeAssistant, request: web.Request, by: str) -> web.Response:
+        try:
+            reader = await request.multipart()
+        except AssertionError, ValueError, KeyError:
+            return _refuse("no_file", HTTPStatus.BAD_REQUEST)
+        title: str | None = None
+        while (part := await reader.next()) is not None:
+            if not isinstance(part, BodyPartReader):
+                continue
+            if part.name == "title":
+                title = (await part.text()).strip()[: collection.TITLE_MAX] or None
+            elif part.name == "file" and part.filename:
+                return await self._receive(hass, part, part.filename, title, by)
+        return _refuse("no_file", HTTPStatus.BAD_REQUEST)
+
+    async def _receive(
+        self,
+        hass: HomeAssistant,
+        part: BodyPartReader,
+        filename: str,
+        title: str | None,
+        by: str,
+    ) -> web.Response:
+        suffix = Path(filename).suffix.lower()
+        if suffix not in AUDIO_TYPES:
+            return _refuse("not_audio", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
+        base = collection.folder(hass)
+        # Hidden while it arrives, so the library does not show half a file
+        partial = base / f".upload-{ulid_hex()}{suffix}"
+        try:
+            handle = await hass.async_add_executor_job(_open, partial)
+        except OSError as err:
+            _LOGGER.warning("The library folder cannot be written: %s", err)
+            return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
+        size = 0
+        try:
+            while chunk := await part.read_chunk(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_BYTES:
+                    return _refuse("too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+                await hass.async_add_executor_job(handle.write, chunk)
+            await hass.async_add_executor_job(handle.close)
+            item = await hass.async_add_executor_job(
+                collection.add_file, base, partial, title or Path(filename).stem
+            )
+        except collection.CollectionError as err:
+            return _refuse(err.code, HTTPStatus.BAD_REQUEST)
+        except OSError as err:
+            _LOGGER.warning("An upload into the library could not be written: %s", err)
+            return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
+        finally:
+            await hass.async_add_executor_job(_drop, handle, partial)
+        _LOGGER.info("%s uploaded %r into the library", by, item.name)
+        hass.bus.async_fire(EVENT_ADDED, {"name": item.name, "title": item.title, "by": by})
+        return web.json_response(collection.item_dict(item), status=HTTPStatus.CREATED)
+
+
+def _open(path: Path) -> Any:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path.open("wb")
+
+
+def _drop(handle: Any, path: Path) -> None:
+    """Close the file and remove what is left of it: nothing, once it went into the library."""
+    handle.close()
+    path.unlink(missing_ok=True)

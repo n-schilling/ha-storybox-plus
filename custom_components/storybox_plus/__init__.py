@@ -39,6 +39,7 @@ from .notices import CloudNotices
 from .preferences import Preferences
 from .services import async_setup_services
 from .shuffle import ShuffleOnSwap
+from .upload import async_setup_upload
 from .volumes import FigureVolumes
 from .websocket import async_register_websocket
 
@@ -57,6 +58,7 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the actions for automations, whether an account is loaded or not."""
     async_setup_services(hass)
+    await async_setup_upload(hass)
     return True
 
 

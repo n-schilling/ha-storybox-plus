@@ -174,4 +174,7 @@ def test_card_has_a_field_and_a_text_for_every_option() -> None:
         assert shared.count(f'{key}: "') == 2, key
     # Works without any configuration, and is offered once
     assert re.search(r"static getStubConfig\(\) \{\s*return \{\};", card)
-    assert card.count("window.customCards.push(") == 1
+    # Offered once each: the card of the boxes and the one that uploads into the library
+    assert card.count("window.customCards.push(") == 2
+    for key in ("upCardName", "upCardDescription", "upCardTitle", "upIntro", "upPick", "upSend"):
+        assert shared.count(f'{key}: "') == 2, key

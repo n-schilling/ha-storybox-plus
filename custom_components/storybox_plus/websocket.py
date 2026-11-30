@@ -31,7 +31,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from . import bedtime, collection, fetcher, speech
+from . import bedtime, collection, fetcher, speech, upload
 from .cloud import (
     ALARM_TONES,
     SLEEP_TIMER_MAX_MINUTES,
@@ -112,6 +112,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_collection_add)
     async_register_command(hass, websocket_collection_rename)
     async_register_command(hass, websocket_collection_remove)
+    async_register_command(hass, websocket_upload_access)
     async_register_command(hass, websocket_refresh_figure)
     async_register_command(hass, websocket_set_favourites)
     async_register_command(hass, websocket_star)
@@ -649,6 +650,8 @@ async def websocket_library(
             "choices": choices(owned),
             "tunes": tunes,
             "collection": await _collection(hass),
+            # Who may upload into the library from other devices
+            "upload_access": hass.data[upload.DATA_UPLOAD].access,
             # The page offers links only while the Media Fetcher app is there,
             # chapters from text only while the voice of an account can speak
             "fetcher": await fetcher.async_find(hass) is not None,
@@ -895,6 +898,23 @@ async def websocket_collection_remove(
         _LOGGER.info("Removed %r from the library", msg["name"])
 
     await _answer_with_collection(hass, connection, msg, drop)
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/collection/access",
+        probatio.Required("access"): probatio.In(upload.ACCESSES),
+    }
+)
+@async_response
+async def websocket_upload_access(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set who may upload into the library from other devices: off, users or local."""
+    settings = hass.data[upload.DATA_UPLOAD]
+    await settings.async_set(msg["access"])
+    connection.send_result(msg["id"], {"upload_access": settings.access})
 
 
 @require_admin
