@@ -45,7 +45,7 @@ class FigureVolumes:
             self._levels = {
                 str(k): min(v, VOLUME_LEVELS)
                 for k, v in levels.items()
-                if isinstance(v, int) and _valid(min(v, VOLUME_LEVELS)) and v <= VOLUME_LEVELS + 1
+                if isinstance(v, int) and 1 <= v <= VOLUME_LEVELS + 1
             }
         raised = raw.get("boxes")
         if isinstance(raised, dict):
@@ -104,7 +104,3 @@ class FigureVolumes:
             "tonies": dict(self._levels),
             "boxes": {k: {"tonie": t, "previous": p} for k, (t, p) in self._raised.items()},
         }
-
-
-def _valid(level: int) -> bool:
-    return 1 <= level <= VOLUME_LEVELS

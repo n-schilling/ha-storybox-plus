@@ -287,10 +287,11 @@ class PushClient:
             # One message that cannot be handled must not cost the channel
             try:
                 if (sink := self._capture) is not None:
-                    parts = str(message.topic).split("/", 3)
+                    topic = str(message.topic)
+                    parts = topic.split("/", 3)
                     payload = message.payload
                     mac = parts[2] if len(parts) > 2 else ""
-                    subtopic = parts[3] if len(parts) > 3 else str(message.topic)
+                    subtopic = parts[3] if len(parts) > 3 else topic
                     raw = bytes(payload) if isinstance(payload, bytes | bytearray) else b""
                     sink(mac, subtopic, raw, self._own(mac, subtopic, raw))
                 event = self._parse(str(message.topic), message.payload)

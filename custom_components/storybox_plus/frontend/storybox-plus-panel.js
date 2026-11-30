@@ -17,7 +17,7 @@ const WEEKS_FROM = 120;
 // What the page shares with the dashboard card; the version of this script keeps both in step
 const {
   MDI, esc, icon, iconButton, fill, time, safeUrl, pad, hm, mmss, hours, cap, dayKey, parseDay, WEEKDAYS, clock, STYLE, BoxView,
-  fieldNumber, numOrNull, timeOptions, TONES,
+  fieldNumber, numOrNull, timeOptions, TONES, VOLUME_LEVELS,
 } = await import(new URL(`./storybox-plus-common.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 if (!customElements.get("storybox-plus-panel")) {
@@ -2125,7 +2125,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const t = this._t;
       const scope = `fig:${f.id}`;
       const values = this._saved(scope);
-      const levels = [{ value: "box", label: t.figVolumeBox }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${this._fmt(i + 1)} / ${this._fmt(12)}` }))];
+      const levels = [{ value: "box", label: t.figVolumeBox }, ...Array.from({ length: VOLUME_LEVELS }, (_, i) => ({ value: String(i + 1), label: `${this._fmt(i + 1)} / ${this._fmt(VOLUME_LEVELS)}` }))];
       const rows = [];
       if ("name" in values) rows.push(this._row(scope, "name", t.c_name, t.h_c_name, { text: {} }));
       if ("live" in values) rows.push(this._row(scope, "live", t.c_live, t.h_c_live, { boolean: {} }));

@@ -60,6 +60,8 @@ export const MDI = {
 
 // The alarm tones the app offers, in its order, and their names in the actions; the texts name them tone1 to tone5
 export const TONES = ["alarmLoop1.opus", "alarmLoop2.opus", "alarmLoop3.opus", "alarmLoop4.opus", "alarmLoop5.opus"];
+// The volume levels of a Toniebox 2 (0 to 12), where the box does not say its own maximum
+export const VOLUME_LEVELS = 12;
 export const TONE_NAMES = ["morning_glow", "birdsong", "sound_hopper", "wake_up_call", "good_morning_beat"];
 
 export const TEXTS = {
@@ -1002,7 +1004,7 @@ export const BoxView = (Base) => class extends Base {
         // The box's own percent once it reported the level; a level just sent shows as a level.
         // The dashboard card knows the percent only: the media player's volume
         const sent = this._volSent?.box === b.id;
-        const level = Number.isFinite(b.volume) ? fill(t.volumeLevel, { v: this._fmt(b.volume), max: this._fmt(b.volume_max ?? 12) }) : "";
+        const level = Number.isFinite(b.volume) ? fill(t.volumeLevel, { v: this._fmt(b.volume), max: this._fmt(b.volume_max ?? VOLUME_LEVELS) }) : "";
         const shown = Number.isFinite(b.volume_percent) && !sent ? `${this._fmt(b.volume_percent)} %` : level;
         vol = `<span class="fact vol${sent ? " pending" : ""}"${level ? ` title="${esc(level)}"` : ""}>${icon("volume")}${esc(shown)}</span>`;
       }
@@ -1113,7 +1115,7 @@ export const BoxView = (Base) => class extends Base {
       const p = b.playback;
       const placed = !!p?.tonie_id;
       const vol = Number.isFinite(b.volume) ? b.volume : null;
-      const max = b.volume_max ?? 12;
+      const max = b.volume_max ?? VOLUME_LEVELS;
       const step = vol === null && Number.isFinite(b.volume_percent);
       const busy = this._ctlBusy === b.id;
       const alarm = b.bedtime?.next_alarm?.due;

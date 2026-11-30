@@ -161,6 +161,18 @@ AFTER_RING = timedelta(seconds=15)
 # A chapter the cloud does not show yet, though it told a box the figure changed,
 # is looked for again this many seconds later
 FRESH_READ_AGAIN = 30.0
+# In a recording of the live channel: who sent a command (None: not a command)
+_SENDER = {None: "", True: " · from Storybox Plus", False: " · from the app or another client"}
+
+
+@dataclass(slots=True)
+class _Ring:
+    """A box's level around an alarm: the one before it, whether the box reported
+    one while it rang, and once it stopped, until when a louder one is set back."""
+
+    before: int
+    heard: bool = False
+    until: datetime | None = None
 
 
 class ChapterError(HomeAssistantError):
@@ -322,19 +334,18 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._details_missing: set[str] = set()
         # Figures a box told nothing (more) about, with the time it was asked
         self._lengths_asked: dict[str, datetime] = {}
-        # Per figure: when the cloud last told a box that its content changed
+        # Per figure: when the cloud last told a box that its content changed, and the
+        # read of a figure the cloud showed a change of late
         self._fresh: dict[str, datetime] = {}
+        self._fresh_timers: dict[str, CALLBACK_TYPE] = {}
         # Per box: the wake-up the integration armed last, when it last sent a command,
         # how often it tried for which step since the box came online, and the next check
         self._armed: dict[str, datetime] = {}
         self._alarm_sent: dict[str, datetime] = {}
         self._alarm_tries: dict[str, tuple[datetime | None, int]] = {}
         self._alarm_timers: dict[str, CALLBACK_TYPE] = {}
-        # Per box: the level before the alarm rang, whether the box reported a level
-        # while it rang, and once it stopped, until when a louder level is set back
-        self._level_before_ring: dict[str, int] = {}
-        self._level_in_ring: set[str] = set()
-        self._ring_ended: dict[str, tuple[int, datetime]] = {}
+        # Per box: its level around the alarm that rings or just stopped
+        self._ring: dict[str, _Ring] = {}
         # One check of the cloud's interface at a time
         self._cloud_check_lock = asyncio.Lock()
         # Per box: the look whether it stayed offline, for the favourites
@@ -347,6 +358,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         # The first poll has put its boxes together: from then on there is data
         self._polled = False
         entry.async_on_unload(self._cancel_alarm_timers)
+        entry.async_on_unload(self._cancel_fresh_timers)
         entry.async_on_unload(self._cancel_asleep_timers)
         entry.async_on_unload(self._cancel_night_timers)
         entry.async_on_unload(self._unwatch_presence)
@@ -908,14 +920,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         box_state = self.data.box_by_mac(mac) if self.data is not None else None
         name = box_state.box.name if box_state is not None else mac
         text = payload.decode("utf-8", errors="replace").strip()
-        sender = (
-            ""
-            if own is None
-            else " · from Storybox Plus"
-            if own
-            else " · from the app or another client"
-        )
-        _LIVE.debug("%s %s %s%s", name, topic, text or "(empty)", sender)
+        _LIVE.debug("%s %s %s%s", name, topic, text or "(empty)", _SENDER[own])
 
     @callback
     def handle_push(self, event: PushEvent) -> None:
@@ -939,9 +944,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             if box_state.online is False:
                 self._stop_playing(box_state)
                 box_state.ringing = None
-                self._level_before_ring.pop(box_state.box.id, None)
-                self._level_in_ring.discard(box_state.box.id)
-                self._ring_ended.pop(box_state.box.id, None)
+                self._ring.pop(box_state.box.id, None)
                 self._note_asleep_later(box_state.box.id)
             if box_state.online is True and was_online is not True:
                 box_state.online_since = box_state.last_push
@@ -1040,21 +1043,17 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         box_id = box_state.box.id
         level = box_state.volume.level if box_state.volume else None
         if tone is not None and box_state.ringing is None:
-            self._ring_ended.pop(box_id, None)
-            self._level_in_ring.discard(box_id)
+            self._ring.pop(box_id, None)
             if level is not None:
-                self._level_before_ring[box_id] = level
-        elif tone is None and box_state.ringing is not None:
-            before = self._level_before_ring.pop(box_id, None)
-            if before is None:
-                return
-            if box_id in self._level_in_ring:
+                self._ring[box_id] = _Ring(level)
+        elif tone is None and box_state.ringing is not None and (ring := self._ring.get(box_id)):
+            if ring.heard:
                 # The box reported its level as the alarm stopped, a few ms before saying
                 # so (seen 28.11.2026): that report is the first after the alarm
-                self._level_in_ring.discard(box_id)
-                self._set_back_if_louder(box_state, before)
+                del self._ring[box_id]
+                self._set_back_if_louder(box_state, ring.before)
             else:
-                self._ring_ended[box_id] = (before, dt_util.utcnow() + AFTER_RING)
+                ring.until = dt_util.utcnow() + AFTER_RING
 
     def _level_after_ring(self, box_state: BoxState) -> None:
         """Judge the first level the box reports after the alarm, or note one while it rings.
@@ -1063,24 +1062,21 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         child's or the parents' choice.
         """
         box_id = box_state.box.id
-        if box_state.volume is None or box_state.volume.level is None:
+        ring = self._ring.get(box_id)
+        if ring is None or box_state.volume is None or box_state.volume.level is None:
             return
-        if box_state.ringing is not None:
-            if box_id in self._level_before_ring:
-                self._level_in_ring.add(box_id)
+        if ring.until is None:
+            ring.heard = True
             return
-        pending = self._ring_ended.pop(box_id, None)
-        if pending is not None and dt_util.utcnow() <= pending[1]:
-            self._set_back_if_louder(box_state, pending[0])
+        del self._ring[box_id]
+        if dt_util.utcnow() <= ring.until:
+            self._set_back_if_louder(box_state, ring.before)
 
     def _set_back_if_louder(self, box_state: BoxState, before: int) -> None:
         """Set the level from before the alarm back if the box reports a louder one."""
         level = box_state.volume.level if box_state.volume else None
-        mac = box_state.box.mac
-        if level is None or level <= before or mac is None:
-            return
         # Of the accounts that see a box, the one that speaks for it steers it
-        if not self.counts_box(box_state.box.id):
+        if level is None or level <= before or not self.counts_box(box_state.box.id):
             return
         _LOGGER.info(
             "%s stayed at level %s after the alarm; setting level %s from before back",
@@ -1088,33 +1084,29 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             level,
             before,
         )
-
-        async def _send() -> None:
-            try:
-                await self.push.async_set_volume(mac, before)
-            except CloudError as err:
-                _LOGGER.debug("The level from before the alarm was not set: %s", err)
-
-        self.config_entry.async_create_background_task(
-            self.hass, _send(), f"{DOMAIN} volume after alarm"
-        )
+        self._set_level_soon(box_state, before, "volume after alarm")
 
     def _follow_figure_volume(self, box_state: BoxState) -> None:
         """Set the level of the figure just placed, or restore the box's after one left."""
         current = box_state.volume.level if box_state.volume else None
         level = self.volumes.placed(box_state.box.id, box_state.tonie_id, current)
         self.volumes.save_soon()
+        if level is not None and level != current:
+            self._set_level_soon(box_state, level, "volume")
+
+    def _set_level_soon(self, box_state: BoxState, level: int, what: str) -> None:
+        """Send a box a volume level in the background; a failure is only noted."""
         mac = box_state.box.mac
-        if level is None or mac is None or level == current:
+        if mac is None:
             return
 
         async def _send() -> None:
             try:
                 await self.push.async_set_volume(mac, level)
             except CloudError as err:
-                _LOGGER.debug("The volume of a figure was not set: %s", err)
+                _LOGGER.debug("Level %s (%s) not set: %s", level, what, err)
 
-        self.config_entry.async_create_background_task(self.hass, _send(), f"{DOMAIN} volume")
+        self.config_entry.async_create_background_task(self.hass, _send(), f"{DOMAIN} {what}")
 
     def _shuffle_replaced(self, box_state: BoxState) -> None:
         """Shuffle the creative figure another figure just replaced, if it asks for it."""
@@ -1219,6 +1211,13 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             (u.reason for u in self._limit_usage(box_id, tonie_id) if u.used >= u.limit.seconds),
             None,
         )
+
+    @staticmethod
+    def refuse_if_asleep(box_state: BoxState) -> None:
+        """Refuse a command to a box that is asleep: it hears nothing and wakes only
+        when it is used at the box (seen: asleep 5 minutes after its last use, all night)."""
+        if box_state.online is False:
+            raise BoxError("box_asleep")
 
     def refuse_if_limited(self, box_state: BoxState) -> None:
         """Refuse to start the figure on a box that may not play it: blocked or its time used up.
@@ -1642,9 +1641,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         mac = box_state.box.mac
         if not box_state.box.live or mac is None:
             raise BoxError("not_supported")
-        # A sleeping box gets nothing: it wakes only when it is used at the box
-        if box_state.online is False:
-            raise BoxError("box_asleep")
+        self.refuse_if_asleep(box_state)
         if command in ("sleep", "sleep_clear") and self.due_alarm(box_id) is not None:
             raise BoxError("alarm_due")
         # What would start the figure is not sent while it may not play
@@ -1848,6 +1845,12 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         for cancel in self._asleep_timers.values():
             cancel()
         self._asleep_timers.clear()
+
+    @callback
+    def _cancel_fresh_timers(self) -> None:
+        for cancel in self._fresh_timers.values():
+            cancel()
+        self._fresh_timers.clear()
 
     @callback
     def _cancel_alarm_timers(self) -> None:
@@ -2267,9 +2270,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             tries += 1
             await asyncio.sleep(CHAPTER_CONFIRM_PAUSE)
             figure = await self._async_take_creative(tonie, None)
-        if tries and has_it(figure):
+        shown = has_it(figure)
+        if tries and shown:
             _LOGGER.info("The cloud showed chapter %r after %s more reads", title, tries)
-        if not has_it(figure) and self._fresh.get(tonie_id, asked) > asked:
+        if not shown and (fresh := self._fresh.get(tonie_id)) is not None and fresh > asked:
             # The cloud told a box the figure changed: the chapter is there, the
             # reads only lag behind (seen 28.11.2026)
             _LOGGER.info(
@@ -2281,7 +2285,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             )
             self._read_creative_later(tonie)
             return figure
-        if not has_it(figure):
+        if not shown:
             _LOGGER.warning(
                 "The cloud answered chapter %r of %s without it: %s chapters before, %s after",
                 title,
@@ -2415,11 +2419,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
 
         @callback
         def _later(_now: datetime) -> None:
+            self._fresh_timers.pop(tonie.id, None)
             self.config_entry.async_create_background_task(
                 self.hass, _read(), f"{DOMAIN} read figure again"
             )
 
-        self.config_entry.async_on_unload(async_call_later(self.hass, FRESH_READ_AGAIN, _later))
+        # One read per figure: a later upload moves it on
+        if (cancel := self._fresh_timers.pop(tonie.id, None)) is not None:
+            cancel()
+        self._fresh_timers[tonie.id] = async_call_later(self.hass, FRESH_READ_AGAIN, _later)
 
     async def _async_take_creative(self, before: Tonie, answer: Tonie | None) -> Tonie:
         """Keep what the cloud answered about a creative figure and tell the entities."""

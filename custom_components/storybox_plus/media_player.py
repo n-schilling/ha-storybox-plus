@@ -292,10 +292,12 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         box_state = self.box_state
         if box_state is None or box_state.box.mac is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="box_unknown")
-        # Asleep, the box hears nothing (seen: it sleeps 5 minutes after its last use and
-        # stays so all night); it wakes only when it is used at the box
-        if box_state.online is False:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="box_asleep")
+        try:
+            self.coordinator.refuse_if_asleep(box_state)
+        except BoxError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key=err.code
+            ) from err
         try:
             await command(box_state.box.mac)
         except CloudError as err:
