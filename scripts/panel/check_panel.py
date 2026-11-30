@@ -2659,16 +2659,28 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             )
             expect(set_to["success"], str(set_to))
 
+        # The library says it is off and leads to the preferences, where the setting is
         await _goto(page, instance, "figures/collection", "ha-card")
-        sheet = page.locator(f"{PANEL} #sheet")
-        expect("Uploading from other devices" in await sheet.inner_text(), "no setting")
-        expect(
-            await page.locator(f"{PANEL} a[href$='/api/storybox_plus/upload']").count() == 0,
-            "an address while off",
-        )
+        await page.get_by_text("Other devices cannot upload into the library.").wait_for()
+        expect(await page.locator(f"{PANEL} .upload-link").count() == 0, "a link while off")
+        await page.locator(f"{PANEL} ha-button[data-act=upsettings]").click()
+        await page.get_by_text("Who may upload").wait_for()
         await access("users")
         await _goto(page, instance, "figures/collection", "ha-card")
-        await page.locator(f"{PANEL} a[href$='/api/storybox_plus/upload']").wait_for()
+        link = page.locator(f"{PANEL} a.upload-link")
+        await link.wait_for()
+        expect(
+            (await link.inner_text()).endswith("/api/storybox_plus/upload"), await link.inner_text()
+        )
+        # Only the page of the home network can be opened; the address is for scripts
+        expect(
+            await page.locator(f"{PANEL} ha-button[data-act=upopen]").count() == 0,
+            "open while users only",
+        )
+        await page.locator(f"{PANEL} ha-button[data-act=upcopy]").wait_for()
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.locator(f"{PANEL} #sheet").screenshot(path=str(shots / "library.png"))
 
         saved = await api.ws(
             instance.token,

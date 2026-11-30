@@ -96,7 +96,7 @@ In the view **Add** of a creative figure, **From the library** picks one or more
 
 ### Uploading from other devices
 
-Other devices can put files into the library, never onto a figure: what comes in this way waits in the library until somebody adds it on the page. Who may is one setting under **Figures → Library**, off until changed:
+Other devices can put files into the library, never onto a figure: what comes in this way waits in the library until somebody adds it on the page. Who may is one setting for the integration under **Setup → Preferences**, off until changed; **Figures → Library** shows at the top how other devices get there, with the link to open or copy:
 
 - **Nobody**: only the page itself, for administrators.
 - **Every user of Home Assistant**: signed in as anywhere else. Users without administrator rights upload through the dashboard card **Storybox Plus · Library upload** (`custom:storybox-plus-upload-card`, option `title`); scripts and devices post to `/api/storybox_plus/upload` with a long-lived access token.

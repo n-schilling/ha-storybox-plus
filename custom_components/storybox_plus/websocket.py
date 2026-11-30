@@ -600,6 +600,8 @@ async def websocket_overview(
             "push_connected": push_connected,
             "boxes": boxes,
             "about": await _about(hass),
+            # Who may upload into the library from other devices, a setting of the integration
+            "upload_access": hass.data[upload.DATA_UPLOAD].access,
         },
     )
 

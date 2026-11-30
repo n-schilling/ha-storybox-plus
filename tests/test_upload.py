@@ -50,6 +50,8 @@ async def test_access_setting(
     client = await hass_ws_client(hass)
     library = await _ask(client, {"type": f"{DOMAIN}/library"})
     assert library["result"]["upload_access"] == "off"
+    overview = await _ask(client, {"type": f"{DOMAIN}/overview"})
+    assert overview["result"]["upload_access"] == "off"
     answer = await _ask(client, {"type": f"{DOMAIN}/collection/access", "access": "local"})
     assert answer["result"] == {"upload_access": "local"}
     wrong = await _ask(client, {"type": f"{DOMAIN}/collection/access", "access": "all"})

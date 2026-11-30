@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Who may upload into the library from other devices is set under **Setup → Preferences**, with the other settings and its save button. **Figures → Library** shows at the top how other devices get there instead: the link to open or copy, or that it is switched off, with a way to the preferences.
+
 ## [2.5.0] - 2026-11-30
 
 ### Added

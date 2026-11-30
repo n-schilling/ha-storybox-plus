@@ -173,6 +173,8 @@ if (!customElements.get("storybox-plus-panel")) {
     .top.fav-share { margin-top: 12px; }
     .top ha-icon-button { flex: none; margin: -4px -8px -4px 0; }
     ha-icon-button.danger:hover { color: var(--error-color); }
+    /* The address other devices upload to: its own line, breakable on a phone */
+    .upload-link { display: block; margin-top: 8px; overflow-wrap: anywhere; color: var(--primary-color); font-family: var(--ha-font-family-code, monospace); font-size: var(--ha-font-size-s, 13px); }
     .head-fig { display: flex; align-items: center; gap: 16px; }
     .head-fig .pic { width: 72px; height: 72px; }
     .head-fig .facts-line { color: var(--secondary-text-color); }
@@ -594,6 +596,8 @@ if (!customElements.get("storybox-plus-panel")) {
           favourites_mode: p.favourites_mode || "first",
         };
       }
+      // One for the integration, not per account: who may upload into the library
+      if (kind === "upload") return this._overview?.upload_access ? { access: this._overview.upload_access } : null;
       if (kind === "log") return this._log ? { level: this._log.level, days: this._log.days, capture: this._log.capture_until ? "on" : "off" } : null;
       return null;
     }
@@ -623,7 +627,7 @@ if (!customElements.get("storybox-plus-panel")) {
       if (sub === "box") return this._boxView === "night" ? [`night:${this._key}`] : this._boxView === "settings" ? [`box:${this._key}`] : [];
       if (sub === "fig") return this._figView === "settings" ? [`fig:${this._key}`] : [];
       if (this._area === "setup" && this._page === "household") return this._households().map((h) => `home:${h.id}`);
-      if (this._area === "setup" && this._page === "preferences") return this._loadedEntries().map((e) => `pref:${e.entry_id}`);
+      if (this._area === "setup" && this._page === "preferences") return [...this._loadedEntries().map((e) => `pref:${e.entry_id}`), "upload:all"];
       if (this._area === "setup" && this._page === "log") return this._log ? ["log:all"] : [];
       return [];
     }
@@ -730,6 +734,10 @@ if (!customElements.get("storybox-plus-panel")) {
             e.title = answer.entry_title;
           }
         }
+      } else if (kind === "upload") {
+        const access = (await ws({ type: "storybox_plus/collection/access", access: ch.access })).upload_access;
+        this._overview.upload_access = access;
+        if (this._library) this._library.upload_access = access;
       } else if (kind === "log") {
         const msg = { type: "storybox_plus/log/set" };
         if ("level" in ch) msg.level = ch.level;
@@ -994,6 +1002,15 @@ if (!customElements.get("storybox-plus-panel")) {
         }
         case "tuneoff":
           this._setTune(arg, null);
+          return;
+        case "upopen":
+          window.open(this._uploadUrl(), "_blank", "noopener");
+          return;
+        case "upcopy":
+          this._copyText(this._uploadUrl(), this._t.upCopied);
+          return;
+        case "upsettings":
+          this._go("setup/preferences");
           return;
         case "collren":
           this._coll = { renaming: arg, title: this._collItem(arg)?.title || "" };
@@ -2614,33 +2631,28 @@ if (!customElements.get("storybox-plus-panel")) {
           `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.name)}"${busy ? " disabled" : ""}`)}` +
           `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.name)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
-      return this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
-        actions: this._btn(`upload:${COLLECTION}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) }) + this._uploadAccess();
+      return this._uploadInfo() + this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
+        actions: this._btn(`upload:${COLLECTION}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
     }
 
-    // Who may upload into the library from other devices, and where
-    _uploadAccess() {
+    // How other devices reach the library: the link to share, or that it is switched off.
+    // Who may is a setting of the integration, under Setup → Preferences
+    _uploadInfo() {
       const t = this._t;
       const access = this._library.upload_access || "off";
-      let body = this._formSlot("uploadaccess", [{ name: "access", label: t.upAccess, required: true,
-        selector: { select: { mode: "dropdown", options: ["off", "users", "local"].map((v) => ({ value: v, label: t[`upAccess_${v}`] })) } } }],
-      { access }, (v) => { if (v.access && v.access !== this._library.upload_access) this._setUploadAccess(v.access); });
-      if (access !== "off") {
-        const url = `${location.origin}/api/storybox_plus/upload`;
-        body += `<div class="muted">${esc(t[`upWhere_${access}`])} <a href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a></div>`;
+      const settings = this._btn("upsettings", t.upSettings, "setup");
+      if (access === "off") {
+        return this._section(t.upAccessTitle, `<div class="muted">${esc(t.upInfo_off)}</div>`, { help: t.upAccessHelp, actions: settings });
       }
-      return this._section(t.upAccessTitle, body, { help: t.upAccessHelp });
+      const url = this._uploadUrl();
+      const link = `<a class="upload-link" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a>`;
+      const open = access === "local" ? this._btn("upopen", t.upOpen, "link", { look: "filled" }) : "";
+      return this._section(t.upAccessTitle, `<div class="muted">${esc(t[`upInfo_${access}`])}</div>${link}`,
+        { help: t.upAccessHelp, actions: open + this._btn("upcopy", t.upCopy, "copy") + settings });
     }
 
-    async _setUploadAccess(access) {
-      if (!this._hass) return;
-      this._note = null;
-      try {
-        this._library.upload_access = (await this._hass.callWS({ type: "storybox_plus/collection/access", access })).upload_access;
-      } catch (err) {
-        this._note = this._error(err);
-      }
-      this._render();
+    _uploadUrl() {
+      return `${location.origin}/api/storybox_plus/upload`;
     }
 
     // Renaming or deleting a file of the library; the answer is the library as it is then
@@ -3246,11 +3258,11 @@ if (!customElements.get("storybox-plus-panel")) {
       await this._copyText(this._snippets?.[i]);
     }
 
-    async _copyText(text) {
+    async _copyText(text, said = this._t.autoCopied) {
       if (!text) return;
       try {
         await navigator.clipboard.writeText(text);
-        this._done = { kind: "success", text: this._t.autoCopied };
+        this._done = { kind: "success", text: said };
       } catch (err) {
         this._note = this._error(err);
       }
@@ -3358,6 +3370,11 @@ if (!customElements.get("storybox-plus-panel")) {
           this._voiceRows(scope, e) +
           this._row(scope, "fetch_max_mb", t.prefFetchMax, t.prefFetchMaxHint, { text: { suffix: "MB" } }, true), { cls: "rows" });
         html += this._cloudSection(e, named(t.prefCloud));
+      }
+      // For the integration as a whole, whatever the accounts
+      if (this._overview?.upload_access) {
+        html += this._section(t.upAccessTitle, this._row("upload:all", "access", t.upAccess, t.upAccessHelp,
+          { select: { mode: "dropdown", options: ["off", "users", "local"].map((v) => ({ value: v, label: t[`upAccess_${v}`] })) } }), { cls: "rows" });
       }
       return html;
     }
