@@ -43,7 +43,10 @@ if (!customElements.get("storybox-plus-panel")) {
   // Only a box times the chapters of a bought figure or a disc, the library names them only:
   // until the figure has stood on one, no chapter has a length. A few missing say nothing
   const untimed = (f) => f.kind !== "creative" && f.chapters.length > 0 &&
-    !f.chapters.some((c) => Number.isFinite(c.seconds) && c.seconds > 0);
+    !f.chapters.some((c) => c.seconds > 0);
+  // The total length of a figure: the library knows it for most bought figures even while
+  // their chapters are untimed; without it such a figure says no length rather than 0:00
+  const total = (f) => (f.seconds > 0 || !untimed(f) ? hm(f.seconds) : "");
   const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
   const KINDS = ["all", "content", "creative", "disc"];
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
@@ -1996,10 +1999,15 @@ if (!customElements.get("storybox-plus-panel")) {
         (f.locked ? `<span class="lock" role="img" aria-label="${esc(t.locked)}" title="${esc(t.locked)}">${icon("lock")}</span>` : "");
     }
 
-    _figureRow(f, boxes, households) {
+    // A figure's length, where known, and its number of chapters
+    _figureMeta(f) {
       const t = this._t;
+      return [total(f), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].filter(Boolean);
+    }
+
+    _figureRow(f, boxes, households) {
       const sub = this._figureSub(f, households);
-      const meta = [untimed(f) ? "" : hm(f.seconds), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].filter(Boolean).map(esc).join(" · ");
+      const meta = this._figureMeta(f).map(esc).join(" · ");
       return this._item("openfig", f.id, this._pic(f.image_url), f.name, [sub, meta].filter(Boolean).join("<br>"),
         `<span class="badges">${this._figureBadges(f, boxes)}</span>`);
     }
@@ -2032,7 +2040,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const facts = [t[`kind1_${f.kind}`], f.genre?.title || f.genre?.key,
         Number.isFinite(f.min_age) ? fill(t.figAgeFrom, { n: this._fmt(f.min_age) }) : "",
         f.language ? this._langName(f.language) : ""].filter(Boolean);
-      const meta = [untimed(f) ? "" : hm(f.seconds), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].filter(Boolean);
+      const meta = this._figureMeta(f);
       if (f.kind === "creative") {
         meta.push(fill(t.free, { t: hm(f.seconds_remaining) }));
         if (Number.isFinite(f.chapters_remaining)) meta.push(fill(t.chaptersFree, { n: this._fmt(f.chapters_remaining) }));

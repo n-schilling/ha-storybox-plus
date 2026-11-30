@@ -92,6 +92,8 @@ BOUGHT = [
         "en",
     ),
 ]
+# What the library says a bought figure lasts while its chapters are untimed
+PRESENT = {"fig-garden": 1548.0}
 CREATIVE = [
     (
         "fig-grandma",
@@ -223,6 +225,8 @@ def install() -> None:
             # The bought figures are locked to the household, as in the real cloud
             locked=True,
             chapters=bought_chapters(items),
+            # The library's total length (secondsPresent), told even where no box timed the chapters
+            seconds_total=PRESENT.get(figure_id),
             genre_key=GENRES[figure_id][0],
             genre_title=GENRES[figure_id][1],
             min_age=GENRES[figure_id][2],

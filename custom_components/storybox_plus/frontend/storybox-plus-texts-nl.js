@@ -339,7 +339,7 @@ export default {
   "favOff": "Favoriet: ster weghalen",
   "favIs": "Favoriet",
   "favHint": "Een ster markeert een favoriet hoofdstuk. Hoe de favorieten op een Toniebox 2 spelen, stel je voor het account in onder Instellen → Voorkeuren en voor alleen deze figuur onder Instellingen.",
-  "lengthsLater": "De tijden van de hoofdstukken verschijnen zodra de figuur voor het eerst op een Toniebox heeft gestaan.",
+  "lengthsLater": "De tijden van de hoofdstukken verschijnen zodra de figuur op een Toniebox staat.",
   "favMode": "Hoe de favorieten spelen",
   "favModeHint": "Op een Toniebox 2, zodra de figuur een ster heeft. Favorieten eerst: op de box geplaatst begint de figuur met zijn favorieten en speelt daarna de andere hoofdstukken. Willekeurige favoriet eerst: hetzelfde, maar telkens met een andere favoriet voorop. Alleen de favorieten: elk ander hoofdstuk wordt overgeslagen en de box pauzeert na de laatste favoriet. Alleen de favorieten bij bedtijd: overdag favorieten eerst, alleen de favorieten tijdens een bedtijd van de box. Het begin van een overgeslagen hoofdstuk is even te horen; zonder internet of Home Assistant speelt de box zoals altijd.",
   "favMode_account": "Zoals voor het account ({m})",

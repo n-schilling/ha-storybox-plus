@@ -1197,7 +1197,8 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         # A bought figure never on a box: names from the library, the times only from a box
         await _goto(page, instance, "figures/list?key=fig-garden", "ol.chapters")
         hint = page.locator(f"{PANEL} ha-card ha-alert.untimed")
-        await _until(lambda: _count_is(hint, 1), "the hint above the untimed chapters")
+        # Rendered in the same pass as the chapters _goto waited for
+        expect(await _count_is(hint, 1), "the hint above the untimed chapters")
         text = (await hint.inner_text()).strip()
         expect(text.startswith("The chapter times appear"), text)
         first = await hint.evaluate(
@@ -1206,13 +1207,13 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             "el.nextElementSibling?.matches('ol.chapters')"
         )
         expect(first, "the hint is not right above the chapters")
-        # Nor does the head say 0:00 for a figure no box has timed
+        # The head keeps the total the library tells (secondsPresent), never 0:00
         head = await page.locator(f"{PANEL} .head-fig").inner_text()
-        expect("0:00" not in head, head)
+        expect("0:26" in head and "0:00" not in head, head)
         # A figure whose chapters a box has timed, and a creative one, go without it
         for figure in ("fig-fox", "fig-grandma"):
             await _goto(page, instance, f"figures/list?key={figure}&view=chapters", "ol.chapters")
-            expect(await hint.count() == 0, f"the hint on {figure}")
+            expect(await _gone(hint), f"the hint on {figure}")
 
     await checks.run("chapters without times say when they come", untimed_chapters)
 

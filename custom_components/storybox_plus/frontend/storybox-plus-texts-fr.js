@@ -339,7 +339,7 @@ export default {
   "favOff": "Favori : retirer l'étoile",
   "favIs": "Favori",
   "favHint": "Une étoile marque un chapitre favori. La façon dont les favoris sont lus sur une Toniebox 2 se règle pour le compte sous Réglages → Préférences, et pour cette figurine seule sous Réglages.",
-  "lengthsLater": "La durée des chapitres s'affiche dès que la figurine a été posée une première fois sur une Toniebox.",
+  "lengthsLater": "La durée des chapitres s'affiche dès que la figurine est posée sur une Toniebox.",
   "favMode": "Comment ses favoris sont lus",
   "favModeHint": "Sur une Toniebox 2, dès que la figurine a une étoile. Favoris d'abord : posée sur la boîte, la figurine commence par ses favoris et lit les autres chapitres ensuite. Favori au hasard d'abord : pareil, avec un autre favori en tête à chaque fois. Seulement les favoris : tous les autres chapitres sont sautés et la boîte se met en pause après le dernier favori. Seulement les favoris au coucher : favoris d'abord la journée, seulement les favoris pendant un coucher de la boîte. Le début d'un chapitre sauté peut s'entendre un instant ; sans internet ni Home Assistant, la boîte joue comme d'habitude.",
   "favMode_account": "Comme pour le compte ({m})",
