@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "El tiempo de escucha se acabó del todo."
+    },
+    "keep_awake_off": {
+      "message": "Mantener despierta está desactivado en los ajustes de la caja."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Quitar despertador de luz",
       "description": "Quita el despertador de luz de la caja y, si ya estaba activado, su alarma en la caja."
+    },
+    "set_keep_awake": {
+      "name": "Mantener despierta",
+      "description": "Activa o desactiva el botón «mantener despierta» de la caja. Mientras está activo, la caja no se duerme a los cinco minutos; en los ajustes de la caja se elige si siempre o solo mientras se carga.",
+      "fields": {
+        "enabled": {
+          "name": "Activado",
+          "description": "Activado mantiene la caja despierta; desactivado la deja dormirse de nuevo."
+        }
+      }
     },
     "set_favourite": {
       "name": "Marcar capítulo favorito",

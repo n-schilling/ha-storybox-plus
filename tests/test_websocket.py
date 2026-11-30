@@ -120,6 +120,7 @@ async def test_overview(
         "presence_entity": None,
         "presence_lag": None,
         "repeat": None,
+        "keep_awake": None,
         "last_seen": "2026-11-04T10:00:00+00:00",
         "battery": 80,
         "charging": True,

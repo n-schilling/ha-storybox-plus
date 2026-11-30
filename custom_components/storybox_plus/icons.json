@@ -53,6 +53,9 @@
     "clear_wake_up_light": {
       "service": "mdi:alarm-off"
     },
+    "set_keep_awake": {
+      "service": "mdi:coffee"
+    },
     "set_favourite": {
       "service": "mdi:star"
     },

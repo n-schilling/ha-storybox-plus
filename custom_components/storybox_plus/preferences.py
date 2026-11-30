@@ -41,6 +41,11 @@ Three preferences, each per account:
 - light_alarm (the app's defaults): per Toniebox 2 the tone, volume and
   morning light of the last wake-up light set; the shortcuts "in 15 minutes"
   and "in 30 minutes" ring with them.
+- keep_awake (off by default): per Toniebox 2 what the player's button "keep
+  awake" does: "always" holds the box awake while the button is on,
+  "charging" only while the box also charges; off, the player has no such
+  button. Whether the button is on is kept too (keep_awake_on), so it goes
+  on after a restart; switching the setting off forgets it.
 
 The figures that were already in the account when the integration first ran
 count as known: whether they are locked stays as it was.
@@ -71,6 +76,7 @@ PRESENCE_DOMAINS = ("device_tracker", "binary_sensor")
 # the box's own standby and the tracker's delay together, measured at about 20
 DEFAULT_PRESENCE_LAG = 20
 PRESENCE_LAG = (0, 120)
+KEEP_AWAKE_MODES = ("always", "charging")
 _PREFIXES = tuple(f"{domain}." for domain in PRESENCE_DOMAINS)
 
 
@@ -100,6 +106,10 @@ class Preferences:
         # box_id -> the wake-up light
         self.wake_up_light: dict[str, OneTimeAlarm] = {}
         self._light_alarm: dict[str, Alarm] = {}
+        # box_id -> "always" or "charging"; a box without one has no button
+        self.keep_awake: dict[str, str] = {}
+        # The boxes whose button is on
+        self.keep_awake_on: set[str] = set()
         self._known: set[str] = set()
         # None until the figures of the first run were taken as known
         self._started = False
@@ -160,6 +170,12 @@ class Preferences:
                 and not isinstance(lag, bool)
                 and PRESENCE_LAG[0] <= lag <= PRESENCE_LAG[1]
             }
+        modes = raw.get("keep_awake")
+        if isinstance(modes, dict):
+            self.keep_awake = {box: mode for box, mode in modes.items() if mode in KEEP_AWAKE_MODES}
+        on = raw.get("keep_awake_on")
+        if isinstance(on, list):
+            self.keep_awake_on = {box for box in on if box in self.keep_awake}
         lights = raw.get("wake_up_light")
         if isinstance(lights, dict):
             self.wake_up_light = {
@@ -282,6 +298,27 @@ class Preferences:
         self._presence_lag[box_id] = minutes
         await self.async_save()
 
+    async def async_set_keep_awake(self, box_id: str, mode: str | None) -> None:
+        """Set what the button "keep awake" of a box does; None takes the button away."""
+        if mode is None:
+            self.keep_awake.pop(box_id, None)
+            self.keep_awake_on.discard(box_id)
+        elif mode in KEEP_AWAKE_MODES:
+            self.keep_awake[box_id] = mode
+        else:
+            raise ValueError(mode)
+        await self.async_save()
+
+    async def async_set_keep_awake_on(self, box_id: str, on: bool) -> None:
+        """Switch the button "keep awake" of a box on or off."""
+        if box_id not in self.keep_awake:
+            raise ValueError(box_id)
+        if on:
+            self.keep_awake_on.add(box_id)
+        else:
+            self.keep_awake_on.discard(box_id)
+        await self.async_save()
+
     def to_lock(self, tonies: list[Tonie]) -> list[Tonie]:
         """Return the new figures to lock now; the other new ones count as known at once.
 
@@ -325,6 +362,8 @@ class Preferences:
             "cloud_check": self.cloud_check,
             "presence": self.presence,
             "presence_lag": self._presence_lag,
+            "keep_awake": self.keep_awake,
+            "keep_awake_on": sorted(self.keep_awake_on),
             "repeat": {
                 box: {"mode": mode, "tonie": tonie} for box, (mode, tonie) in self.repeat.items()
             },

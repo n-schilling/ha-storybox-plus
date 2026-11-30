@@ -143,6 +143,7 @@ The media player takes play, pause, volume (levels 0 to 12), next and previous c
 | `storybox_plus.play_favourite` | none | plays the next favourite of the figure on the box; after the last one, the first |
 | `storybox_plus.set_wake_up_light` | one of `time` (a time of day: the next one, today or tomorrow), `datetime` (a date with a time), both in the box's time zone, or `minutes` (5 to 1092 from now, rounded up to a whole minute); optional `tone` (`morning_glow`, `birdsong`, `sound_hopper`, `wake_up_call`, `good_morning_beat`), `volume` (0 to 100) and `morning_light` (the sunrise light); what is left out rings as the box's last wake-up light did (Morning Glow, 100 %, sunrise light before the first) | sets the [wake-up light](features.md#wake-up-light): one alarm at that time; a former one is replaced. A time less than 5 minutes ahead is refused, since the box drops a closer alarm |
 | `storybox_plus.clear_wake_up_light` | none | clears the wake-up light, and its alarm on the box if armed |
+| `storybox_plus.set_keep_awake` | `enabled` (true or false) | switches the box's button [keep awake](features.md#keep-awake) on or off; refused while the box's settings have it off |
 
 All target the media player of a Toniebox 2 and may be called by every user. While an alarm is due (a bedtime's or the wake-up light), the two of the sleep timer and turning the media player off are refused, because each would replace the alarm.
 

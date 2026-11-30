@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "Il tempo di ascolto è finito del tutto."
+    },
+    "keep_awake_off": {
+      "message": "Tieni sveglia è disattivato nelle impostazioni del box."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Elimina sveglia luminosa",
       "description": "Elimina la sveglia luminosa del box e, se già attivata, la sua sveglia sul box."
+    },
+    "set_keep_awake": {
+      "name": "Tieni sveglia",
+      "description": "Attiva o disattiva il pulsante «tieni sveglia» del box. Finché è attivo, il box non si addormenta dopo cinque minuti; nelle impostazioni del box si sceglie se sempre o solo durante la ricarica.",
+      "fields": {
+        "enabled": {
+          "name": "Attivo",
+          "description": "Attivo tiene sveglio il box, disattivo lo lascia riaddormentare."
+        }
+      }
     },
     "set_favourite": {
       "name": "Imposta capitolo preferito",

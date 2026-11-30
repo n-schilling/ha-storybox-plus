@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "Czas słuchania całkiem się skończył."
+    },
+    "keep_awake_off": {
+      "message": "Opcja „nie usypiaj” jest wyłączona w ustawieniach pudełka."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Usuń budzik świetlny",
       "description": "Usuwa budzik świetlny boxa, a jeśli był już nastawiony, także jego budzik na boxie."
+    },
+    "set_keep_awake": {
+      "name": "Nie usypiaj",
+      "description": "Włącza lub wyłącza przycisk „nie usypiaj” pudełka. Gdy jest włączony, pudełko nie zasypia po pięciu minutach; w ustawieniach pudełka wybierasz, czy zawsze, czy tylko podczas ładowania.",
+      "fields": {
+        "enabled": {
+          "name": "Włączone",
+          "description": "Włączone nie pozwala pudełku zasnąć, wyłączone pozwala mu znów zasnąć."
+        }
+      }
     },
     "set_favourite": {
       "name": "Ustaw ulubiony rozdział",

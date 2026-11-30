@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "De luistertijd is helemaal voorbij."
+    },
+    "keep_awake_off": {
+      "message": "Wakker houden staat uit in de instellingen van de box."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Lichtwekker wissen",
       "description": "Wist de lichtwekker van de box en, als hij al gezet is, zijn wekker op de box."
+    },
+    "set_keep_awake": {
+      "name": "Wakker houden",
+      "description": "Zet de knop 'wakker houden' van de box aan of uit. Zolang hij aan staat, valt de box niet na vijf minuten in slaap; in de instellingen van de box staat of dat altijd geldt of alleen tijdens het opladen.",
+      "fields": {
+        "enabled": {
+          "name": "Aan",
+          "description": "Aan houdt de box wakker, uit laat hem weer in slaap vallen."
+        }
+      }
     },
     "set_favourite": {
       "name": "Favoriet hoofdstuk instellen",

@@ -22,6 +22,7 @@ from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
     async_track_state_change_event,
     async_track_time_change,
+    async_track_time_interval,
 )
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -164,6 +165,11 @@ AFTER_RING = timedelta(seconds=15)
 # its level; one that is not back this many seconds after the alarm stopped is taken off.
 RING_WINDOW = 60.0
 BACK_AFTER_RING = 10.0
+# A Toniebox 2 falls asleep 300 s after its last use, to the second (30.11.2026), and no
+# command but a change of its settings counts as use: setPosition, pause, the sleep timer
+# do not; alarm-preview does, but sounds. Its light ring brightness, written back
+# unchanged this often, holds it awake without a sound (tested for 20 minutes).
+KEEP_AWAKE_EVERY = timedelta(minutes=4)
 # A chapter the cloud does not show yet, though it told a box the figure changed,
 # is looked for again this many seconds later
 FRESH_READ_AGAIN = 30.0
@@ -324,6 +330,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         # Per box: the next change of the night mode, and a change being sent
         self._night_timers: dict[str, CALLBACK_TYPE] = {}
         self._night_busy: set[str] = set()
+        # box_id -> the timer that holds a box awake, while it does
+        self._keep_awake: dict[str, CALLBACK_TYPE] = {}
         self.analytics = analytics
         self.battery_stats = battery_stats
         self._failures = 0
@@ -371,6 +379,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         entry.async_on_unload(self._cancel_asleep_timers)
         entry.async_on_unload(self._cancel_held_timers)
         entry.async_on_unload(self._cancel_night_timers)
+        entry.async_on_unload(self._cancel_keep_awake)
         entry.async_on_unload(self._unwatch_presence)
         entry.async_on_unload(self._cancel_limit_timers)
         # Watched only while a figure is blocked or something has a limit
@@ -448,6 +457,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             # A Toniebox 2 that is switched off: the figure it wakes with counts as placed
             if box_state.box.live and box_state.online is False and not box_state.playing:
                 self.runs(box_state.box.id).away(box_state.box.id, now)
+            self._check_keep_awake(box_state)
+        for gone in set(self._keep_awake) - set(state.boxes):
+            self._keep_awake.pop(gone)()
         self._watch_presence(state)
         if self.analytics is not None:
             self.analytics.tick()
@@ -1049,6 +1061,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         # Only these change whether and what the box plays
         if event.topic in (TOPIC_PLAYBACK, TOPIC_ONLINE):
             self._enforce_limits(box_state)
+        if event.topic in (TOPIC_BATTERY, TOPIC_ONLINE, TOPIC_PLAYBACK):
+            self._check_keep_awake(box_state)
         self.async_update_listeners()
 
     def _note_ring(self, box_state: BoxState, tone: str | None) -> None:
@@ -1850,6 +1864,114 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         for cancel in self._night_timers.values():
             cancel()
         self._night_timers.clear()
+
+    # ------------------------------------------------------------ keep awake
+
+    def keep_awake(self, box_id: str) -> dict[str, Any] | None:
+        """Return what the player's button "keep awake" shows; None without the button.
+
+        mode: "always" or "charging"; on: the button is on; active: the box is
+        held awake now (on, awake, and charging if it has to).
+        """
+        mode = self.preferences.keep_awake.get(box_id)
+        if mode is None:
+            return None
+        return {
+            "mode": mode,
+            "on": box_id in self.preferences.keep_awake_on,
+            "active": box_id in self._keep_awake,
+        }
+
+    async def async_set_keep_awake_mode(self, box_id: str, mode: str | None) -> BoxState:
+        """Set what the button "keep awake" of a Toniebox 2 does; None takes it away."""
+        box_state = self.data.boxes.get(box_id)
+        if box_state is None:
+            raise BoxError("unknown_box")
+        if not box_state.box.live:
+            raise BoxError("not_supported")
+        await self.preferences.async_set_keep_awake(box_id, mode)
+        self._check_keep_awake(box_state)
+        self.async_update_listeners()
+        return box_state
+
+    async def async_set_keep_awake(self, box_id: str, on: bool) -> BoxState:
+        """Switch the button "keep awake" of a Toniebox 2 on or off."""
+        box_state = self.data.boxes.get(box_id)
+        if box_state is None:
+            raise BoxError("unknown_box")
+        if not box_state.box.live:
+            raise BoxError("not_supported")
+        if box_id not in self.preferences.keep_awake:
+            raise BoxError("keep_awake_off")
+        await self.preferences.async_set_keep_awake_on(box_id, on)
+        self._check_keep_awake(box_state)
+        self.async_update_listeners()
+        return box_state
+
+    def _keep_awake_wanted(self, box_state: BoxState) -> bool:
+        box_id = box_state.box.id
+        mode = self.preferences.keep_awake.get(box_id)
+        if mode is None or box_id not in self.preferences.keep_awake_on:
+            return False
+        # Asleep it hears nothing; of the accounts that see a box, one holds it awake
+        if not box_state.box.live or box_state.online is not True or not self.counts_box(box_id):
+            return False
+        return mode == "always" or (
+            box_state.battery is not None and box_state.battery.charging is True
+        )
+
+    @callback
+    def _check_keep_awake(self, box_state: BoxState) -> None:
+        """Start or stop holding a box awake, as its button, its state and its battery ask."""
+        box_id = box_state.box.id
+        wanted = self._keep_awake_wanted(box_state)
+        if wanted == (box_id in self._keep_awake):
+            return
+        if not wanted:
+            self._keep_awake.pop(box_id)()
+            _LOGGER.debug("No longer holding %s awake", box_state.box.name)
+            return
+
+        def _write(known: BoxState | None) -> None:
+            self.config_entry.async_create_background_task(
+                self.hass, self._async_keep_awake(box_id, known), f"{DOMAIN} keep awake"
+            )
+
+        @callback
+        def _tick(_now: datetime) -> None:
+            _write(None)
+
+        self._keep_awake[box_id] = async_track_time_interval(self.hass, _tick, KEEP_AWAKE_EVERY)
+        _LOGGER.debug("Holding %s awake", box_state.box.name)
+        # The box may have been idle for minutes already; during the first poll it is
+        # known only from that poll
+        _write(box_state)
+
+    async def _async_keep_awake(self, box_id: str, known: BoxState | None = None) -> None:
+        """Write the light ring brightness back unchanged: the box counts that as use."""
+        box_state = self.data.boxes.get(box_id) if self.data is not None else known
+        if box_state is None or box_id not in self._keep_awake:
+            return
+        # Playing keeps it awake anyway; the night mode writes the light ring itself
+        if box_state.playing or box_id in self._night_busy:
+            return
+        value = box_state.box.settings.lightring_brightness
+        if value is None:
+            _LOGGER.debug("%s names no light ring brightness to write back", box_state.box.name)
+            return
+        try:
+            await self.client.async_update_box(
+                box_state.box, {"lightringBrightness": value}, quiet=True
+            )
+        except CloudError as err:
+            # The next turn tries again
+            _LOGGER.debug("%s not held awake this time: %s", box_state.box.name, err)
+
+    @callback
+    def _cancel_keep_awake(self) -> None:
+        for cancel in self._keep_awake.values():
+            cancel()
+        self._keep_awake.clear()
 
     # ------------------------------------------------------------ alarm
 

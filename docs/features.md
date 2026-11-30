@@ -211,6 +211,12 @@ The box takes new settings the next time it is online; until then the page says 
 
 A Toniebox 1 also takes a presence entity there: a device tracker of the box (from your router's integration, for example) or a binary sensor for connectivity, such as a ping. The cloud knows nothing live of a Toniebox 1; with the entity its card shows a dot for online or offline, unknown while the entity is unavailable. The entity is kept in Home Assistant only and creates no entity of its own. Without one, the box shows no state.
 
+## Keep awake
+
+A Toniebox 2 falls asleep 300 seconds after its last use, to the second, and stays asleep until it is used at the box again; asleep it hears no command, and the cloud cannot wake it. In a box's settings (Setup → the box), **Keep awake** gives the box's player a button, on the page and on the dashboard card, while the box is online: **Always while on** holds the box awake as long as the button is on; **Only while charging** does so only while the box also charges, so a box on its battery still falls asleep and does not run down. **Off** leaves the button out.
+
+While the button holds the box awake, the integration writes the brightness of the light ring back unchanged every four minutes, the only command found that the box counts as use without a sound (tested on 30 November 2026: jumping within the chapter, pausing it again and the sleep timer do not count; ending the alarm's preview counts, but makes a sound). It skips a turn while the box plays, which holds it awake anyway, and stops once the box sleeps, the button goes off, or the box stops charging for **Only while charging**. The button's icon is coloured while the box is held awake now. Whether the button is on is kept, so it goes on after a restart. Every user may press it; the action `storybox_plus.set_keep_awake` (see [automations](automations.md#actions)) switches it too, and the media player tells `mode`, `on` and `active` in its attribute `keep_awake`.
+
 ## Night mode of the light ring
 
 A Toniebox 2 gets a night mode for its light ring: a span (from, until; across midnight when "until" comes first, in the box's time zone), a brightness for the span and one for the rest of the day. The integration sets the light ring when the span begins and when it ends; switched off during the span, the ring gets its normal brightness back at once.
@@ -267,7 +273,7 @@ How long a charge lasts: every discharge from leaving the charger to the next ch
 
 - The password is used once for the sign-in; only the refresh token is stored, and the cloud rotates it with every refresh. A refused token asks for a new sign-in of the same account.
 - No e-mail address, WLAN name or MAC address appears in a state or attribute. Diagnostics contain no tokens, names, addresses or listening data; the log never contains tokens, the password or a request's body, and IDs in it are cut short.
-- Changes to the account (chapters, settings, how favourites play) are offered on the page and as actions for administrators only; the WebSocket commands refuse everybody else. Every user may operate a Toniebox 2 through its media player: play, volume, the sleep timer, the wake-up light and the star of a chapter of the figure on it. Uploaded files are deleted from Home Assistant as soon as they are in the cloud.
+- Changes to the account (chapters, settings, how favourites play) are offered on the page and as actions for administrators only; the WebSocket commands refuse everybody else. Every user may operate a Toniebox 2 through its media player: play, volume, the sleep timer, the wake-up light, keeping it awake and the star of a chapter of the figure on it. Uploaded files are deleted from Home Assistant as soon as they are in the cloud.
 - A link is fetched by the Media Fetcher app inside your Home Assistant, which the integration finds through the Supervisor's list of apps and reaches in the app network without a token; only audio is taken from it, and the file is deleted from the app once it is in the cloud. Whether a video may be copied onto a figure is between you, its owner and the platform's terms; the integration does not check that.
 
 ## Chapters from text

@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "Die Hörzeit ist insgesamt vorbei."
+    },
+    "keep_awake_off": {
+      "message": "Wach halten ist in den Einstellungen der Box ausgeschaltet."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Lichtwecker löschen",
       "description": "Löscht den Lichtwecker der Box und, falls schon gestellt, seinen Wecker auf der Box."
+    },
+    "set_keep_awake": {
+      "name": "Wach halten",
+      "description": "Schaltet den Knopf „Wach halten“ der Box an oder aus. Solange er an ist, schläft die Box nicht nach fünf Minuten ein; in den Einstellungen der Box steht, ob immer oder nur beim Laden.",
+      "fields": {
+        "enabled": {
+          "name": "An",
+          "description": "An hält die Box wach, aus lässt sie wieder einschlafen."
+        }
+      }
     },
     "set_favourite": {
       "name": "Favorit setzen",

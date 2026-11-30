@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "O tempo de escuta acabou de vez."
+    },
+    "keep_awake_off": {
+      "message": "Manter acordada está desligado nas configurações da caixa."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Remover despertador luminoso",
       "description": "Remove o despertador luminoso da caixa e, se já armado, o alarme dele na caixa."
+    },
+    "set_keep_awake": {
+      "name": "Manter acordada",
+      "description": "Liga ou desliga o botão \"manter acordada\" da caixa. Enquanto ligado, a caixa não adormece após cinco minutos; nas configurações da caixa você escolhe se sempre ou só enquanto carrega.",
+      "fields": {
+        "enabled": {
+          "name": "Ligado",
+          "description": "Ligado mantém a caixa acordada; desligado a deixa adormecer de novo."
+        }
+      }
     },
     "set_favourite": {
       "name": "Definir capítulo favorito",

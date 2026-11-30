@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "The listening time is over altogether."
+    },
+    "keep_awake_off": {
+      "message": "Keeping the box awake is switched off in its settings."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Clear wake-up light",
       "description": "Drops the wake-up light of the box, and its alarm on the box if already armed."
+    },
+    "set_keep_awake": {
+      "name": "Keep awake",
+      "description": "Switches the box's button \"keep awake\" on or off. While on, the box does not fall asleep after five minutes; set in the box's settings whether always or only while it charges.",
+      "fields": {
+        "enabled": {
+          "name": "On",
+          "description": "On holds the box awake, off lets it fall asleep again."
+        }
+      }
     },
     "set_favourite": {
       "name": "Set favourite chapter",
