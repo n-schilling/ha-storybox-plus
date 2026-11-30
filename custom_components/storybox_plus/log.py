@@ -198,6 +198,9 @@ class IntegrationLog:
         self.capture_until: datetime | None = None
         self._unsub_capture: CALLBACK_TYPE | None = None
         self._capture_listeners: list[Callable[[bool], None]] = []
+        # Whether the listeners were last told the recording is on; the end
+        # cannot be read from the clock, which has passed it when the timer runs
+        self._capture_on = False
 
     @property
     def capturing(self) -> bool:
@@ -233,6 +236,7 @@ class IntegrationLog:
             until = dt_util.parse_datetime(raw.get("capture_until") or "")
             if until is not None and until > dt_util.utcnow():
                 self.capture_until = until
+                self._capture_on = True
                 self._end_capture_at(until)
         self._apply()
         logger = logging.getLogger(LOGGER_NAME)
@@ -329,16 +333,17 @@ class IntegrationLog:
         await self._store.async_save(data)
 
     def _set_capture(self, until: datetime | None) -> None:
-        was = self.capturing
         self.capture_until = until
         if self._unsub_capture is not None:
             self._unsub_capture()
             self._unsub_capture = None
         if until is not None:
             self._end_capture_at(until)
-        if self.capturing != was:
+        on = self.capturing
+        if on != self._capture_on:
+            self._capture_on = on
             for listener in list(self._capture_listeners):
-                listener(self.capturing)
+                listener(on)
 
     def _end_capture_at(self, until: datetime) -> None:
         @callback
