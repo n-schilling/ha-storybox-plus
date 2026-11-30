@@ -75,3 +75,18 @@ PANEL_TITLE = "Storybox Plus"
 PANEL_ICON = "mdi:teddy-bear"
 # Written by scripts/deploy.sh: the commit a test deployment comes from
 BUILD_FILE = "BUILD"
+
+# The content type of an upload by its file ending; the platform's own table
+# differs between systems (.m4a alone has three spellings)
+AUDIO_TYPES = {
+    ".mp3": "audio/mpeg",
+    ".m4a": "audio/mp4",
+    ".m4b": "audio/mp4",
+    ".aac": "audio/aac",
+    ".ogg": "audio/ogg",
+    ".oga": "audio/ogg",
+    ".opus": "audio/ogg",
+    ".wav": "audio/wav",
+    ".flac": "audio/flac",
+    ".wma": "audio/x-ms-wma",
+}

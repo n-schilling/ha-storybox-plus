@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A library of your own audio files: **Figures → Library** keeps files in Home Assistant's media, in the folder `Storybox Plus`, where they can be renamed and deleted. In the view **Add** of a creative figure, **From the library** puts one or more of them on the figure as chapters, as often as you like; the files stay in the library. Files put into that folder by other means, such as the media browser, show in the library too, and the action `add_chapter` picks them with the media selector.
+
 ## [2.4.0] - 2026-11-30
 
 ### Added

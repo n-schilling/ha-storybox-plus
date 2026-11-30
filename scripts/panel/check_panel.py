@@ -1612,6 +1612,66 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
 
     await checks.run("Tunes: one laid on a creative figure and taken off again", tunes)
 
+    async def library() -> None:
+        await _goto(page, instance, "figures/collection", "ha-card")
+        await page.get_by_text("Nothing in the library yet.").wait_for()
+        async with page.expect_file_chooser() as chooser:
+            await page.locator(f"{PANEL} ha-button[data-act=collup]").click()
+        await (await chooser.value).set_files(
+            {"name": "Night song.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3" + bytes(256)}
+        )
+
+        async def names() -> list[str]:
+            lib = await api.ws(instance.token, {"type": "storybox_plus/library"})
+            return [i["name"] for i in lib["result"]["collection"]]
+
+        async def kept() -> bool:
+            return await names() == ["Night song.mp3"]
+
+        await _until(kept, "the file in the library")
+        # Renamed in its own form; Enter takes the new title
+        await page.locator(f"{PANEL} [data-act='collren:Night song.mp3']").click()
+        field = page.locator(f"{PANEL} .haform[data-form=collname] input")
+        await field.fill("Moon song")
+        await page.locator(f"{PANEL} ha-button[data-act=collrenok]").click()
+
+        async def renamed() -> bool:
+            return await names() == ["Moon song.mp3"]
+
+        await _until(renamed, "the new title")
+        # Picked in the figure's view Add, it becomes a chapter and stays in the library
+        await _goto(page, instance, "figures/list?key=fig-empty&view=add", "ha-card")
+        await (
+            page.locator(f"{PANEL} ha-card", has_text="From the library")
+            .get_by_text("Moon song")
+            .click()
+        )
+        await page.locator(f"{PANEL} ha-button[data-act='colladd:fig-empty']").click()
+
+        async def chapter() -> bool:
+            chapters = (await _library(api, instance))["fig-empty"]["chapters"]
+            return any(c["title"] == "Moon song" for c in chapters)
+
+        await _until(chapter, "the chapter from the library")
+        await page.get_by_text("1 chapters from the library were added.").wait_for()
+        expect(await names() == ["Moon song.mp3"], "the file left the library")
+        # Deleting asks first
+        await _goto(page, instance, "figures/collection", "ha-card")
+        await page.locator(f"{PANEL} [data-act='colldel:Moon song.mp3']").click()
+        await page.locator(f"{PANEL} ha-button[data-act=collno]").click()
+        expect(await names() == ["Moon song.mp3"], "deleted without asking")
+        await page.locator(f"{PANEL} [data-act='colldel:Moon song.mp3']").click()
+        await page.locator(f"{PANEL} ha-button[data-act=colldelyes]").click()
+
+        async def empty() -> bool:
+            return await names() == []
+
+        await _until(empty, "the file deleted")
+
+    await checks.run(
+        "library: a file kept, renamed, added to a creative figure and deleted", library
+    )
+
     async def voucher_and_code() -> None:
         await _goto(page, instance, "figures/tunes", ".item")
         code = page.get_by_role("textbox", name="Voucher code")
@@ -2711,6 +2771,7 @@ PAGES = (
     "boxes/overview",
     "figures/list",
     "figures/tunes",
+    "figures/collection",
     "listening/summary",
     "listening/times",
     "setup/overview",

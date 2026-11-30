@@ -196,12 +196,16 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | Command | Parameters |
 |---|---|
 | `storybox_plus/overview` | none; boxes with their live state, the version, and per account the Piper entity that speaks while none is chosen (`speech_auto`) |
-| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, `choices` (the genres, ages and languages the bought figures carry, with how many each, as `storybox_plus.suggest_figure` answers them), the bought Tunes, whether links can be fetched and whether a voice can speak |
+| `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, `choices` (the genres, ages and languages the bought figures carry, with how many each, as `storybox_plus.suggest_figure` answers them), the bought Tunes, the library (`collection`: `name`, `title`, `size`, `added`, `media_id`), whether links can be fetched and whether a voice can speak |
 | `storybox_plus/analytics` | `days` (or none for all), `limit` |
 | `storybox_plus/chapters/arrange` | `tonie_id`, `chapters` (IDs in the new order; the rest is removed), optional `titles` (chapter ID → new name) |
 | `storybox_plus/chapters/add_text` | `tonie_id`, `text` (up to 5000 characters), optional `title` (else the first words); the account's voice speaks it |
 | `storybox_plus/chapters/add` | `tonie_id`, `file_id` (from `/api/file_upload`), optional `title` |
 | `storybox_plus/chapters/add_link` | `tonie_id`, `url`; a subscription that reports the stages |
+| `storybox_plus/chapters/add_from_collection` | `tonie_id`, `name` (a file of the library's `collection`); appends it as a chapter named after its title, the file stays |
+| `storybox_plus/collection/add` | `file_id` (from `/api/file_upload`), optional `title` (else the file name); answers with the library |
+| `storybox_plus/collection/rename` | `name`, `title`; answers with the library |
+| `storybox_plus/collection/remove` | `name`; deletes the file, answers with the library |
 | `storybox_plus/favourites/set` | `tonie_id`, optional `chapters` (positions from 0; without them the stars stay and only the mode changes), `mode` (`first`, `random`, `only`, `bedtime`, `off`, or null for the account's mode) |
 | `storybox_plus/favourites/star` | `tonie_id`, `chapter` (position from 0), optional `favourite` (none: the star changes sides) |
 | `storybox_plus/box/favourites` | `box_id` (a Toniebox 2 with a figure on it), `suspended` (true: every chapter plays until the figure is taken off); answers with the box |

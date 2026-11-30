@@ -32,7 +32,7 @@ if (!customElements.get("storybox-plus-panel")) {
   // The four areas and their pages: area, icon, text, pages (page, text)
   const AREAS = [
     ["boxes", "boxes", "tabBoxes", [["overview", "pgBoxes"]]],
-    ["figures", "figuresArea", "tabFigures", [["list", "pgFigures"], ["favourites", "pgFavourites"], ["tunes", "pgTunes"]]],
+    ["figures", "figuresArea", "tabFigures", [["list", "pgFigures"], ["favourites", "pgFavourites"], ["tunes", "pgTunes"], ["collection", "pgCollection"]]],
     ["listening", "listening", "tabListening", [["summary", "pgSummary"], ["times", "pgTimes"]]],
     ["setup", "setup", "tabSetup", [["overview", "pgSetup"], ["household", "pgHousehold"], ["preferences", "pgPreferences"], ["log", "pgLog"]]],
   ];
@@ -49,6 +49,8 @@ if (!customElements.get("storybox-plus-panel")) {
   const total = (f) => (f.seconds > 0 || !untimed(f) ? hm(f.seconds) : "");
   const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
   const KINDS = ["all", "content", "creative", "disc"];
+  // The key of the library's uploads among those of the figures
+  const COLLECTION = "@collection";
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
   const AUTOMATION_NEW_PATH = "/config/automation/edit/new";
   // Period, days asked from the backend (null: since the setup)
@@ -275,6 +277,9 @@ if (!customElements.get("storybox-plus-panel")) {
       // Vouchers per account: { code, busy, done }
       this._voucher = {};
       this._tunePick = {};
+      // The library: a file being renamed or deleted { renaming, title, del, busy }; files picked per figure
+      this._coll = {};
+      this._collPick = {};
       // The bedtime being edited: { box, id (null: new), data, saving, confirm }
       this._sched = null;
       // The wake-up light being set: { box, data, saving, existing }
@@ -992,6 +997,33 @@ if (!customElements.get("storybox-plus-panel")) {
         case "tuneoff":
           this._setTune(arg, null);
           return;
+        case "collup":
+          if (this._uploads[COLLECTION] && !this._uploads[COLLECTION].error) return;
+          delete this._uploads[COLLECTION];
+          this._uploadTarget = COLLECTION;
+          this.shadowRoot.getElementById("upload")?.click();
+          return;
+        case "collren":
+          this._coll = { renaming: arg, title: (this._library?.collection || []).find((i) => i.name === arg)?.title || "" };
+          this._render();
+          return;
+        case "collrenok":
+          this._changeCollection("rename", { name: this._coll.renaming, title: String(this._coll.title || "").trim() });
+          return;
+        case "colldel":
+          this._coll = { del: arg };
+          this._render();
+          return;
+        case "colldelyes":
+          this._changeCollection("remove", { name: this._coll.del });
+          return;
+        case "collno":
+          if (!this._coll.busy) this._coll = {};
+          this._render();
+          return;
+        case "colladd":
+          this._addFromCollection(arg);
+          return;
         case "dismiss":
           if (arg === "done") this._done = null;
           else delete this._uploads[arg];
@@ -1294,6 +1326,7 @@ if (!customElements.get("storybox-plus-panel")) {
         case "figures/list": return html + this._figuresPage();
         case "figures/favourites": return html + this._favouritesPage();
         case "figures/tunes": return html + this._tunesPage();
+        case "figures/collection": return html + this._collectionPage();
         case "listening/summary": return html + this._listening(false);
         case "listening/times": return html + this._listening(true);
         case "setup/overview": return html + this._setupPage();
@@ -2221,6 +2254,7 @@ if (!customElements.get("storybox-plus-panel")) {
           { url: link }, (v) => { this._link[f.id] = v.url || ""; }, { enter: `linkadd:${f.id}` }),
         { help: t.linkHint, actions: this._btn(`linkadd:${f.id}`, t.add, "check", { look: "filled", disabled: busy }) });
       }
+      html += this._collectionAdd(f, busy);
       if (!lib.speech) html += this._section(t.fromText, this._alertHelp("info", t.speechMissing, t.speechHelp), { help: t.textHint });
       else {
         const sp = this._speak[f.id] || {};
@@ -2374,7 +2408,8 @@ if (!customElements.get("storybox-plus-panel")) {
           if (!resp.ok) throw { code: resp.status === 413 ? "too_large" : "upload_failed", message: `HTTP ${resp.status}` };
           const { file_id } = await resp.json();
           const title = file.name.replace(/\.[^.]+$/, "");
-          this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add", tonie_id: id, file_id, title }));
+          if (id === COLLECTION) this._library.collection = (await this._hass.callWS({ type: "storybox_plus/collection/add", file_id, title })).collection;
+          else this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add", tonie_id: id, file_id, title }));
           up.done += 1;
         } catch (err) {
           up.error = this._error(err);
@@ -2544,6 +2579,95 @@ if (!customElements.get("storybox-plus-panel")) {
         // The next poll of the integration catches up
       }
       this._loading.delete("convert");
+      this._render();
+    }
+
+    // ---------------------------------------------------------------- library
+
+    // Own audio files kept in Home Assistant, to go onto creative figures as chapters
+    _collectionPage() {
+      const t = this._t;
+      const state = this._libraryState();
+      if (state) return state;
+      const items = this._library.collection || [];
+      const c = this._coll;
+      const up = this._uploads[COLLECTION];
+      const busy = (!!up && !up.error) || !!c.busy;
+      let body = this._progressHtml({ id: COLLECTION });
+      if (c.renaming && items.some((i) => i.name === c.renaming)) {
+        body += `<div class="form-row">${this._formSlot("collname", [{ name: "title", label: t.collTitle, required: true, selector: { text: {} } }],
+          { title: c.title ?? "" }, (v) => { c.title = v.title || ""; }, { enter: "collrenok" })}` +
+          `${this._btn("collrenok", t.apply, "check", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>`;
+      }
+      const rows = items.map((i) => {
+        if (c.del === i.name) {
+          return `<div class="clear-ask"><ha-alert alert-type="warning">${esc(fill(t.collDelAsk, { t: i.title }))}</ha-alert>` +
+            `<div class="bar-row">${this._btn("collno", t.collKeep, "check", { look: "filled", disabled: busy })}${this._btn("colldelyes", t.remove, "remove", { look: "danger", disabled: busy })}</div></div>`;
+        }
+        const sub = `${this._fmt(i.size / 1048576, 1)} MB · ${new Date(i.added).toLocaleDateString(this._lang)}`;
+        return `<div class="item"><div class="text"><span class="headline">${esc(i.title)}</span><span class="supporting">${esc(sub)}</span></div>` +
+          `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.name)}"${busy ? " disabled" : ""}`)}` +
+          `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.name)}"${busy ? " disabled" : ""}`)}</span></div>`;
+      }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
+      return this._section(t.collTitleList, body + rows, { cls: "list", help: t.collHelp,
+        actions: this._btn("collup", t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
+    }
+
+    // Renaming or deleting a file of the library; the answer is the library as it is then
+    async _changeCollection(kind, msg) {
+      const c = this._coll;
+      if (!this._hass || c.busy || !msg.name || (kind === "rename" && !msg.title)) return;
+      c.busy = true;
+      this._note = null;
+      this._render();
+      try {
+        this._library.collection = (await this._hass.callWS({ type: `storybox_plus/collection/${kind}`, ...msg })).collection;
+        this._coll = {};
+      } catch (err) {
+        c.busy = false;
+        this._note = this._error(err);
+      }
+      this._render();
+    }
+
+    // The library as one more way to add chapters to a creative figure
+    _collectionAdd(f, busy) {
+      const t = this._t;
+      const items = this._library.collection || [];
+      if (!items.length) return this._section(t.fromCollection, `<div class="muted">${esc(t.collEmptyAdd)}</div>`, { help: t.collAddHint });
+      const picked = (this._collPick[f.id] || []).filter((n) => items.some((i) => i.name === n));
+      const form = this._formSlot(`coll:${f.id}`, [{ name: "files", label: t.collPick, required: true,
+        selector: { select: { multiple: true, mode: "list", options: items.map((i) => ({ value: i.name, label: i.title })) } } }],
+      { files: picked }, (v) => { this._collPick[f.id] = v.files || []; });
+      return this._section(t.fromCollection, form, { help: t.collAddHint,
+        actions: this._btn(`colladd:${f.id}`, t.add, "check", { look: "filled", disabled: busy }) });
+    }
+
+    // Each file picked becomes a chapter, one after the other, as an upload does
+    async _addFromCollection(id) {
+      const items = this._library?.collection || [];
+      const names = (this._collPick[id] || []).filter((n) => items.some((i) => i.name === n));
+      if (!names.length || !this._hass || (this._uploads[id] && !this._uploads[id].error)) return;
+      const title = (n) => items.find((i) => i.name === n)?.title || n;
+      const up = { total: names.length, done: 0, name: title(names[0]), error: null };
+      this._uploads[id] = up;
+      this._render();
+      for (const name of names) {
+        up.name = title(name);
+        this._render();
+        try {
+          this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add_from_collection", tonie_id: id, name }));
+          up.done += 1;
+        } catch (err) {
+          up.error = this._error(err);
+          break;
+        }
+      }
+      if (!up.error && this._uploads[id] === up) {
+        delete this._uploads[id];
+        this._collPick[id] = [];
+        this._done = { kind: "success", text: fill(this._t.collAdded, { n: this._fmt(up.done) }) };
+      }
       this._render();
     }
 

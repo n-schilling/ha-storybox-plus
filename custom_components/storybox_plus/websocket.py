@@ -7,7 +7,7 @@ the listening statistics, and changes the chapters of creative figures.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from datetime import timedelta
 import logging
 import mimetypes
@@ -31,7 +31,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from . import bedtime, fetcher, speech
+from . import bedtime, collection, fetcher, speech
 from .cloud import (
     ALARM_TONES,
     SLEEP_TIMER_MAX_MINUTES,
@@ -46,7 +46,7 @@ from .cloud import (
     Tune,
 )
 from .cloud.models import SETTING_FIELDS
-from .const import BUILD_FILE, DOMAIN, TESTED_BACKEND_RELEASE
+from .const import AUDIO_TYPES, BUILD_FILE, DOMAIN, TESTED_BACKEND_RELEASE
 from .coordinator import (
     BoxError,
     BoxState,
@@ -73,21 +73,6 @@ _LOGGER = logging.getLogger(__name__)
 DATA_WEBSOCKET: HassKey[bool] = HassKey(f"{DOMAIN}_websocket")
 DATA_ABOUT: HassKey[dict[str, str | None]] = HassKey(f"{DOMAIN}_about")
 
-# The content type of an upload by its file ending; the platform's own table
-# differs between systems (.m4a alone has three spellings)
-_AUDIO_TYPES = {
-    ".mp3": "audio/mpeg",
-    ".m4a": "audio/mp4",
-    ".m4b": "audio/mp4",
-    ".aac": "audio/aac",
-    ".ogg": "audio/ogg",
-    ".oga": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".wav": "audio/wav",
-    ".flac": "audio/flac",
-    ".wma": "audio/x-ms-wma",
-}
-
 # What the page is told when a chapter change is refused
 _CHAPTER_MESSAGES = {
     "unknown_figure": "The figure is not in any account",
@@ -105,6 +90,8 @@ _CHAPTER_MESSAGES = {
     "tune_on": "A Tune lies on the figure; take it off first",
     "tune_not_changed": "The cloud took the Tune change but does not show it yet",
     "chapter_missing": "The cloud answered, but the chapter is not on the figure",
+    "unknown_item": "The library has no such file",
+    "not_audio": "Only audio files go into the library",
 }
 
 
@@ -121,6 +108,10 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_add_chapter)
     async_register_command(hass, websocket_add_link)
     async_register_command(hass, websocket_add_text)
+    async_register_command(hass, websocket_add_from_collection)
+    async_register_command(hass, websocket_collection_add)
+    async_register_command(hass, websocket_collection_rename)
+    async_register_command(hass, websocket_collection_remove)
     async_register_command(hass, websocket_refresh_figure)
     async_register_command(hass, websocket_set_favourites)
     async_register_command(hass, websocket_star)
@@ -657,6 +648,7 @@ async def websocket_library(
             # The genres, ages and languages the figures carry, as the suggestion offers them
             "choices": choices(owned),
             "tunes": tunes,
+            "collection": await _collection(hass),
             # The page offers links only while the Media Fetcher app is there,
             # chapters from text only while the voice of an account can speak
             "fetcher": await fetcher.async_find(hass) is not None,
@@ -724,8 +716,8 @@ async def websocket_arrange_chapters(
 def content_type(filename: str) -> str:
     """Name the audio type of a file by its ending; unknown endings count as MP3."""
     suffix = Path(filename).suffix.lower()
-    if suffix in _AUDIO_TYPES:
-        return _AUDIO_TYPES[suffix]
+    if suffix in AUDIO_TYPES:
+        return AUDIO_TYPES[suffix]
     guessed = mimetypes.guess_type(filename)[0]
     return guessed if guessed and guessed.startswith("audio/") else "audio/mpeg"
 
@@ -771,6 +763,138 @@ async def websocket_add_chapter(
         coordinator,
         coordinator.async_add_chapter(msg["tonie_id"], title, data, filename, audio_type),
     )
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/chapters/add_from_collection",
+        probatio.Required("tonie_id"): str,
+        probatio.Required("name"): str,
+    }
+)
+@async_response
+async def websocket_add_from_collection(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Append a file of the library as a chapter, named after its title; the file stays."""
+    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
+        return
+    try:
+        data, filename = await hass.async_add_executor_job(
+            collection.read, collection.folder(hass), msg["name"]
+        )
+    except collection.CollectionError as err:
+        connection.send_error(msg["id"], err.code, _CHAPTER_MESSAGES[err.code])
+        return
+    coordinator = entry.runtime_data.coordinator
+    await _answer_with_figure(
+        connection,
+        msg,
+        coordinator,
+        coordinator.async_add_chapter(
+            msg["tonie_id"], Path(filename).stem, data, filename, content_type(filename)
+        ),
+    )
+
+
+# ---------------------------------------------------------------- library
+
+
+async def _collection(hass: HomeAssistant) -> list[dict[str, Any]]:
+    """Return the files of the library as the page reads them."""
+    items = await hass.async_add_executor_job(collection.list_items, collection.folder(hass))
+    return [collection.item_dict(i) for i in items]
+
+
+async def _answer_with_collection(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+    change: Callable[[], object],
+) -> None:
+    """Run a change to the library and answer with the library as it is then."""
+    try:
+        await hass.async_add_executor_job(change)
+    except collection.CollectionError as err:
+        connection.send_error(msg["id"], err.code, _CHAPTER_MESSAGES[err.code])
+        return
+    except OSError as err:
+        _LOGGER.warning("The library could not be changed: %s", err)
+        connection.send_error(msg["id"], "collection_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"collection": await _collection(hass)})
+
+
+_TITLE = probatio.All(str, probatio.Strip, probatio.Length(min=1, max=collection.TITLE_MAX))
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/collection/add",
+        probatio.Required("file_id"): str,
+        probatio.Optional("title"): _TITLE,
+    }
+)
+@async_response
+async def websocket_collection_add(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Keep a file the page uploaded (through /api/file_upload) in the library."""
+    base = collection.folder(hass)
+
+    def take() -> None:
+        try:
+            with process_uploaded_file(hass, msg["file_id"]) as path:
+                item = collection.add_file(base, path, msg.get("title"))
+        except ValueError as err:
+            raise collection.CollectionError("unknown_file") from err
+        _LOGGER.info("Added %r to the library", item.name)
+
+    await _answer_with_collection(hass, connection, msg, take)
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/collection/rename",
+        probatio.Required("name"): str,
+        probatio.Required("title"): _TITLE,
+    }
+)
+@async_response
+async def websocket_collection_rename(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Give a file of the library a new title."""
+    base = collection.folder(hass)
+    await _answer_with_collection(
+        hass, connection, msg, lambda: collection.rename(base, msg["name"], msg["title"])
+    )
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/collection/remove",
+        probatio.Required("name"): str,
+    }
+)
+@async_response
+async def websocket_collection_remove(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete a file of the library; chapters made from it stay on their figures."""
+    base = collection.folder(hass)
+
+    def drop() -> None:
+        collection.remove(base, msg["name"])
+        _LOGGER.info("Removed %r from the library", msg["name"])
+
+    await _answer_with_collection(hass, connection, msg, drop)
 
 
 @require_admin

@@ -88,6 +88,12 @@ A creative figure with several chapters can be shuffled whenever another figure 
 
 Tunes are audio plays bought in the app that can be laid on fitting figures: the bought figures the cloud names as compatible, and every creative figure when the Tune fits them all. The page lists them per figure: one that lies on it, with a button to take it off, or the bought ones that fit, to lay one on. While a Tune lies on a creative figure, the figure keeps its own chapters; taken off, they play again. How often a Tune may still be laid on, the cloud decides; the page shows it.
 
+## Library
+
+The library keeps your own audio files in Home Assistant, ready to go onto creative figures: **Figures → Library** on the page. Its files lie in the local media in the folder `Storybox Plus`; the folder is the library, so a file put there by other means (the media browser, a network share) is an entry too, and a backup that includes the media keeps them. An entry's title is its file name without the ending: uploaded files keep their name, renaming an entry renames the file, and a title that another file has already gets a number. Deleting asks first; chapters already made from a file stay on their figures.
+
+In the view **Add** of a creative figure, **From the library** picks one or more files, which become chapters named after their titles in the order picked. Each goes to the cloud as an upload from the computer does, while the file stays in the library for the next figure. The action `add_chapter` reaches the same files through the media selector (`media-source://media_source/local/Storybox Plus/<file>`).
+
 ## Volume per figure
 
 Every figure can carry a volume level of its own (1 to 12, the box's steps), set on its page entry. When it is placed on a Toniebox 2, the integration remembers the level the box had and sets the figure's; taken off or replaced, the box gets the remembered level back exactly, whatever was turned at the box in between. A figure placed right after another one with a level starts from the level before that one, so a chain of figures never drifts. A level changed while the figure stands on a box applies at once.
