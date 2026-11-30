@@ -777,6 +777,13 @@ async def test_add_chapter_with_title_and_type(
     (upload,) = cloud.s3_uploads
     assert upload["fields"][-1][:3] == ("file", "track01.M4A", "audio/mp4")
     assert cloud.chapter_adds[0][2]["title"] == "Lied"
+    # A format the cloud does not take goes nowhere
+    other = await _upload(hass_client, "lied.mid", b"MThd")
+    refused = await _ask(
+        client, {"type": f"{DOMAIN}/chapters/add", "tonie_id": CREATIVE_ID, "file_id": other}
+    )
+    assert refused["error"]["code"] == "not_audio"
+    assert len(cloud.s3_uploads) == 1
 
 
 @pytest.mark.parametrize(

@@ -80,8 +80,9 @@ BUILD_FILE = "BUILD"
 # The largest audio file taken from a media source or an upload; the cloud takes 90 minutes at most
 MEDIA_MAX_BYTES = 200 * 1024 * 1024
 
-# The content type of an upload by its file ending; the platform's own table
-# differs between systems (.m4a alone has three spellings)
+# The audio the cloud converts, as my.tonies.com lists it, with the content type of
+# an upload by its file ending; the platform's own table differs between systems
+# (.m4a alone has three spellings)
 AUDIO_TYPES = {
     ".mp3": "audio/mpeg",
     ".m4a": "audio/mp4",
@@ -92,5 +93,7 @@ AUDIO_TYPES = {
     ".opus": "audio/ogg",
     ".wav": "audio/wav",
     ".flac": "audio/flac",
+    ".aif": "audio/x-aiff",
+    ".aiff": "audio/x-aiff",
     ".wma": "audio/x-ms-wma",
 }

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The upload card no longer hides itself while uploading from other devices is switched off: it says that uploading is switched off and where an administrator allows it, without the controls, so a user knows what is going on.
+- AIF and AIFF are taken as well, so files take exactly the formats my.tonies.com lists: AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS and WMA. The file pickers of the page, the card and the upload page offer only those, a chapter uploaded straight onto a figure is checked against them too, and a refusal names them.
+
 ## [2.6.0] - 2026-11-30
 
 ### Added

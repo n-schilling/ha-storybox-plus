@@ -47,6 +47,9 @@ def test_files(tmp_path: Path) -> None:
     """Files are added under their title, kept apart, renamed, read and deleted."""
     base = tmp_path / "lib"
     assert collection.list_items(base) == []
+    aiff = tmp_path / "Klavier.AIFF"
+    aiff.write_bytes(b"FORM")
+    assert collection.add_file(tmp_path / "aif", aiff, None).name == "Klavier.aiff"
     source = tmp_path / "in.MP3"
     source.write_bytes(b"one")
     first = collection.add_file(base, source, "Lied")

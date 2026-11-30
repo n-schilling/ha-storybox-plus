@@ -703,8 +703,8 @@ if (!customElements.get(UPLOAD_CARD)) {
       return texts(this._lang, this._onTexts);
     }
 
-    // While nobody may upload the card is out of sight; in the dashboard's editor it
-    // says why instead, so it can still be found and removed
+    // While nobody may upload the card says so and offers nothing to choose, so a
+    // user knows it is switched off and whom to ask
     async _askAllowed() {
       const now = Date.now();
       if (!this._hass || this._asking || (this._askedAt && now - this._askedAt < ALLOWED_AGAIN)) return;
@@ -722,16 +722,6 @@ if (!customElements.get(UPLOAD_CARD)) {
       this._render();
     }
 
-    set preview(value) {
-      this._preview = !!value;
-      this._render();
-    }
-
-    _setHidden(hidden) {
-      if (this.hidden === hidden) return;
-      this.hidden = hidden;
-      this.dispatchEvent(new CustomEvent("card-visibility-changed", { detail: { value: !hidden }, bubbles: true, composed: true }));
-    }
 
     _render() {
       if (!this._hass || !this._config) return;
@@ -743,13 +733,9 @@ if (!customElements.get(UPLOAD_CARD)) {
         });
       }
       const t = this._t;
-      const off = this._allowed === false;
-      this._setHidden(off && !this._preview);
-      if (off) {
-        this.shadowRoot.innerHTML = this._preview
-          ? `<style>${UPLOAD_STYLE}</style><ha-card header="${esc(this._config.title || t.upCardTitle)}"><div class="card-content">` +
-            `<p class="intro">${esc(t.upCardOff)}</p></div></ha-card>`
-          : "";
+      if (this._allowed === false) {
+        this.shadowRoot.innerHTML = `<style>${UPLOAD_STYLE}</style><ha-card header="${esc(this._config.title || t.upCardTitle)}">` +
+          `<div class="card-content"><ha-alert alert-type="info" title="${esc(t.upCardOffTitle)}">${esc(t.upCardOff)}</ha-alert></div></ha-card>`;
         return;
       }
       const s = this._state;

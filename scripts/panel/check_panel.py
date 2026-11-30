@@ -2699,15 +2699,15 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             },
         )
         expect(saved["success"], str(saved))
-        # While nobody may upload, the card is out of sight on the dashboard
+        # While nobody may upload, the card says so and offers nothing to choose
         await access("off")
         user = await _open(browser, instance, USER, path="/storybox-test/upload")
         try:
-            # Home Assistant takes a hidden card out of its frame; the view has no other card
-            await user.locator("hui-card[hidden]").first.wait_for(state="attached", timeout=90000)
+            off_card = user.locator("storybox-plus-upload-card ha-card")
+            await off_card.get_by_text("Uploading is switched off").wait_for(timeout=90000)
             expect(
-                await user.locator("storybox-plus-upload-card ha-card").count() == 0,
-                "the card shows while uploading is off",
+                await off_card.locator("ha-button").count() == 0,
+                "buttons on the card while uploading is off",
             )
             await access("users")
             await user.reload()

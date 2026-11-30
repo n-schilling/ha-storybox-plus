@@ -96,6 +96,7 @@ _CHAPTER_MESSAGES = {
     "tune_on": "A Tune lies on the figure; take it off first",
     "tune_not_changed": "The cloud took the Tune change but does not show it yet",
     "chapter_missing": "The cloud answered, but the chapter is not on the figure",
+    "not_audio": "The cloud takes only the audio formats my.tonies.com lists",
 }
 
 
@@ -770,6 +771,9 @@ async def websocket_add_chapter(
         return
     if not data:
         connection.send_error(msg["id"], "empty_file", _CHAPTER_MESSAGES["empty_file"])
+        return
+    if Path(filename).suffix.lower() not in AUDIO_TYPES:
+        connection.send_error(msg["id"], "not_audio", _CHAPTER_MESSAGES["not_audio"])
         return
     title = (msg.get("title") or "").strip() or Path(filename).stem or filename
     audio_type = content_type(filename)
