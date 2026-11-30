@@ -15,9 +15,13 @@ flowchart LR
     subgraph sp["Storybox Plus"]
         coordinator["Coordinator<br/>boxes, figures, live state"]
         stores[("Stores<br/>listening, battery,<br/>chapters, favourites,<br/>night modes, limits")]
+        library[("Library<br/>media folder<br/>Storybox Plus")]
         ws --> coordinator
         coordinator <--> stores
+        ws --> library
+        library -->|"files as chapters"| coordinator
     end
+    devices(["Users and devices<br/>of the home network"]) -->|"upload card, upload page,<br/>/api/storybox_plus/upload"| library
     rest --> coordinator
     push --> coordinator
     coordinator -->|"favourites, sleep timer,<br/>alarm, player commands"| push
@@ -102,7 +106,7 @@ Other devices can put files into the library, never onto a figure: what comes in
 - **Every user of Home Assistant**: signed in as anywhere else. Users without administrator rights upload through the dashboard card **Storybox Plus · Library upload** (`custom:storybox-plus-upload-card`, option `title`); scripts and devices post to `/api/storybox_plus/upload` with a long-lived access token. The address has no page then: in a browser it answers „not found“.
 - **Also without signing in, from the home network**: additionally anybody whose address is private or link-local and who does not come through Home Assistant Cloud. The same address then opens a small upload page in the browser, for phones, tablets and computers without a Home Assistant account. A request without signing in must carry the header `X-Storybox-Upload`, which a form on a foreign web page cannot send, and name Home Assistant by an IP address, `homeassistant.local` or the host of its internal URL (Settings → System → Network), so a foreign name pointed at it (DNS rebinding) does not count. The machine Home Assistant runs on and the Supervisor's network of the apps (`172.30.32.0/23`) never count as the home network: a reverse proxy or tunnel there, such as an NGINX or Cloudflare app, would pass on requests from the internet. Behind a reverse proxy, Home Assistant must know the proxy (`trusted_proxies`), which then names the real sender; without it, uploads without signing in through the proxy are refused.
 
-A post is `multipart/form-data` with the field `file` and, before it, an optional `title`; one file per request, at most 200 MB, in a format the cloud takes (AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS, WMA). Up to three uploads run at once, a fourth is told `busy`; a sender that sends nothing for a minute, or takes longer than 15 minutes in all, is cut off. A file that would leave less than 1 GB free on the disk is refused; what an upload cut off by a restart left behind is removed at the next start. The answer is the new entry as JSON (status 201), or a `code`: `off`, `not_allowed`, `not_audio`, `too_large`, `empty_file`, `no_file`, `no_space`, `stalled`, `busy` or `write_failed` (the folder cannot be written). Every file taken fires the event `storybox_plus_collection_added` with `name`, `title` and `by` (the user's name or the address), for example to announce it:
+A post is `multipart/form-data` with the field `file` and, before it, an optional `title`; one file per request, at most 200 MB, in a format the cloud takes (AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS, WMA). Up to three uploads run at once, a fourth is told `busy`; a sender that sends nothing for a minute, or takes longer than 15 minutes in all, is cut off. A file that would leave less than 1 GB free on the disk is refused; what an upload cut off by a restart left behind is removed at the next start. The answer is the new entry as JSON (status 201), or a `code`: `off`, `not_allowed`, `not_audio`, `too_large`, `empty_file`, `no_file`, `no_space`, `stalled`, `busy` or `write_failed` (the folder cannot be written). Every file taken fires the event `storybox_plus_collection_added` with `id`, `title` and `by` (the user's name or the address), for example to announce it:
 
 ```bash
 curl -H "Authorization: Bearer <token>" -F "title=Gute Nacht" -F "file=@lied.mp3" \
@@ -204,6 +208,7 @@ The page shows the settings each box has, as the cloud names them, and changes t
 | skipping chapters by tapping, the ear that skips forward, winding by tilting | yes | |
 | tilt and tap, tap direction, LED (on, dimmed, off) | | yes |
 | age mode, language | with the box's feature flag | with the box's feature flag |
+| [keep awake](#keep-awake): off, always while on, only while charging (kept in Home Assistant) | yes | |
 
 A new name reaches the box's device in Home Assistant at once, also one given in the app; a name given to the device in Home Assistant stays. The card shows the box in its colour, with the picture the app uses.
 
@@ -213,7 +218,7 @@ A Toniebox 1 also takes a presence entity there: a device tracker of the box (fr
 
 ## Keep awake
 
-A Toniebox 2 falls asleep 300 seconds after its last use, to the second, and stays asleep until it is used at the box again; asleep it hears no command, and the cloud cannot wake it. In a box's settings (Setup → the box), **Keep awake** gives the box's player a button, on the page and on the dashboard card, while the box is online: **Always while on** holds the box awake as long as the button is on; **Only while charging** does so only while the box also charges, so a box on its battery still falls asleep and does not run down. **Off** leaves the button out.
+A Toniebox 2 falls asleep 300 seconds after its last use, to the second, and stays asleep until it is used at the box again; asleep it hears no command, and the cloud cannot wake it. In the view **Settings** of a box (the cog on its card), **Keep awake** gives the box's player a button, on the page and on the dashboard card, while the box is online: **Always while on** holds the box awake as long as the button is on; **Only while charging** does so only while the box also charges, so a box on its battery still falls asleep and does not run down. **Off** leaves the button out.
 
 While the button holds the box awake, the integration writes the brightness of the light ring back unchanged every four minutes, the only command found that the box counts as use without a sound (tested on 30 November 2026: jumping within the chapter, pausing it again and the sleep timer do not count; ending the alarm's preview counts, but makes a sound). It skips a turn while the box plays, which holds it awake anyway, and stops once the box sleeps, the button goes off, or the box stops charging for **Only while charging**. The button's icon is coloured while the box is held awake now. Whether the button is on is kept, so it goes on after a restart. Every user may press it; the action `storybox_plus.set_keep_awake` (see [automations](automations.md#actions)) switches it too, and the media player tells `mode`, `on` and `active` in its attribute `keep_awake`.
 

@@ -17,7 +17,8 @@ What it is for, for example:
 - a library of your own audio files in Home Assistant that go onto any creative figure as chapters, filled from the page, a dashboard card for every user, or other devices of the home network;
 - the settings of a box, such as its name, maximum volume, light ring and tapping, changed on the page;
 - how much was listened to, per figure, per chapter and per day, and when: per weekday and hour;
-- playing, pausing, skipping, the volume and the sleep timer of a Toniebox 2 right on its card, and its headphones shown.
+- playing, pausing, skipping, the volume and the sleep timer of a Toniebox 2 right on its card, and its headphones shown;
+- a Toniebox 2 kept awake from its player, always or only while it charges, so commands from Home Assistant still reach it.
 
 Everything it does, topic by topic: [What it does](docs/features.md).
 

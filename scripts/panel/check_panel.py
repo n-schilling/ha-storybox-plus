@@ -2682,9 +2682,6 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             "open while users only",
         )
         await page.locator(f"{PANEL} ha-button[data-act=upcopy]").wait_for()
-        if shots is not None:
-            await page.wait_for_timeout(400)
-            await page.locator(f"{PANEL} #sheet").screenshot(path=str(shots / "library.png"))
 
         saved = await api.ws(
             instance.token,
@@ -2754,6 +2751,11 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await anonymous.locator("#send").click()
             await anonymous.get_by_text("1 Dateien sind in der Bibliothek.").wait_for()
             expect(await names() == ["Grandma sings", "Lullaby"], str(await names()))
+            if shots is not None:
+                # The library with two files and the page of the home network to share
+                await _goto(page, instance, "figures/collection", ".item")
+                await page.wait_for_timeout(400)
+                await page.locator(f"{PANEL} #sheet").screenshot(path=str(shots / "library.png"))
             await access("off")
             response = await guest.request.get(f"{instance.base}/api/storybox_plus/upload")
             expect(response.status == 404, f"the page while off: {response.status}")

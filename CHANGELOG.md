@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-11-30
+
+### Changed
+
+- The documentation names keep awake everywhere it belongs (the settings of a box, the player's buttons, the media player's attribute `keep_awake`, the README), shows the library and its upload in the overview, and the event `storybox_plus_collection_added` with `id`. New pictures of the library and of a box's settings with keep awake.
+
 ## [2.7.0] - 2026-11-30
 
 ### Changed
