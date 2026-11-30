@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-11-30
+
 ### Changed
 
 - The upload card no longer hides itself while uploading from other devices is switched off: it says that uploading is switched off and where an administrator allows it, without the controls, so a user knows what is going on.
