@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.2] - 2026-11-30
+
 ### Changed
 
 - The upload page at `/api/storybox_plus/upload` is served only while devices of the home network may upload without signing in. While only users of Home Assistant may, nobody could use it, so the address answers „not found“ in the browser instead of offering a page that refuses the upload; posting with an access token works as before.
