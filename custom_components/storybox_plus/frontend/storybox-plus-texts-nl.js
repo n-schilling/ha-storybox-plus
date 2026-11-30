@@ -432,6 +432,7 @@ export default {
   "upNetwork": "Home Assistant is niet bereikbaar. Controleer de verbinding en probeer het opnieuw.",
   "upNoSpace": "De schijf van Home Assistant is bijna vol; het bestand is niet bewaard.",
   "upStalled": "De upload kwam niet meer aan; probeer het opnieuw.",
+  "upBusy2": "Er lopen andere uploads; probeer het zo opnieuw.",
   "e_no_space": "De schijf van Home Assistant is bijna vol; het bestand is niet bewaard.",
   "upOther": "{name} kon niet worden geüpload ({e}).",
   "fromCode": "Inhoud via een code",

@@ -432,6 +432,7 @@ export default {
   "upNetwork": "Home Assistant non è raggiungibile. Controlla la connessione e riprova.",
   "upNoSpace": "Il disco di Home Assistant è quasi pieno; il file non è stato salvato.",
   "upStalled": "Il caricamento ha smesso di arrivare; riprova.",
+  "upBusy2": "Sono in corso altri caricamenti; riprova tra poco.",
   "e_no_space": "Il disco di Home Assistant è quasi pieno; il file non è stato salvato.",
   "upOther": "Impossibile caricare {name} ({e}).",
   "fromCode": "Contenuto da un codice",

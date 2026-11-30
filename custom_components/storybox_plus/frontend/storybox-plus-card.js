@@ -764,7 +764,7 @@ if (!customElements.get(UPLOAD_CARD)) {
           const body = await resp.json().catch(() => null);
           code = typeof body?.code === "string" ? body.code : resp.status === 413 ? "too_large" : `HTTP ${resp.status}`;
         }
-        const key = { network: "upNetwork", not_allowed: "upNotAllowed", off: "upOff", not_audio: "upNotAudio", too_large: "upTooLarge", no_space: "upNoSpace", stalled: "upStalled" }[code] || "upOther";
+        const key = { network: "upNetwork", not_allowed: "upNotAllowed", off: "upOff", not_audio: "upNotAudio", too_large: "upTooLarge", no_space: "upNoSpace", stalled: "upStalled", busy: "upBusy2" }[code] || "upOther";
         s.line = { kind: "error", text: fill(t[key], { name: file.name, e: code.slice(0, 40) }) };
         s.files = s.files.slice(i);
         s.busy = false;

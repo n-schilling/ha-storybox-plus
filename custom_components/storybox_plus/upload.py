@@ -63,6 +63,10 @@ OWN_HOSTS = ("homeassistant.local", "homeassistant")
 TITLE_READ_MAX = 4096
 # How long a request may send nothing before it counts as stalled (seconds)
 STALL_SECONDS = 60
+# How long one upload may take in all: 200 MB at under 0.25 MB/s (seconds)
+UPLOAD_SECONDS = 15 * 60
+# Uploads at the same time; one more is refused as busy instead of waiting
+UPLOADS_AT_ONCE = 3
 # Room for the parts around the file in a request's declared length
 FORM_OVERHEAD = 64 * 1024
 PAGE = Path(__file__).parent / "pages" / "upload.html"
@@ -164,8 +168,8 @@ class UploadView(HomeAssistantView):
     requires_auth = False
 
     def __init__(self) -> None:
-        """One upload at a time; the page is read on its first request."""
-        self._lock = asyncio.Lock()
+        """No upload yet; the page is read on its first request."""
+        self._running = 0
         self._page: str | None = None
 
     async def get(self, request: web.Request) -> web.StreamResponse:
@@ -198,23 +202,35 @@ class UploadView(HomeAssistantView):
         # A file that is too large is refused before it is sent, so the sender reads why
         if (request.content_length or 0) > MEDIA_MAX_BYTES + FORM_OVERHEAD:
             return _refuse("too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
-        async with self._lock:
-            try:
-                await hass.async_add_executor_job(
-                    collection.check_space,
-                    collection.folder(hass),
-                    request.content_length or MEDIA_MAX_BYTES,
-                )
-            except collection.CollectionError as err:
-                return _refuse(err.code, HTTPStatus.INSUFFICIENT_STORAGE)
-            except OSError as err:
-                _LOGGER.warning("The library folder cannot be written: %s", err)
-                return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
-            try:
+        # A slow sender holds nothing the others wait for: a few run side by side, each
+        # with a deadline, and the library's own lock covers only the final move
+        if self._running >= UPLOADS_AT_ONCE:
+            return _refuse("busy", HTTPStatus.SERVICE_UNAVAILABLE)
+        self._running += 1
+        try:
+            return await self._guarded(hass, request, by)
+        finally:
+            self._running -= 1
+
+    async def _guarded(self, hass: HomeAssistant, request: web.Request, by: str) -> web.Response:
+        """Check the disk, then take the upload within its deadline."""
+        try:
+            await hass.async_add_executor_job(
+                collection.check_space,
+                collection.folder(hass),
+                request.content_length or MEDIA_MAX_BYTES,
+            )
+        except collection.CollectionError as err:
+            return _refuse(err.code, HTTPStatus.INSUFFICIENT_STORAGE)
+        except OSError as err:
+            _LOGGER.warning("The library folder cannot be written: %s", err)
+            return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
+        try:
+            async with asyncio.timeout(UPLOAD_SECONDS):
                 return await self._take(hass, request, by)
-            except TimeoutError:
-                _LOGGER.warning("An upload into the library from %s stalled", by)
-                return _refuse("stalled", HTTPStatus.REQUEST_TIMEOUT)
+        except TimeoutError:
+            _LOGGER.warning("An upload into the library from %s stalled", by)
+            return _refuse("stalled", HTTPStatus.REQUEST_TIMEOUT)
 
     async def _take(self, hass: HomeAssistant, request: web.Request, by: str) -> web.Response:
         try:

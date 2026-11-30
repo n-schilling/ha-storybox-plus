@@ -432,6 +432,7 @@ export default {
   "upNetwork": "Home Assistant jest nieosiągalny. Sprawdź połączenie i spróbuj ponownie.",
   "upNoSpace": "Dysk Home Assistant jest prawie pełny; plik nie został zapisany.",
   "upStalled": "Wysyłanie przestało docierać; spróbuj ponownie.",
+  "upBusy2": "Trwają inne wysyłania; spróbuj za chwilę.",
   "e_no_space": "Dysk Home Assistant jest prawie pełny; plik nie został zapisany.",
   "upOther": "Nie udało się wysłać {name} ({e}).",
   "fromCode": "Zawartość z kodu",

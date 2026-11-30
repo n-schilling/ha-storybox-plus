@@ -432,6 +432,7 @@ export default {
   "upNetwork": "Home Assistant est injoignable. Vérifiez la connexion et réessayez.",
   "upNoSpace": "Le disque de Home Assistant est presque plein ; le fichier n'a pas été gardé.",
   "upStalled": "L'envoi n'arrivait plus ; réessayez.",
+  "upBusy2": "D'autres envois sont en cours ; réessayez dans un instant.",
   "e_no_space": "Le disque de Home Assistant est presque plein ; le fichier n'a pas été gardé.",
   "upOther": "{name} n'a pas pu être envoyé ({e}).",
   "fromCode": "Contenu à partir d'un code",

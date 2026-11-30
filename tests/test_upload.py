@@ -175,6 +175,10 @@ async def _local_uploads(hass: HomeAssistant, http: Any, tmp_path: Path) -> None
     with patch.object(upload.collection, "FREE_MIN_BYTES", 2**62):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert (answer.status, (await answer.json())["code"]) == (507, "no_space")
+    # More uploads at once than allowed: the next one is told to come back
+    with patch.object(upload, "UPLOADS_AT_ONCE", 0):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (503, "busy")
     # A sender that stops sending
     with patch.object(upload, "_stalls", side_effect=TimeoutError):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)

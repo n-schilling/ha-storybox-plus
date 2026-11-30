@@ -432,6 +432,7 @@ export default {
   "upNetwork": "O Home Assistant não pode ser acessado. Verifique a conexão e tente de novo.",
   "upNoSpace": "O disco do Home Assistant está quase cheio; o arquivo não foi guardado.",
   "upStalled": "O envio parou de chegar; tente de novo.",
+  "upBusy2": "Outros envios estão em andamento; tente de novo em instantes.",
   "e_no_space": "O disco do Home Assistant está quase cheio; o arquivo não foi guardado.",
   "upOther": "Não foi possível enviar {name} ({e}).",
   "fromCode": "Conteúdo de um código",
