@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-11-30
+
 ### Fixed
 
 - The dashboard card fits a third of a wall display (370 × 262 px) again when its box has the button to keep it awake: in a card narrower than 600 px the buttons are a little smaller, so all nine stay in one row instead of the last one wrapping below the card.
