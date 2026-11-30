@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-11-30
+
 ### Added
 
 - A bought figure whose chapters no box has timed yet says so above its chapters: the times appear once it stands on a Toniebox. Its total length shows as the library tells it, and where the library tells none either, it no longer reads 0:00.
