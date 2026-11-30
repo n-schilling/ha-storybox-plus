@@ -21,7 +21,7 @@ All notable changes to this project are documented here. The format follows
 
 - A recording of the live channel that ends at its time really ends: until now its time ran out on the page, but every message of the boxes was still written to the log as a debug line of the source live until Home Assistant restarted.
 - After an alarm the box no longer goes on at the alarm's volume: when the first level the box reports after the alarm is louder than the one before, the integration sets the one before back.
-- A figure with its own volume keeps it through an alarm. The box reports no figure as the alarm starts and the same figure again once it stopped; this no longer counts as taking it off and placing it again, so taking the figure off afterwards brings back the level from before it, not the alarm's. A figure that is not back 10 seconds after the alarm stopped counts as taken off then.
+- A figure with its own volume keeps it through an alarm. The box reports no figure as the alarm starts and the same figure again once it stopped; this no longer counts as taking it off and placing it again, so taking the figure off afterwards brings back the level from before it, not the alarm's. A figure that is not back 10 seconds after the alarm stopped counts as taken off then, and so does one taken off just before an alarm that does not ring.
 
 ## [2.3.1] - 2026-11-29
 

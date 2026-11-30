@@ -160,9 +160,9 @@ CHAPTER_CONFIRM_PAUSE = 2.0
 AFTER_RING = timedelta(seconds=15)
 # As its alarm starts to ring the box reports no figure, and the same figure again once
 # the alarm stopped (seen 29.11.2026: 0.5 s after the alarm's time, before the box says
-# the timer completed). Within this time of the alarm's time a figure that leaves keeps
+# the timer completed). Within these seconds of the alarm's time a figure that leaves keeps
 # its level; one that is not back this many seconds after the alarm stopped is taken off.
-RING_WINDOW = timedelta(seconds=60)
+RING_WINDOW = 60.0
 BACK_AFTER_RING = 10.0
 # A chapter the cloud does not show yet, though it told a box the figure changed,
 # is looked for again this many seconds later
@@ -354,8 +354,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._ring: dict[str, _Ring] = {}
         # Per box: the figure with a level the box dropped as its alarm rang, kept until
         # it is back, and the look whether it came back after the alarm stopped
-        self._held: set[str] = set()
-        self._held_timers: dict[str, CALLBACK_TYPE] = {}
+        self._held: dict[str, CALLBACK_TYPE | None] = {}
         # One check of the cloud's interface at a time
         self._cloud_check_lock = asyncio.Lock()
         # Per box: the look whether it stayed offline, for the favourites
@@ -954,9 +953,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             box_state.online = event.data if isinstance(event.data, bool) else None
             if box_state.online is False:
                 self._stop_playing(box_state)
-                if box_state.box.id in self._held:
-                    self._unhold(box_state.box.id)
-                    self._follow_figure_volume(box_state)
+                self._release_held(box_state)
                 box_state.ringing = None
                 self._ring.pop(box_state.box.id, None)
                 self._note_asleep_later(box_state.box.id)
@@ -1110,8 +1107,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             and self.volumes.raised(box_id) is not None
             and self._alarm_rings(box_state)
         ):
-            # The figure most likely still stands: its level and the one to restore stay
-            self._held.add(box_id)
+            # The figure most likely still stands: its level and the one to restore stay.
+            # Before the alarm rings, look again in any case: it may never ring
+            self._held.setdefault(box_id, None)
+            if box_state.ringing is None:
+                self._look_for_held_later(box_id, RING_WINDOW + BACK_AFTER_RING)
             return
         self._unhold(box_id)
         self._follow_figure_volume(box_state)
@@ -1124,36 +1124,43 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if timer is None or timer.alarm is None or timer.until is None:
             return False
         return timer.state in ("on", "completed") and (
-            abs(dt_util.utcnow() - timer.until) <= RING_WINDOW
+            abs(dt_util.utcnow() - timer.until) <= timedelta(seconds=RING_WINDOW)
         )
 
-    def _look_for_held_later(self, box_id: str) -> None:
+    def _look_for_held_later(self, box_id: str, delay: float = BACK_AFTER_RING) -> None:
         """After the alarm stopped: a figure not back by then was taken off while it rang."""
 
         @callback
         def _look(_now: datetime) -> None:
-            self._held_timers.pop(box_id, None)
+            # Only while held: letting go cancels the look
+            self._held[box_id] = None
             box_state = self.data.boxes.get(box_id) if self.data is not None else None
-            if box_id not in self._held or box_state is None:
-                return
-            self._held.discard(box_id)
-            if box_state.tonie_id is None:
-                self._follow_figure_volume(box_state)
+            # Ringing again: the next stop of the alarm looks again
+            if box_state is not None and box_state.ringing is None:
+                self._release_held(box_state)
 
-        if (cancel := self._held_timers.pop(box_id, None)) is not None:
-            cancel()
-        self._held_timers[box_id] = async_call_later(self.hass, BACK_AFTER_RING, _look)
+        self._unhold(box_id)
+        self._held[box_id] = async_call_later(self.hass, delay, _look)
 
-    def _unhold(self, box_id: str) -> None:
-        self._held.discard(box_id)
-        if (cancel := self._held_timers.pop(box_id, None)) is not None:
+    def _release_held(self, box_state: BoxState) -> None:
+        """A figure held through the alarm that is not back counts as taken off now."""
+        if self._unhold(box_state.box.id) and box_state.tonie_id is None:
+            self._follow_figure_volume(box_state)
+
+    def _unhold(self, box_id: str) -> bool:
+        """Forget a figure held through the alarm; return whether one was held."""
+        if box_id not in self._held:
+            return False
+        if (cancel := self._held.pop(box_id)) is not None:
             cancel()
+        return True
 
     @callback
     def _cancel_held_timers(self) -> None:
-        for cancel in self._held_timers.values():
-            cancel()
-        self._held_timers.clear()
+        for cancel in self._held.values():
+            if cancel is not None:
+                cancel()
+        self._held.clear()
 
     def _follow_figure_volume(self, box_state: BoxState) -> None:
         """Set the level of the figure just placed, or restore the box's after one left."""

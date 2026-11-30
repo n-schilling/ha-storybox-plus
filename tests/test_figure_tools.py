@@ -33,6 +33,7 @@ from .conftest import (
     TONIE_ID,
     TONIE_NAME,
     FakeCloud,
+    FakePush,
     PushChannels,
     entity_id,
 )
@@ -191,6 +192,24 @@ async def _set_volume(client: Any, tonie_id: str, level: int | None) -> dict[str
     )
 
 
+async def _figure_on(
+    hass: HomeAssistant,
+    push: PushChannels,
+    hass_ws_client: WebSocketGenerator,
+    own: int,
+    before: int,
+) -> FakePush:
+    """Give the figure a level of its own and place it on a box at another level."""
+    await _set_volume(await hass_ws_client(hass), DISC_ID, own)
+    channel = push.last
+    channel.connect()
+    channel.removed()
+    channel.volume(before)
+    channel.playback(DISC_ID, chapter=0)
+    channel.volume(own)
+    return channel
+
+
 async def test_figure_volume_set_and_restored(
     hass: HomeAssistant,
     push: PushChannels,
@@ -290,14 +309,7 @@ async def test_figure_volume_kept_through_the_alarm(
     Seen 29.11.2026: ``{"tonie":null}`` a moment after the alarm's time, 4 ms before
     the box says the timer completed; the same figure again after the alarm stopped.
     """
-    client = await hass_ws_client(hass)
-    await _set_volume(client, DISC_ID, 3)
-    channel = push.last
-    channel.connect()
-    channel.removed()
-    channel.volume(8)
-    channel.playback(DISC_ID, chapter=0)
-    channel.volume(3)
+    channel = await _figure_on(hass, push, hass_ws_client, own=3, before=8)
     channel.sleep_timer("on", until=dt_util.utcnow() - timedelta(seconds=0.5), alarm=True)
     channel.removed()
     channel.sleep_timer("completed", alarm=True)
@@ -323,14 +335,7 @@ async def test_figure_taken_off_during_the_alarm(
     hass_ws_client: WebSocketGenerator,
 ) -> None:
     """A figure that does not come back after the alarm counts as taken off then."""
-    client = await hass_ws_client(hass)
-    await _set_volume(client, DISC_ID, 3)
-    channel = push.last
-    channel.connect()
-    channel.removed()
-    channel.volume(8)
-    channel.playback(DISC_ID, chapter=0)
-    channel.volume(3)
+    channel = await _figure_on(hass, push, hass_ws_client, own=3, before=8)
     channel.ring("alarmLoop1.opus")
     channel.removed()
     channel.ring(None)
@@ -349,6 +354,51 @@ async def test_figure_taken_off_during_the_alarm(
     channel.online(False)
     await hass.async_block_till_done()
     assert _volumes(push)[-1] == 8
+
+
+async def test_figure_held_before_an_alarm_that_never_rings(
+    hass: HomeAssistant,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A figure taken off just before the alarm's time is not held for ever."""
+    channel = await _figure_on(hass, push, hass_ws_client, own=4, before=7)
+    channel.sleep_timer("on", until=dt_util.utcnow() + timedelta(seconds=20), alarm=True)
+    channel.removed()
+    channel.sleep_timer("off")
+    await hass.async_block_till_done()
+    assert _volumes(push) == [4]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=71))
+    await hass.async_block_till_done()
+    assert _volumes(push) == [4, 7]
+
+
+async def test_figure_held_while_the_alarm_rings_again(
+    hass: HomeAssistant,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The look after the alarm waits while it rings again, and the figure keeps its level."""
+    channel = await _figure_on(hass, push, hass_ws_client, own=4, before=7)
+    channel.ring("alarmLoop1.opus")
+    channel.removed()
+    channel.ring(None)
+    channel.ring("alarmLoop1.opus")
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done()
+    assert _volumes(push) == [4]
+    channel.ring(None)
+    channel.volume(12)
+    channel.playback(DISC_ID, chapter=0)
+    await hass.async_block_till_done()
+    assert _volumes(push)[-1] == 4
+    channel.volume(4)
+    channel.removed()
+    await hass.async_block_till_done()
+    assert _volumes(push)[-1] == 7
 
 
 async def test_figure_volume_store(hass: HomeAssistant) -> None:
