@@ -339,7 +339,7 @@ export default {
   "favOff": "Preferito: togli la stella",
   "favIs": "Preferito",
   "favHint": "Una stella segna un capitolo preferito. Come suonano i preferiti su una Toniebox 2 si imposta per l'account in Configurazione → Preferenze, e per questo solo personaggio in Impostazioni.",
-  "lengthsLater": "La durata dei capitoli compare appena il personaggio è stato per la prima volta su una Toniebox.",
+  "lengthsLater": "La durata dei capitoli compare appena il personaggio è su una Toniebox.",
   "favMode": "Come suonano i suoi preferiti",
   "favModeHint": "Su una Toniebox 2, quando il personaggio ha una stella. Prima i preferiti: appoggiato sulla box, il personaggio parte dai suoi preferiti e dopo suona gli altri capitoli. Prima un preferito a caso: lo stesso, ma ogni volta con un altro preferito all'inizio. Solo i preferiti: ogni altro capitolo viene saltato e la box va in pausa dopo l'ultimo preferito. Solo i preferiti all'ora della nanna: di giorno prima i preferiti, durante un'ora della nanna della box solo i preferiti. L'inizio di un capitolo saltato si sente per un attimo; senza internet o senza Home Assistant la box suona come sempre.",
   "favMode_account": "Come per l'account ({m})",

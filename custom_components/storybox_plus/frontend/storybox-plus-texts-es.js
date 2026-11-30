@@ -339,7 +339,7 @@ export default {
   "favOff": "Favorito: quitar la estrella",
   "favIs": "Favorito",
   "favHint": "Una estrella marca un capítulo favorito. Cómo suenan los favoritos en una Toniebox 2 se ajusta para la cuenta en Ajustes → Preferencias, y solo para esta figura en Ajustes.",
-  "lengthsLater": "Los tiempos de los capítulos aparecen en cuanto la figura haya estado por primera vez en una Toniebox.",
+  "lengthsLater": "Los tiempos de los capítulos aparecen en cuanto la figura esté en una Toniebox.",
   "favMode": "Cómo suenan sus favoritos",
   "favModeHint": "En una Toniebox 2, cuando la figura tiene alguna estrella. Favoritos primero: al colocarla en la caja, la figura empieza con sus favoritos y después reproduce los demás capítulos. Favorito al azar primero: lo mismo, con un favorito distinto al principio cada vez. Solo los favoritos: se saltan los demás capítulos y la caja se detiene tras el último favorito. Solo los favoritos a la hora de dormir: favoritos primero de día, solo los favoritos dentro de una hora de dormir de la caja. El comienzo de un capítulo que se salta puede oírse un instante; sin internet o sin Home Assistant la caja suena como siempre.",
   "favMode_account": "Como en la cuenta ({m})",

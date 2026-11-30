@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- A figure whose chapters no box has timed yet (it has never stood on a Toniebox) says so above its chapters: the times appear once it has been on a box for the first time. Its total length no longer reads 0:00 meanwhile.
+- A bought figure whose chapters no box has timed yet says so above its chapters: the times appear once it stands on a Toniebox. Its total length shows as the library tells it, and where the library tells none either, it no longer reads 0:00.
 
 ### Fixed
 
