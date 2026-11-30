@@ -40,6 +40,10 @@ if (!customElements.get("storybox-plus-panel")) {
   const OLD_HASH = { boxes: "boxes/overview", figures: "figures/list", listening: "listening/summary", preferences: "setup/preferences" };
   // The views of a box and of a figure: view, text
   const BOX_VIEWS = [["settings", "vSettings"], ["night", "vNight"], ["wakeup", "wakeUpLight"], ["bedtimes", "vBedtimes"], ["battery", "vBattery"], ["automations", "vAutomations"]];
+  // Only a box times the chapters of a bought figure or a disc, the library names them only:
+  // until the figure has stood on one, no chapter has a length. A few missing say nothing
+  const untimed = (f) => f.kind !== "creative" && f.chapters.length > 0 &&
+    !f.chapters.some((c) => Number.isFinite(c.seconds) && c.seconds > 0);
   const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
   const KINDS = ["all", "content", "creative", "disc"];
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
@@ -153,6 +157,7 @@ if (!customElements.get("storybox-plus-panel")) {
     .form-row .haform { flex: 1 1 260px; min-width: 0; }
     .card-content .haform + .bar-row, .card-content ha-alert { margin-top: 8px; }
     .card-content ha-alert { display: block; }
+    .card-content ha-alert.untimed { margin: 0 0 8px; }
     .chapters { list-style: none; margin: 0; padding: 0; }
     .chapters li { display: flex; align-items: center; gap: 10px; padding: 2px 0; min-height: 40px; line-height: 20px; }
     .chapters li + li { border-top: 1px solid var(--divider-color); }
@@ -1994,7 +1999,7 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureRow(f, boxes, households) {
       const t = this._t;
       const sub = this._figureSub(f, households);
-      const meta = [hm(f.seconds), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].map(esc).join(" · ");
+      const meta = [untimed(f) ? "" : hm(f.seconds), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].filter(Boolean).map(esc).join(" · ");
       return this._item("openfig", f.id, this._pic(f.image_url), f.name, [sub, meta].filter(Boolean).join("<br>"),
         `<span class="badges">${this._figureBadges(f, boxes)}</span>`);
     }
@@ -2027,7 +2032,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const facts = [t[`kind1_${f.kind}`], f.genre?.title || f.genre?.key,
         Number.isFinite(f.min_age) ? fill(t.figAgeFrom, { n: this._fmt(f.min_age) }) : "",
         f.language ? this._langName(f.language) : ""].filter(Boolean);
-      const meta = [hm(f.seconds), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })];
+      const meta = [untimed(f) ? "" : hm(f.seconds), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].filter(Boolean);
       if (f.kind === "creative") {
         meta.push(fill(t.free, { t: hm(f.seconds_remaining) }));
         if (Number.isFinite(f.chapters_remaining)) meta.push(fill(t.chaptersFree, { n: this._fmt(f.chapters_remaining) }));
@@ -2043,7 +2048,11 @@ if (!customElements.get("storybox-plus-panel")) {
       let html = this._figureHead(f) + this._progressHtml(f);
       // Every chapter with its favourite star
       const fav = { id: f.id, set: new Set(f.favourites?.chapters || []) };
-      if (f.kind !== "creative") return html + this._section(t.vChapters, this._chapterList(f.chapters, false, fav), { help: t.favHint });
+      if (f.kind !== "creative") {
+        const body = (untimed(f) ? `<ha-alert alert-type="info" class="untimed">${esc(t.lengthsLater)}</ha-alert>` : "") +
+          this._chapterList(f.chapters, false, fav);
+        return html + this._section(t.vChapters, body, { help: t.favHint });
+      }
       if (f.transcoding_errors?.length) {
         const reasons = [...new Set(f.transcoding_errors)].map((r) => t[`reason_${r}`] || r).join(", ");
         html += this._alertHelp("error", fill(t.convErrors, { r: reasons }), t.convErrorsHelp);

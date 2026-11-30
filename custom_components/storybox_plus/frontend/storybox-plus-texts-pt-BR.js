@@ -339,6 +339,7 @@ export default {
   "favOff": "Favorito: tirar a estrela",
   "favIs": "Favorito",
   "favHint": "Uma estrela marca um capítulo favorito. Como os favoritos tocam em uma Toniebox 2 é definido para a conta em Configuração → Preferências, e só para este Tonie em Ajustes.",
+  "lengthsLater": "A duração dos capítulos aparece assim que o Tonie estiver pela primeira vez em uma Toniebox.",
   "favMode": "Como os favoritos dele tocam",
   "favModeHint": "Em uma Toniebox 2, depois que o Tonie tem uma estrela. Favoritos primeiro: ao ser colocado na caixa, o Tonie começa pelos favoritos e toca os outros capítulos depois. Favorito aleatório primeiro: o mesmo, com outro favorito na frente a cada vez. Só os favoritos: todos os outros capítulos são pulados e a caixa pausa depois do último favorito. Só os favoritos na hora de dormir: favoritos primeiro de dia, só os favoritos durante uma hora de dormir da caixa. O começo de um capítulo pulado pode ser ouvido por um instante; sem internet ou sem o Home Assistant a caixa toca como sempre.",
   "favMode_account": "Como na conta ({m})",

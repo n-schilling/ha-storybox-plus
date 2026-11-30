@@ -1193,6 +1193,29 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
 
     await checks.run("a figure's listening time in a tab of its own", figure_listening)
 
+    async def untimed_chapters() -> None:
+        # A bought figure never on a box: names from the library, the times only from a box
+        await _goto(page, instance, "figures/list?key=fig-garden", "ol.chapters")
+        hint = page.locator(f"{PANEL} ha-card ha-alert.untimed")
+        await _until(lambda: _count_is(hint, 1), "the hint above the untimed chapters")
+        text = (await hint.inner_text()).strip()
+        expect(text.startswith("The chapter times appear"), text)
+        first = await hint.evaluate(
+            "el => el.parentElement.classList.contains('card-content') && "
+            "el.parentElement.firstElementChild === el && "
+            "el.nextElementSibling?.matches('ol.chapters')"
+        )
+        expect(first, "the hint is not right above the chapters")
+        # Nor does the head say 0:00 for a figure no box has timed
+        head = await page.locator(f"{PANEL} .head-fig").inner_text()
+        expect("0:00" not in head, head)
+        # A figure whose chapters a box has timed, and a creative one, go without it
+        for figure in ("fig-fox", "fig-grandma"):
+            await _goto(page, instance, f"figures/list?key={figure}&view=chapters", "ol.chapters")
+            expect(await hint.count() == 0, f"the hint on {figure}")
+
+    await checks.run("chapters without times say when they come", untimed_chapters)
+
     async def favourites() -> None:
         await _goto(page, instance, "figures/list", ".item")
         fox = page.locator(f"{PANEL} .item[data-key='fig-fox']")

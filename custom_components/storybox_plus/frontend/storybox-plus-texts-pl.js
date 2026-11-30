@@ -339,6 +339,7 @@ export default {
   "favOff": "Ulubiony: zdejmij gwiazdkę",
   "favIs": "Ulubiony",
   "favHint": "Gwiazdka oznacza ulubiony rozdział. To, jak ulubione grają na Toniebox 2, ustawiasz dla konta w Konfiguracja → Ustawienia, a dla samej tej figurki w Ustawieniach.",
+  "lengthsLater": "Czasy rozdziałów pojawią się, gdy figurka po raz pierwszy stanie na Toniebox.",
   "favMode": "Jak grają jej ulubione",
   "favModeHint": "Na Toniebox 2, gdy figurka ma gwiazdkę. Najpierw ulubione: po położeniu na boxie figurka zaczyna od ulubionych, a pozostałe rozdziały gra po nich. Najpierw losowy ulubiony: to samo, ale na początku jest za każdym razem inny ulubiony. Tylko ulubione: każdy inny rozdział jest pomijany, a box zatrzymuje się po ostatnim ulubionym. Tylko ulubione w porze snu: za dnia najpierw ulubione, a w porze snu boxa tylko ulubione. Początek pomijanego rozdziału można przez chwilę usłyszeć; bez internetu lub Home Assistant box gra jak zawsze.",
   "favMode_account": "Jak dla konta ({m})",

@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A figure whose chapters no box has timed yet (it has never stood on a Toniebox) says so above its chapters: the times appear once it has been on a box for the first time. Its total length no longer reads 0:00 meanwhile.
+
 ### Fixed
 
 - A recording of the live channel that ends at its time really ends: until now its time ran out on the page, but every message of the boxes was still written to the log as a debug line of the source live until Home Assistant restarted.
