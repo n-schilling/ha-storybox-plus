@@ -87,7 +87,8 @@ BOUGHT = [
         "fig-garden",
         "In the Garden",
         "Forest Tales",
-        [("Seeds", 333), ("Rain", 281), ("Snails", 302), ("Harvest", 377), ("Bees", 255)],
+        # Never on a box yet: the library names the chapters but does not time them
+        [("Seeds", None), ("Rain", None), ("Snails", None), ("Harvest", None), ("Bees", None)],
         "en",
     ),
 ]
@@ -183,13 +184,13 @@ def install() -> None:
     def picture(figure_id: str) -> str:
         return f"{base}/local/storybox-demo/{figure_id}.svg"
 
-    def chapters(items: list[tuple[str, float]], prefix: str) -> tuple[Chapter, ...]:
+    def chapters(items: list[tuple[str, float | None]], prefix: str) -> tuple[Chapter, ...]:
         return tuple(
             Chapter(id=f"{prefix}-{i}", title=title, seconds=seconds, file=f"{prefix}-file-{i}")
             for i, (title, seconds) in enumerate(items)
         )
 
-    def bought_chapters(items: list[tuple[str, float]]) -> tuple[Chapter, ...]:
+    def bought_chapters(items: list[tuple[str, float | None]]) -> tuple[Chapter, ...]:
         # Chapters of bought figures have their position as ID, as the box tells them
         return tuple(
             Chapter(id=str(i), title=title, seconds=seconds)
