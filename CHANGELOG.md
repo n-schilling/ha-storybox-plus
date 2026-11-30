@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-11-30
+
 ### Changed
 
 - The library keeps its files under IDs of their own (`<id>.<ending>` in the folder `Storybox Plus`) and what they are in the store `storybox_plus.collection`: the title, the name the file came with, when and from whom. A title is free text now; two entries may share one instead of getting a number, and renaming changes only the store. The list shows the name a file came with where it differs from the title. Files already in the folder, and files put there by other means, are taken in under an ID the next time the library is listed. The WebSocket commands of the library take `item_id` instead of `name`, an entry carries `id`, `original` and `by`, the upload answers with them, and the event `storybox_plus_collection_added` carries `id`.
