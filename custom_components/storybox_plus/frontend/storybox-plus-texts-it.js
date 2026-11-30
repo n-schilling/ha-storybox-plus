@@ -393,7 +393,6 @@ export default {
   "voucherNone": "Riscattato, ma il cloud non indica nuove Tunes.",
   "voucherHint": "Un buono si può riscattare una volta sola; le Tunes compaiono poi sui personaggi a cui si adattano.",
   "pgCollection": "Libreria",
-  "collTitleList": "Libreria",
   "collTitle": "Titolo",
   "collRename": "Rinomina",
   "collKeep": "Tieni",

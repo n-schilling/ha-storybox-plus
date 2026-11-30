@@ -393,7 +393,6 @@ export default {
   "voucherNone": "Resgatado, mas a nuvem não indica nenhum Tune novo.",
   "voucherHint": "Um vale só pode ser resgatado uma vez; os Tunes então aparecem nos Tonies compatíveis.",
   "pgCollection": "Biblioteca",
-  "collTitleList": "Biblioteca",
   "collTitle": "Título",
   "collRename": "Renomear",
   "collKeep": "Manter",

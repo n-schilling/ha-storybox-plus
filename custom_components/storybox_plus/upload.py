@@ -36,7 +36,7 @@ from homeassistant.util.network import is_local
 from homeassistant.util.ulid import ulid_hex
 
 from . import collection
-from .const import AUDIO_TYPES, DOMAIN
+from .const import AUDIO_TYPES, DOMAIN, MEDIA_MAX_BYTES
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -47,8 +47,6 @@ ACCESS_LOCAL = "local"
 ACCESSES = (ACCESS_OFF, ACCESS_USERS, ACCESS_LOCAL)
 # A request without signing in must carry it; a form of another web page cannot
 HEADER = "X-Storybox-Upload"
-# The largest file taken, as the action add_chapter takes from a media source
-MAX_BYTES = 200 * 1024 * 1024
 # Fired for every file that came in this way: name, title, by (a user's name or an address)
 EVENT_ADDED = f"{DOMAIN}_collection_added"
 PAGE = Path(__file__).parent / "pages" / "upload.html"
@@ -121,17 +119,19 @@ class UploadView(HomeAssistantView):
     requires_auth = False
 
     def __init__(self) -> None:
-        """One upload at a time."""
+        """One upload at a time; the page is read on its first request."""
         self._lock = asyncio.Lock()
+        self._page: str | None = None
 
     async def get(self, request: web.Request) -> web.StreamResponse:
         """Serve the page, unless uploading is off."""
         hass = request.app[KEY_HASS]
         if hass.data[DATA_UPLOAD].access == ACCESS_OFF:
             return web.Response(status=HTTPStatus.NOT_FOUND)
-        html = await hass.async_add_executor_job(PAGE.read_text, "utf-8")
+        if self._page is None:
+            self._page = await hass.async_add_executor_job(PAGE.read_text, "utf-8")
         return web.Response(
-            text=html,
+            text=self._page,
             content_type="text/html",
             headers={
                 "Cache-Control": "no-store",
@@ -163,7 +163,7 @@ class UploadView(HomeAssistantView):
             if not isinstance(part, BodyPartReader):
                 continue
             if part.name == "title":
-                title = (await part.text()).strip()[: collection.TITLE_MAX] or None
+                title = (await part.text()).strip() or None
             elif part.name == "file" and part.filename:
                 return await self._receive(hass, part, part.filename, title, by)
         return _refuse("no_file", HTTPStatus.BAD_REQUEST)
@@ -191,7 +191,7 @@ class UploadView(HomeAssistantView):
         try:
             while chunk := await part.read_chunk(1024 * 1024):
                 size += len(chunk)
-                if size > MAX_BYTES:
+                if size > MEDIA_MAX_BYTES:
                     return _refuse("too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
                 await hass.async_add_executor_job(handle.write, chunk)
             await hass.async_add_executor_job(handle.close)

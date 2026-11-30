@@ -151,7 +151,7 @@ async def test_local(
     assert (await answer.json())["code"] == "no_file"
     answer = await http.post(upload.URL, data=b"plain", headers=HEADERS)
     assert (await answer.json())["code"] == "no_file"
-    with patch.object(upload, "MAX_BYTES", 4):
+    with patch.object(upload, "MEDIA_MAX_BYTES", 4):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert answer.status == 413
     # Nothing half is left behind

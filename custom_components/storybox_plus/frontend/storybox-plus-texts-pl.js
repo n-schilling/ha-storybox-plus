@@ -393,7 +393,6 @@ export default {
   "voucherNone": "Zrealizowano, ale chmura nie podaje żadnego nowego Tune.",
   "voucherHint": "Kupon można zrealizować raz; Tunes pojawią się potem na figurkach, do których pasują.",
   "pgCollection": "Biblioteka",
-  "collTitleList": "Biblioteka",
   "collTitle": "Tytuł",
   "collRename": "Zmień nazwę",
   "collKeep": "Zachowaj",

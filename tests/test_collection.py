@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
-import aiohttp
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 from pytest_homeassistant.typing import ClientSessionGenerator, WebSocketGenerator
@@ -17,20 +16,12 @@ from custom_components.storybox_plus import collection
 from custom_components.storybox_plus.const import DOMAIN
 
 from .conftest import CREATIVE_ID, HOUSEHOLD_ID, FakeCloud, PushChannels
+from .test_websocket import _upload
 
 
 async def _ask(client: Any, msg: dict[str, Any]) -> dict[str, Any]:
     await client.send_json_auto_id(msg)
     return await client.receive_json()
-
-
-async def _upload(hass_client: ClientSessionGenerator, name: str, content: bytes) -> str:
-    http = await hass_client()
-    data = aiohttp.FormData(quote_fields=False)
-    data.add_field("file", content, filename=name, content_type="audio/mpeg")
-    response = await http.post("/api/file_upload", data=data)
-    assert response.status == 200, await response.text()
-    return str((await response.json())["file_id"])
 
 
 def test_folder_and_titles(hass: HomeAssistant, tmp_path: Path) -> None:
@@ -69,7 +60,8 @@ def test_files(tmp_path: Path) -> None:
     # Renaming to its own title keeps the name; to another one's, it is kept apart
     assert collection.rename(base, "Lied.mp3", "Lied").name == "Lied.mp3"
     assert collection.rename(base, "Lied.mp3", "Lied (2)").name == "Lied (2) (2).mp3"
-    assert collection.read(base, "in.mp3") == (b"three", "in.mp3")
+    data, item = collection.read(base, "in.mp3")
+    assert (data, item.name, item.title) == (b"three", "in.mp3", "in")
     collection.remove(base, "in.mp3")
     for name in ("in.mp3", "../in.mp3", "notes.txt", "sub.mp3"):
         with pytest.raises(collection.CollectionError, match="unknown_item"):

@@ -393,7 +393,6 @@ export default {
   "voucherNone": "Ingewisseld, maar de cloud noemt geen nieuwe Tune.",
   "voucherHint": "Een tegoedbon kan één keer worden ingewisseld; de Tunes verschijnen dan bij de figuren waarbij ze passen.",
   "pgCollection": "Bibliotheek",
-  "collTitleList": "Bibliotheek",
   "collTitle": "Titel",
   "collRename": "Hernoemen",
   "collKeep": "Behouden",

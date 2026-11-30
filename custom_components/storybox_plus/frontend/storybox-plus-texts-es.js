@@ -393,7 +393,6 @@ export default {
   "voucherNone": "Canjeado, pero la nube no indica ningún Tune nuevo.",
   "voucherHint": "Un cupón se puede canjear una sola vez; después los Tunes aparecen en las figuras a las que encajan.",
   "pgCollection": "Biblioteca",
-  "collTitleList": "Biblioteca",
   "collTitle": "Título",
   "collRename": "Renombrar",
   "collKeep": "Conservar",

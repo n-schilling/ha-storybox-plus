@@ -10,7 +10,7 @@
 // fewer rows in a sections view it draws itself large, then medium, then small,
 // and keeps the first that fits.
 const {
-  STYLE, BoxView, textsFor, esc, fill,
+  STYLE, BoxView, textsFor, esc, fill, AUDIO_TYPES,
 } = await import(new URL(`./storybox-plus-common.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 const CARD = "storybox-plus-card";
@@ -646,6 +646,13 @@ const UPLOAD_STYLE = `
 
 if (!customElements.get(UPLOAD_CARD)) {
   class StoryboxPlusUploadCard extends HTMLElement {
+    constructor() {
+      super();
+      this._state = { files: [], busy: false, line: null };
+      // One callback for a language that is still loading, however often the card draws
+      this._onTexts = () => this._render();
+    }
+
     static getStubConfig() {
       return {};
     }
@@ -681,7 +688,7 @@ if (!customElements.get(UPLOAD_CARD)) {
     }
 
     get _t() {
-      return texts(this._lang, () => this._render());
+      return texts(this._lang, this._onTexts);
     }
 
     _render() {
@@ -694,13 +701,13 @@ if (!customElements.get(UPLOAD_CARD)) {
         });
       }
       const t = this._t;
-      const s = this._state || (this._state = { files: [], busy: false, line: null });
+      const s = this._state;
       const n = s.files.length;
       const picked = n === 1 ? s.files[0].name : n ? fill(t.upPicked, { n: String(n) }) : "";
       const line = s.line ? `<ha-alert alert-type="${s.line.kind}">${esc(s.line.text)}</ha-alert>` : "";
       this.shadowRoot.innerHTML = `<style>${UPLOAD_STYLE}</style><ha-card header="${esc(this._config.title || t.upCardTitle)}">` +
         `<div class="card-content"><p class="intro">${esc(t.upIntro)}</p>` +
-        `<input id="file" type="file" multiple accept="audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.opus,.wav,.flac,.wma">` +
+        `<input id="file" type="file" multiple accept="${AUDIO_TYPES}">` +
         `<div class="row"><ha-button appearance="plain" data-act="pick"${s.busy ? " disabled" : ""}>${esc(t.upPick)}</ha-button><span class="picked">${esc(picked)}</span></div>` +
         `<input class="title" id="title" type="text" maxlength="120" placeholder="${esc(t.upTitleField)}" aria-label="${esc(t.upTitleField)}"` +
         `${n > 1 || s.busy ? " disabled" : ""} value="${esc(s.title || "")}">` +

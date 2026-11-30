@@ -393,7 +393,6 @@ export default {
   "voucherNone": "Bon utilisé, mais le cloud n'indique aucun nouveau Tune.",
   "voucherHint": "Un bon ne peut être utilisé qu'une fois ; les Tunes apparaissent ensuite sur les figurines qui leur conviennent.",
   "pgCollection": "Bibliothèque",
-  "collTitleList": "Bibliothèque",
   "collTitle": "Titre",
   "collRename": "Renommer",
   "collKeep": "Garder",

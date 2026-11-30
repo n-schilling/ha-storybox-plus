@@ -520,6 +520,12 @@ async def _library(api: Api, instance: Instance) -> dict[str, dict[str, Any]]:
     return {figure["id"]: figure for figure in reply["result"]["tonies"]}
 
 
+async def _collection_names(api: Api, instance: Instance) -> list[str]:
+    """The file names in the library, as the integration lists them."""
+    reply = await api.ws(instance.token, {"type": "storybox_plus/library"})
+    return [item["name"] for item in reply["result"]["collection"]]
+
+
 async def _entry(api: Api, instance: Instance) -> dict[str, Any]:
     reply = await api.ws(instance.token, {"type": "storybox_plus/overview"})
     return dict(reply["result"]["entries"][0])
@@ -1616,14 +1622,13 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await _goto(page, instance, "figures/collection", "ha-card")
         await page.get_by_text("Nothing in the library yet.").wait_for()
         async with page.expect_file_chooser() as chooser:
-            await page.locator(f"{PANEL} ha-button[data-act=collup]").click()
+            await page.locator(f"{PANEL} ha-button[data-act='upload:@collection']").click()
         await (await chooser.value).set_files(
             {"name": "Night song.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3" + bytes(256)}
         )
 
         async def names() -> list[str]:
-            lib = await api.ws(instance.token, {"type": "storybox_plus/library"})
-            return [i["name"] for i in lib["result"]["collection"]]
+            return await _collection_names(api, instance)
 
         async def kept() -> bool:
             return await names() == ["Night song.mp3"]
@@ -2642,8 +2647,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         # Uploading from other devices: off at first, then for users through their card,
         # then without signing in through the page of the home network
         async def names() -> list[str]:
-            lib = await api.ws(instance.token, {"type": "storybox_plus/library"})
-            return [i["name"] for i in lib["result"]["collection"]]
+            return await _collection_names(api, instance)
 
         async def access(value: str) -> None:
             set_to = await api.ws(

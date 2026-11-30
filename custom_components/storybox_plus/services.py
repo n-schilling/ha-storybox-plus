@@ -30,7 +30,7 @@ from homeassistant.helpers.service import async_extract_entity_ids, async_regist
 from . import speech
 from .cloud import Chapter, CloudError, Tonie, TonieKind
 from .cloud.models import SETTING_FIELDS
-from .const import DOMAIN
+from .const import DOMAIN, MEDIA_MAX_BYTES
 from .coordinator import BoxError, ChapterError, StoryboxCoordinator, setting_supported
 from .shuffle import MIN_CHAPTERS, new_order
 from .suggest import choices, suggest
@@ -43,8 +43,6 @@ SERVICE_SET_BOX_SETTINGS = "set_box_settings"
 SERVICE_SUGGEST_FIGURE = "suggest_figure"
 
 CHAPTER_TITLE_MAX = 128
-# A file from a media source is read up to this size; the cloud takes 90 minutes at most
-MEDIA_MAX_BYTES = 200 * 1024 * 1024
 # The settings a Toniebox 2 has; the others belong to the Toniebox 1, which has no entity
 BOX_SETTINGS = (
     "max_volume",

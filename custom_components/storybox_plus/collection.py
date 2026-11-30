@@ -25,15 +25,23 @@ FOLDER = "Storybox Plus"
 TITLE_MAX = 120
 # Characters no file name of any system takes
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
+# What the page is told when a library change is refused
+_MESSAGES = {
+    "unknown_item": "The library has no such file",
+    "unknown_file": "The uploaded file is not there any more",
+    "not_audio": "Only audio files go into the library",
+    "empty_file": "The uploaded file is empty",
+}
 
 
 class CollectionError(Exception):
-    """A library change that cannot be done; the code names why."""
+    """A library change that cannot be done; the code names why, the message says it."""
 
     def __init__(self, code: str) -> None:
-        """Keep the code."""
+        """Keep the code and its message."""
         super().__init__(code)
         self.code = code
+        self.message = _MESSAGES[code]
 
 
 @dataclass(frozen=True)
@@ -124,10 +132,10 @@ def remove(base: Path, name: str) -> None:
     entry_path(base, name).unlink()
 
 
-def read(base: Path, name: str) -> tuple[bytes, str]:
-    """Return the bytes of a library file and its name."""
+def read(base: Path, name: str) -> tuple[bytes, Item]:
+    """Return the bytes of a library file and its entry."""
     path = entry_path(base, name)
-    return path.read_bytes(), path.name
+    return path.read_bytes(), _item(path)
 
 
 def _item(path: Path) -> Item:

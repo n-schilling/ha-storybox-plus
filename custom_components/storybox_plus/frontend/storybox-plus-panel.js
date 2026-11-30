@@ -17,7 +17,7 @@ const WEEKS_FROM = 120;
 // What the page shares with the dashboard card; the version of this script keeps both in step
 const {
   MDI, esc, icon, iconButton, fill, time, safeUrl, pad, hm, mmss, hours, cap, dayKey, parseDay, WEEKDAYS, clock, STYLE, BoxView,
-  fieldNumber, numOrNull, timeOptions, TONES, VOLUME_LEVELS,
+  fieldNumber, numOrNull, timeOptions, TONES, VOLUME_LEVELS, AUDIO_TYPES,
 } = await import(new URL(`./storybox-plus-common.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
 if (!customElements.get("storybox-plus-panel")) {
@@ -26,8 +26,6 @@ if (!customElements.get("storybox-plus-panel")) {
   const INTEGRATION_PATH = "/config/integrations/integration/storybox_plus";
   // How often a creative figure is read again while the cloud converts its chapters (ms)
   const CONVERT_REFRESH = 15000;
-  // Audio the cloud converts; the list only helps the file picker, the cloud decides
-  const AUDIO_TYPES = "audio/*,.mp3,.m4a,.m4b,.aac,.ogg,.oga,.opus,.wav,.flac,.wma";
 
   // The four areas and their pages: area, icon, text, pages (page, text)
   const AREAS = [
@@ -997,14 +995,8 @@ if (!customElements.get("storybox-plus-panel")) {
         case "tuneoff":
           this._setTune(arg, null);
           return;
-        case "collup":
-          if (this._uploads[COLLECTION] && !this._uploads[COLLECTION].error) return;
-          delete this._uploads[COLLECTION];
-          this._uploadTarget = COLLECTION;
-          this.shadowRoot.getElementById("upload")?.click();
-          return;
         case "collren":
-          this._coll = { renaming: arg, title: (this._library?.collection || []).find((i) => i.name === arg)?.title || "" };
+          this._coll = { renaming: arg, title: this._collItem(arg)?.title || "" };
           this._render();
           return;
         case "collrenok":
@@ -2392,32 +2384,45 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // The files go to Home Assistant first (its own upload endpoint keeps them until
-    // taken), then the integration moves each into the cloud and appends the chapter
+    // taken), then the integration keeps each in the library, or moves it into the
+    // cloud and appends the chapter to the figure
     async _uploadFiles(id, files) {
       if (!this._hass) return;
-      const up = { total: files.length, done: 0, name: files[0].name, error: null };
-      this._uploads[id] = up;
+      const take = id === COLLECTION
+        ? async (file_id, title) => {
+          this._library.collection = (await this._hass.callWS({ type: "storybox_plus/collection/add", file_id, title })).collection;
+        }
+        : async (file_id, title) => this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add", tonie_id: id, file_id, title }));
+      await this._runSteps(id, files, (file) => file.name, async (file) => {
+        const form = new FormData();
+        form.append("file", file);
+        const resp = await this._hass.fetchWithAuth("/api/file_upload", { method: "POST", body: form });
+        if (!resp.ok) throw { code: resp.status === 413 ? "too_large" : "upload_failed", message: `HTTP ${resp.status}` };
+        const { file_id } = await resp.json();
+        await take(file_id, file.name.replace(/\.[^.]+$/, ""));
+      });
       this._render();
-      for (const file of files) {
-        up.name = file.name;
+    }
+
+    // Runs one step per item, one after the other, with the progress under the id;
+    // the first error stops it and stays shown. True when every step went through.
+    async _runSteps(id, items, nameOf, step) {
+      const up = { total: items.length, done: 0, name: "", error: null };
+      this._uploads[id] = up;
+      for (const item of items) {
+        up.name = nameOf(item);
         this._render();
         try {
-          const form = new FormData();
-          form.append("file", file);
-          const resp = await this._hass.fetchWithAuth("/api/file_upload", { method: "POST", body: form });
-          if (!resp.ok) throw { code: resp.status === 413 ? "too_large" : "upload_failed", message: `HTTP ${resp.status}` };
-          const { file_id } = await resp.json();
-          const title = file.name.replace(/\.[^.]+$/, "");
-          if (id === COLLECTION) this._library.collection = (await this._hass.callWS({ type: "storybox_plus/collection/add", file_id, title })).collection;
-          else this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add", tonie_id: id, file_id, title }));
+          await step(item);
           up.done += 1;
         } catch (err) {
           up.error = this._error(err);
           break;
         }
       }
-      if (!up.error && this._uploads[id] === up) delete this._uploads[id];
-      this._render();
+      if (up.error || this._uploads[id] !== up) return false;
+      delete this._uploads[id];
+      return true;
     }
 
     // The link goes to the integration, which fetches the audio through the Media
@@ -2596,7 +2601,7 @@ if (!customElements.get("storybox-plus-panel")) {
       let body = this._progressHtml({ id: COLLECTION });
       if (c.renaming && items.some((i) => i.name === c.renaming)) {
         body += `<div class="form-row">${this._formSlot("collname", [{ name: "title", label: t.collTitle, required: true, selector: { text: {} } }],
-          { title: c.title ?? "" }, (v) => { c.title = v.title || ""; }, { enter: "collrenok" })}` +
+          { title: c.title }, (v) => { c.title = v.title || ""; }, { enter: "collrenok" })}` +
           `${this._btn("collrenok", t.apply, "check", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>`;
       }
       const rows = items.map((i) => {
@@ -2609,8 +2614,8 @@ if (!customElements.get("storybox-plus-panel")) {
           `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.name)}"${busy ? " disabled" : ""}`)}` +
           `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.name)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
-      return this._section(t.collTitleList, body + rows, { cls: "list", help: t.collHelp,
-        actions: this._btn("collup", t.uploadFiles, "upload", { look: "filled", disabled: busy }) }) + this._uploadAccess();
+      return this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
+        actions: this._btn(`upload:${COLLECTION}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) }) + this._uploadAccess();
     }
 
     // Who may upload into the library from other devices, and where
@@ -2660,7 +2665,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const t = this._t;
       const items = this._library.collection || [];
       if (!items.length) return this._section(t.fromCollection, `<div class="muted">${esc(t.collEmptyAdd)}</div>`, { help: t.collAddHint });
-      const picked = (this._collPick[f.id] || []).filter((n) => items.some((i) => i.name === n));
+      const picked = this._collPicked(f.id);
       const form = this._formSlot(`coll:${f.id}`, [{ name: "files", label: t.collPick, required: true,
         selector: { select: { multiple: true, mode: "list", options: items.map((i) => ({ value: i.name, label: i.title })) } } }],
       { files: picked }, (v) => { this._collPick[f.id] = v.files || []; });
@@ -2668,30 +2673,25 @@ if (!customElements.get("storybox-plus-panel")) {
         actions: this._btn(`colladd:${f.id}`, t.add, "check", { look: "filled", disabled: busy }) });
     }
 
+    _collItem(name) {
+      return (this._library?.collection || []).find((i) => i.name === name);
+    }
+
+    // The files picked for a figure that are still in the library
+    _collPicked(id) {
+      return (this._collPick[id] || []).filter((n) => this._collItem(n));
+    }
+
     // Each file picked becomes a chapter, one after the other, as an upload does
     async _addFromCollection(id) {
-      const items = this._library?.collection || [];
-      const names = (this._collPick[id] || []).filter((n) => items.some((i) => i.name === n));
+      const names = this._collPicked(id);
       if (!names.length || !this._hass || (this._uploads[id] && !this._uploads[id].error)) return;
-      const title = (n) => items.find((i) => i.name === n)?.title || n;
-      const up = { total: names.length, done: 0, name: title(names[0]), error: null };
-      this._uploads[id] = up;
-      this._render();
-      for (const name of names) {
-        up.name = title(name);
-        this._render();
-        try {
-          this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add_from_collection", tonie_id: id, name }));
-          up.done += 1;
-        } catch (err) {
-          up.error = this._error(err);
-          break;
-        }
-      }
-      if (!up.error && this._uploads[id] === up) {
-        delete this._uploads[id];
+      const done = await this._runSteps(id, names, (n) => this._collItem(n)?.title || n, async (name) => {
+        this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/add_from_collection", tonie_id: id, name }));
+      });
+      if (done) {
         this._collPick[id] = [];
-        this._done = { kind: "success", text: fill(this._t.collAdded, { n: this._fmt(up.done) }) };
+        this._done = { kind: "success", text: fill(this._t.collAdded, { n: this._fmt(names.length) }) };
       }
       this._render();
     }

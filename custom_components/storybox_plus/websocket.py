@@ -90,8 +90,6 @@ _CHAPTER_MESSAGES = {
     "tune_on": "A Tune lies on the figure; take it off first",
     "tune_not_changed": "The cloud took the Tune change but does not show it yet",
     "chapter_missing": "The cloud answered, but the chapter is not on the figure",
-    "unknown_item": "The library has no such file",
-    "not_audio": "Only audio files go into the library",
 }
 
 
@@ -641,6 +639,10 @@ async def websocket_library(
         )
         tunes.extend(_tune_dict(t, coordinator) for t in coordinator.tunes or ())
     tonies.sort(key=lambda t: str(t["name"]).lower())
+    items, found = await asyncio.gather(
+        hass.async_add_executor_job(_list_collection, collection.folder(hass)),
+        fetcher.async_find(hass),
+    )
     connection.send_result(
         msg["id"],
         {
@@ -649,12 +651,12 @@ async def websocket_library(
             # The genres, ages and languages the figures carry, as the suggestion offers them
             "choices": choices(owned),
             "tunes": tunes,
-            "collection": await _collection(hass),
+            "collection": items,
             # Who may upload into the library from other devices
             "upload_access": hass.data[upload.DATA_UPLOAD].access,
             # The page offers links only while the Media Fetcher app is there,
             # chapters from text only while the voice of an account can speak
-            "fetcher": await fetcher.async_find(hass) is not None,
+            "fetcher": found is not None,
             "speech": any(
                 speech.find_engine(hass, e.runtime_data.preferences.speech_engine) is not None
                 for e in _loaded_entries(hass)
@@ -786,11 +788,11 @@ async def websocket_add_from_collection(
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
     try:
-        data, filename = await hass.async_add_executor_job(
+        data, item = await hass.async_add_executor_job(
             collection.read, collection.folder(hass), msg["name"]
         )
     except collection.CollectionError as err:
-        connection.send_error(msg["id"], err.code, _CHAPTER_MESSAGES[err.code])
+        connection.send_error(msg["id"], err.code, err.message)
         return
     coordinator = entry.runtime_data.coordinator
     await _answer_with_figure(
@@ -798,7 +800,7 @@ async def websocket_add_from_collection(
         msg,
         coordinator,
         coordinator.async_add_chapter(
-            msg["tonie_id"], Path(filename).stem, data, filename, content_type(filename)
+            msg["tonie_id"], item.title, data, item.name, content_type(item.name)
         ),
     )
 
@@ -806,10 +808,9 @@ async def websocket_add_from_collection(
 # ---------------------------------------------------------------- library
 
 
-async def _collection(hass: HomeAssistant) -> list[dict[str, Any]]:
-    """Return the files of the library as the page reads them."""
-    items = await hass.async_add_executor_job(collection.list_items, collection.folder(hass))
-    return [collection.item_dict(i) for i in items]
+def _list_collection(base: Path) -> list[dict[str, Any]]:
+    """Return the files of the library as the page reads them (blocking)."""
+    return [collection.item_dict(i) for i in collection.list_items(base)]
 
 
 async def _answer_with_collection(
@@ -819,16 +820,22 @@ async def _answer_with_collection(
     change: Callable[[], object],
 ) -> None:
     """Run a change to the library and answer with the library as it is then."""
+    base = collection.folder(hass)
+
+    def change_and_list() -> list[dict[str, Any]]:
+        change()
+        return _list_collection(base)
+
     try:
-        await hass.async_add_executor_job(change)
+        items = await hass.async_add_executor_job(change_and_list)
     except collection.CollectionError as err:
-        connection.send_error(msg["id"], err.code, _CHAPTER_MESSAGES[err.code])
+        connection.send_error(msg["id"], err.code, err.message)
         return
     except OSError as err:
         _LOGGER.warning("The library could not be changed: %s", err)
         connection.send_error(msg["id"], "collection_failed", str(err))
         return
-    connection.send_result(msg["id"], {"collection": await _collection(hass)})
+    connection.send_result(msg["id"], {"collection": items})
 
 
 _TITLE = probatio.All(str, probatio.Strip, probatio.Length(min=1, max=collection.TITLE_MAX))
