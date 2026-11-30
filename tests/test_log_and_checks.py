@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 from pytest_homeassistant.typing import ClientSessionGenerator, WebSocketGenerator
@@ -138,6 +139,7 @@ async def test_the_live_channel_is_recorded_for_a_while(
     hass_ws_client: WebSocketGenerator,
     hass_storage: dict[str, Any],
     caplog: pytest.LogCaptureFixture,
+    freezer: FrozenDateTimeFactory,
 ) -> None:
     """Switched on, every message goes raw into the lines of the source live, not into Home Assistant's log; it ends by itself."""
     client = await hass_ws_client(hass)
@@ -163,7 +165,9 @@ async def test_the_live_channel_is_recorded_for_a_while(
     assert all(line["level"] == "debug" for line in live)
     assert not [r for r in caplog.records if r.name == f"{LOGGER_NAME}.live"]
 
-    # It ends at its time, and the next start knows it ended
+    # It ends at its time, and the next start knows it ended; the clock has
+    # reached that time when the timer runs, as it has in Home Assistant
+    freezer.move_to(until + timedelta(seconds=1))
     async_fire_time_changed(hass, until + timedelta(seconds=1))
     await hass.async_block_till_done()
     assert channel._capture is None

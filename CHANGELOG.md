@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A recording of the live channel that ends at its time really ends: until now its time ran out on the page, but every message of the boxes was still written to the log as a debug line of the source live until Home Assistant restarted.
+
 ## [2.3.1] - 2026-11-29
 
 ### Changed
