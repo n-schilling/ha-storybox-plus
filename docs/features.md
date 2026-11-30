@@ -36,6 +36,8 @@ The REST API is read every 5 minutes: households, boxes, figures and chapters, a
 | Toniebox 2 | online state, battery, charging, headphones, media player, figure event, sleep timer, next alarm and whether it rings, night mode, the picture of the box; on the page also listening times, battery cycles, favourite chapters, repeat, bedtimes and the wake-up light |
 | Toniebox 1 | no entities: the Toniebox 1 reports nothing live to the cloud, not even whether it is online; nothing is simulated or guessed. Its settings are on the page. With a presence entity of your own (see [Settings of a box](#settings-of-a-box)) the page shows whether it is online. |
 
+A Toniebox 2 falls asleep 5 minutes after its last use (paused, figure taken off, story ended) and stays asleep, the whole night as well, until a child uses it at the box again: a figure put on, an ear pressed. Asleep, it cannot be reached through the cloud. The page and the dashboard card hide its buttons then, and the media player refuses its actions with that reason instead of sending a command that gets lost; switching off a box that is asleep does nothing.
+
 Both generations can be mixed in one account. Figures (bought figures, creative figures, discs) belong to the household, not to a box; the page shows them that way.
 
 Members of one household may each add their own account. Every account then gets its own device and entities of the shared boxes; the page shows a shared box or figure once, through the account added first, and only that account counts its listening time.
@@ -88,9 +90,9 @@ Tunes are audio plays bought in the app that can be laid on fitting figures: the
 
 ## Volume per figure
 
-Every figure can carry a volume level of its own (1 to 13, the box's steps), set on its page entry. When it is placed on a Toniebox 2, the integration remembers the level the box had and sets the figure's; taken off or replaced, the box gets the remembered level back exactly, whatever was turned at the box in between. A figure placed right after another one with a level starts from the level before that one, so a chain of figures never drifts. A level changed while the figure stands on a box applies at once.
+Every figure can carry a volume level of its own (1 to 12, the box's steps), set on its page entry. When it is placed on a Toniebox 2, the integration remembers the level the box had and sets the figure's; taken off or replaced, the box gets the remembered level back exactly, whatever was turned at the box in between. A figure placed right after another one with a level starts from the level before that one, so a chain of figures never drifts. A level changed while the figure stands on a box applies at once.
 
-The 13 levels are relative to the box's **maximum volume** (a setting of the box): level 13 is that maximum, not the loudest the box can play, and every level below is a share of it. A figure therefore never plays louder than the maximum allows; to make a quiet figure louder than that, raise the maximum of the box.
+The 12 levels are relative to the box's **maximum volume** (a setting of the box): level 12 is that maximum, not the loudest the box can play, and every level below is a share of it. A figure therefore never plays louder than the maximum allows; to make a quiet figure louder than that, raise the maximum of the box.
 
 The remembered levels live in the store, so a restart in between still restores them. As long as the box has not reported its level (right after the push channel came up), a figure's level is not set, because it could not be undone. Like everything live, it goes through the cloud: the first second of the figure plays at the old level.
 
@@ -218,6 +220,7 @@ flowchart LR
 - While an alarm is due, the sleep timer actions and switching the box off are refused with the time of the alarm: each would replace the alarm.
 - The box takes an alarm only at least 5 minutes ahead and drops a closer one, as the app says too. A box that comes online less than 5 minutes before the wake-up gets none.
 - The box says the moment its alarm starts and stops ringing, also when it is stopped with an ear: the binary sensor `alarm_ringing` follows it, and the box's card on the page shows it as a band in the colours of a sunrise. The sunrise light begins two to three minutes before the tone; the box reports nothing for it.
+- After an alarm the box may stay at the alarm's volume and play the story on that loud. If the first volume it reports after the alarm stopped is louder than the level before the alarm, Storybox Plus sets the level from before back; what is turned at the box after that stays.
 - A box's card shows the next alarm with its tone, volume and sunrise light, and whether the box carries it already.
 - The tone is one of the app's five: Morgenglanz, Vogelgezwitscher-Rhythmus, Klanghüpfer, Aufwach-Ruf and Guten-Morgen-Beat (as the German app names them).
 

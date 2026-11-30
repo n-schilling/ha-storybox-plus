@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -15,7 +16,7 @@ from custom_components.storybox_plus.cloud import Alarm
 from custom_components.storybox_plus.cloud.models import parse_sleep_timer
 from custom_components.storybox_plus.const import DOMAIN
 
-from .conftest import BOX_ID, FakeCloud, PushChannels, entity_id
+from .conftest import BOX_ID, MAC, FakeCloud, PushChannels, entity_id
 from .test_bedtime import TUESDAY_WAKEUP, _setup
 
 
@@ -114,3 +115,63 @@ async def test_the_alarm_on_the_box(
         "volume": 40,
         "morning_light": False,
     }
+
+
+async def test_the_level_from_before_comes_back_after_the_alarm(
+    hass: HomeAssistant, push: PushChannels, setup_entry: MockConfigEntry
+) -> None:
+    """A box left at the alarm's volume gets its level back; quieter or later turning stays."""
+    channel = push.last
+    channel.connect()
+    channel.online(True)
+    channel.volume(1)
+    channel.ring("alarmLoop1.opus")
+    channel.ring(None)
+    # The box's first report after the alarm is the alarm's volume (seen 29.11.2026)
+    channel.volume(12)
+    await hass.async_block_till_done()
+    assert channel.commands == [(MAC, "volume", {"level": 1})]
+
+    # Only the first report counts: turned up at the box afterwards, it stays
+    channel.volume(1)
+    channel.volume(8)
+    await hass.async_block_till_done()
+    assert len(channel.commands) == 1
+
+    # Back at a quieter level by itself: the child turning it up later stays as well
+    channel.ring("alarmLoop1.opus")
+    channel.ring(None)
+    channel.volume(5)
+    channel.volume(11)
+    await hass.async_block_till_done()
+    assert len(channel.commands) == 1
+
+
+async def test_a_late_or_unknown_level_after_the_alarm_stays(
+    hass: HomeAssistant,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Without a level from before, too long after the alarm or gone offline, nothing is set."""
+    channel = push.last
+    channel.connect()
+    channel.online(True)
+    # Unknown before the alarm
+    channel.ring("alarmLoop1.opus")
+    channel.ring(None)
+    channel.volume(12)
+    # Reported only long after the alarm stopped
+    channel.volume(2)
+    channel.ring("alarmLoop1.opus")
+    channel.ring(None)
+    freezer.tick(timedelta(seconds=16))
+    channel.volume(12)
+    # The box went to sleep while it rang
+    channel.volume(2)
+    channel.ring("alarmLoop1.opus")
+    channel.online(False)
+    channel.online(True)
+    channel.volume(12)
+    await hass.async_block_till_done()
+    assert channel.commands == []

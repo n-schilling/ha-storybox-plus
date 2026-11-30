@@ -1,6 +1,6 @@
 """Volume per figure: while a figure stands on a Toniebox 2, the box plays at its level.
 
-A figure can carry a volume level (1 to 13, the box's own steps). When it is
+A figure can carry a volume level (1 to 12, the box's own steps). When it is
 placed on a Toniebox 2, the integration remembers the level the box had and
 sets the figure's; when the figure is taken off or replaced, the remembered
 level comes back exactly, whatever was turned at the box in between. A
@@ -41,8 +41,11 @@ class FigureVolumes:
             return
         levels = raw.get("tonies")
         if isinstance(levels, dict):
+            # Before 2.4 the loudest level was taken to be 13; the box's loudest is 12
             self._levels = {
-                str(k): v for k, v in levels.items() if isinstance(v, int) and _valid(v)
+                str(k): min(v, VOLUME_LEVELS)
+                for k, v in levels.items()
+                if isinstance(v, int) and _valid(min(v, VOLUME_LEVELS)) and v <= VOLUME_LEVELS + 1
             }
         raised = raw.get("boxes")
         if isinstance(raised, dict):

@@ -13,8 +13,10 @@ from enum import StrEnum
 import time
 from typing import Any
 
-# The highest volume level of a box; the app shows levels, not percent.
-VOLUME_LEVELS = 13
+# The highest volume level of a box (levels 0 to 12); the app shows levels, not percent.
+# Measured on a Toniebox 2 with maxVolume 74 (live channel, 28./29.11.2026): level 12
+# reports 100 %, a command for level 13 is ignored without an answer.
+VOLUME_LEVELS = 12
 # The days of a bedtime schedule, as the cloud names them
 WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 # The alarm tones the app offers, in its order (measured with the app, 28.11.2026):
@@ -226,7 +228,7 @@ class Volume:
     """The volume of a Toniebox 2, from the push channel.
 
     The box is set in levels; it also reports what a level means for its
-    loudness in percent (seen: level 1 is 5 %, 7 is 50 %, 8 is 60 %).
+    loudness in percent (seen: level 1 is 5 %, 7 is 50 %, 8 is 60 %, 12 is 100 %).
     """
 
     level: int | None
@@ -828,6 +830,22 @@ class AlarmRing:
 def parse_alarm_ring(data: dict[str, Any]) -> AlarmRing:
     """Parse app-reply/alarm."""
     return AlarmRing(_text(data, "tone"))
+
+
+@dataclass(frozen=True, slots=True)
+class FreshTonie:
+    """What the cloud sends a box on fresh-tonies: a figure whose content changed.
+
+    Seen 28.11.2026 three to four seconds after each chapter added to a creative
+    figure and after a change of its chapters, also while the box slept.
+    """
+
+    tonie_id: str | None
+
+
+def parse_fresh_tonie(data: dict[str, Any]) -> FreshTonie:
+    """Parse fresh-tonies."""
+    return FreshTonie(_text(data, "tonie"))
 
 
 def _tonie_ids(items: Any) -> tuple[str, ...]:

@@ -32,7 +32,7 @@ from homeassistant.const import (
     STATE_UNKNOWN,
 )
 from homeassistant.core import HomeAssistant, State
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.util import dt as dt_util
 
@@ -291,7 +291,7 @@ async def test_player_attributes(
     assert attributes["device_class"] == "speaker"
 
     push.last.volume(7)
-    assert _player(hass).attributes["volume_level"] == pytest.approx(7 / 13)
+    assert _player(hass).attributes["volume_level"] == pytest.approx(7 / 12)
 
     push.last.playback(chapter=1, duration=None, position=None)
     attributes = _player(hass).attributes
@@ -363,7 +363,7 @@ async def test_player_commands(
     assert channel.commands == [
         (MAC, "playback", {"action": "start"}),
         (MAC, "playback", {"action": "pause"}),
-        (MAC, "volume", {"level": 13}),
+        (MAC, "volume", {"level": 12}),
         (MAC, "volume", {"level": 0}),
         (MAC, "volume", {"level": 4}),
         (MAC, "volume", {"level": 8}),
@@ -375,14 +375,14 @@ async def test_player_commands(
 async def test_player_volume_steps_are_clamped(
     hass: HomeAssistant, cloud: FakeCloud, push: PushChannels, setup_entry: MockConfigEntry
 ) -> None:
-    """Louder than the loudest and quieter than silent stay within the 13 levels."""
+    """Louder than the loudest and quieter than silent stay within the levels 0 to 12."""
     channel = push.last
     channel.connect()
-    channel.volume(13)
+    channel.volume(12)
     await _call(hass, SERVICE_VOLUME_UP)
     channel.volume(0)
     await _call(hass, SERVICE_VOLUME_DOWN)
-    assert channel.commands == [(MAC, "volume", {"level": 13}), (MAC, "volume", {"level": 0})]
+    assert channel.commands == [(MAC, "volume", {"level": 12}), (MAC, "volume", {"level": 0})]
 
 
 async def test_player_volume_step_needs_a_known_volume(
@@ -566,3 +566,18 @@ async def test_figure_events(
     unchanged = hass.states.get(event)
     assert unchanged.state == unknown.state
     assert unchanged.attributes == unknown.attributes
+
+
+async def test_player_refuses_a_sleeping_box(
+    hass: HomeAssistant, cloud: FakeCloud, push: PushChannels, setup_entry: MockConfigEntry
+) -> None:
+    """A sleeping box is not reached: commands are refused with why, switching off does nothing."""
+    channel = push.last
+    channel.connect()
+    channel.online(False)
+    await hass.async_block_till_done()
+    with pytest.raises(ServiceValidationError) as err:
+        await _call(hass, SERVICE_MEDIA_PLAY)
+    assert err.value.translation_key == "box_asleep"
+    await _call(hass, SERVICE_TURN_OFF)
+    assert channel.commands == []

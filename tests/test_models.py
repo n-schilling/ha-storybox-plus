@@ -437,7 +437,7 @@ def test_parse_online(data: dict[str, Any], expected: bool | None) -> None:
 
 
 def test_parse_volume() -> None:
-    """The level is an integer or unknown; the fraction maps 13 levels to 0..1."""
+    """The level is an integer or unknown; the fraction maps the levels 0 to 12 to 0..1."""
     assert parse_volume({"level": 7, "hardwarePercentage": 55}) == Volume(level=7, percent=55)
     assert Volume(level=7, percent=50).fraction == 0.5
     assert Volume(level=7, percent=120).fraction == 1.0
@@ -445,7 +445,7 @@ def test_parse_volume() -> None:
     assert Volume(level=None).fraction is None
     assert Volume(level=0).fraction == 0.0
     assert Volume(level=VOLUME_LEVELS).fraction == 1.0
-    assert Volume(level=7).fraction == pytest.approx(7 / 13)
+    assert Volume(level=7).fraction == pytest.approx(7 / 12)
     assert Volume(level=20).fraction == 1.0
     assert Volume(level=-2).fraction == 0.0
 

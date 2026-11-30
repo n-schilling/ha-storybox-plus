@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "Não há nenhum Tonie na caixa."
     },
+    "box_asleep": {
+      "message": "A caixa está dormindo e não pode ser alcançada; ela só acorda quando é usada na própria caixa (colocando um Tonie ou apertando uma orelha)."
+    },
     "alarm_due": {
       "message": "Um alarme (de uma hora de dormir ou do despertador luminoso) toca às {time}; isso o cancelaria. Desligue antes esse alarme na página do Storybox Plus."
     },

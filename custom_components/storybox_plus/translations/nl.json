@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "Er staat geen figuur op de box."
     },
+    "box_asleep": {
+      "message": "De box slaapt en is niet bereikbaar; hij wordt pas wakker als hij aan de box zelf wordt gebruikt (een figuur erop zetten, een oor indrukken)."
+    },
     "alarm_due": {
       "message": "Een wekker (van een bedtijdschema of de lichtwekker) gaat om {time} af; dit zou hem annuleren. Zet die wekker eerst uit op de Storybox Plus-pagina."
     },

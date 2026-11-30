@@ -20,6 +20,7 @@ import pytest
 from custom_components.storybox_plus.cloud import (
     TOPIC_ALARM,
     TOPIC_BATTERY,
+    TOPIC_FRESH_TONIES,
     TOPIC_ONLINE,
     TOPIC_PLAYBACK,
     TOPIC_SETTINGS_APPLIED,
@@ -29,6 +30,7 @@ from custom_components.storybox_plus.cloud import (
     Battery,
     CloudAuthError,
     CloudConnectionError,
+    FreshTonie,
     Playback,
     PushClient,
     PushEvent,
@@ -310,6 +312,8 @@ async def test_boxes_set_before_connecting(broker: FakeBroker, sleeps: list[floa
         (TOPIC_ALARM, b'{"tone": null}', AlarmRing(None)),
         # Going offline, the box empties what the broker keeps for it
         (TOPIC_ALARM, b"", AlarmRing(None)),
+        # The cloud tells the box a figure's content changed (seen 28.11.2026)
+        (TOPIC_FRESH_TONIES, b'{"tonie": "F00D00"}', FreshTonie("F00D00")),
     ],
 )
 async def test_messages_are_parsed(
@@ -562,7 +566,7 @@ async def test_commands_are_published(broker: FakeBroker, channel: Channel) -> N
         (playback, {"action": "setPosition", "chapter": 2, "ms": 42700}, 1),
         (playback, {"action": "setPosition", "chapter": 0, "ms": 0}, 1),
         (volume, {"level": 7}, 1),
-        (volume, {"level": 13}, 1),
+        (volume, {"level": 12}, 1),
         (volume, {"level": 0}, 1),
         (stl, {"state": "on", "duration": 1800}, 1),
         # The box counts the timer in 16 bits; more would wrap around
@@ -638,10 +642,10 @@ async def test_recording_follows_every_topic_once(
 ) -> None:
     """Recorded, a box is followed on all its topics instead of the read ones; each message counts once."""
     client = broker.current
-    raw: list[tuple[str, str, bytes]] = []
+    raw: list[tuple[str, str, bytes, bool | None]] = []
 
-    def sink(mac: str, topic: str, payload: bytes) -> None:
-        raw.append((mac, topic, payload))
+    def sink(mac: str, topic: str, payload: bytes, own: bool | None) -> None:
+        raw.append((mac, topic, payload, own))
 
     channel.push.set_capture(sink)
     everything = f"{TOPIC_PREFIX}/{MAC}/#"
@@ -655,7 +659,11 @@ async def test_recording_follows_every_topic_once(
     client.feed(f"{TOPIC_PREFIX}/{MAC}/app-reply/alarm", b'{"tone": "alarmLoop3.opus"}')
     client.feed(f"{TOPIC_PREFIX}/{MAC}/app-control/stl", b'{"state": "off"}')
     client.feed(f"{TOPIC_PREFIX}/{MAC}/volume/state", b"")
-    await channel.until(lambda: len(channel.events) == 2)
+    # A command this client sent comes back as such, once; the same again is another's
+    await channel.push.async_pause(MAC)
+    client.feed(f"{TOPIC_PREFIX}/{MAC}/app-control/playback", b'{"action": "pause"}')
+    client.feed(f"{TOPIC_PREFIX}/{MAC}/app-control/playback", b'{"action": "pause"}')
+    await channel.until(lambda: len(channel.events) == 2 and len(raw) == 5)
     # The app's command is recorded only; what the box reports is read as before
     assert [e.topic for e in channel.events] == ["app-reply/alarm", "volume/state"]
     assert channel.push.seen_keys == {"app-reply/alarm": frozenset({"tone"})}
@@ -669,17 +677,20 @@ async def test_recording_follows_every_topic_once(
     assert set(broker.current.subscriptions) == topics(MAC)
     broker.current.feed(f"{TOPIC_PREFIX}/{MAC}/app-reply/alarm", b'{"tone": null}')
     await channel.until(lambda: len(channel.events) == 3)
-    assert len(raw) == 3
-    assert raw[0] == (MAC, "app-reply/alarm", b'{"tone": "alarmLoop3.opus"}')
-    assert raw[1] == (MAC, "app-control/stl", b'{"state": "off"}')
-    assert raw[2] == (MAC, "volume/state", b"")
+    assert raw == [
+        (MAC, "app-reply/alarm", b'{"tone": "alarmLoop3.opus"}', None),
+        (MAC, "app-control/stl", b'{"state": "off"}', False),
+        (MAC, "volume/state", b"", None),
+        (MAC, "app-control/playback", b'{"action": "pause"}', True),
+        (MAC, "app-control/playback", b'{"action": "pause"}', False),
+    ]
 
 
 async def test_a_box_gone_meanwhile_is_dropped(
     broker: FakeBroker, sleeps: list[float], channel: Channel
 ) -> None:
     """A box left while the channel was down goes from the broker's session with the next one."""
-    channel.push.set_capture(lambda mac, topic, payload: None)
+    channel.push.set_capture(lambda mac, topic, payload, own: None)
     await channel.until(lambda: f"{TOPIC_PREFIX}/{MAC}/#" in broker.current.subscriptions)
     await channel.stop()
     channel.push.set_boxes([OTHER_MAC])

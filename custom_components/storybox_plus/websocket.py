@@ -955,6 +955,7 @@ _BOX_MESSAGES = {
     "alarm_due": "The alarm of a bedtime is due; the sleep timer would cancel it",
     "alarm_too_soon": "That time is less than 5 minutes away",
     "nothing_plays": "No figure is on the box",
+    "box_asleep": "The box is asleep; it wakes only when it is used at the box",
     "unknown_chapter": "The figure has no such chapter",
     "invalid_command": "The command needs a value",
     "other_figure": "Another figure is on the box now",
@@ -1684,7 +1685,9 @@ async def websocket_box_command(
         return
     value = msg.get("value")
     if msg["command"] == "volume" and value is not None and value > VOLUME_LEVELS:
-        connection.send_error(msg["id"], "invalid_format", "The box knows 13 volume levels")
+        connection.send_error(
+            msg["id"], "invalid_format", "The box knows the volume levels 0 to 12"
+        )
         return
     if msg["command"] == "sleep" and not value:
         connection.send_error(msg["id"], "invalid_command", _BOX_MESSAGES["invalid_command"])

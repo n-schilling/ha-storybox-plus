@@ -17,6 +17,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from custom_components.storybox_plus import coordinator as coordinator_module, fetcher
+from custom_components.storybox_plus.cloud import TOPIC_FRESH_TONIES, FreshTonie
 from custom_components.storybox_plus.cloud.rest import short_ids
 from custom_components.storybox_plus.const import DOMAIN
 from custom_components.storybox_plus.log import DATA_LOG, LOGGER_NAME, async_get_log
@@ -154,13 +155,15 @@ async def test_the_live_channel_is_recorded_for_a_while(
     assert channel._capture is not None
 
     caplog.clear()
-    channel._capture(MAC, "app-control/stl", b'{"state": "off"}')
-    channel._capture(MAC, "volume/state", b"")
+    channel._capture(MAC, "app-control/stl", b'{"state": "off"}', False)
+    channel._capture(MAC, "app-control/volume", b'{"level": 3}', True)
+    channel._capture(MAC, "volume/state", b"", None)
     lines = (await _ask(client, {"type": f"{DOMAIN}/log"}))["result"]["lines"]
     live = [line for line in lines if line["source"] == "live"]
     assert [line["message"].split(" ", 1)[1] for line in live] == [
         "volume/state (empty)",
-        'app-control/stl {"state": "off"}',
+        'app-control/volume {"level": 3} · from Storybox Plus',
+        'app-control/stl {"state": "off"} · from the app or another client',
     ]
     assert all(line["level"] == "debug" for line in live)
     assert not [r for r in caplog.records if r.name == f"{LOGGER_NAME}.live"]
@@ -419,6 +422,49 @@ async def test_a_chapter_the_cloud_drops_is_an_error(
     assert result["error"]["code"] == "chapter_missing"
     assert "1 chapters before, 1 after" in caplog.text
     assert "Uploading Lied.mp3" in caplog.text
+
+
+async def test_a_chapter_the_box_was_told_of_counts(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_client: ClientSessionGenerator,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """The cloud does not show the chapter yet, but tells the box the figure changed: no error."""
+    cloud.main.chapters_dropped = True
+    coordinator = setup_entry.runtime_data.coordinator
+    add = coordinator.client.async_add_chapter
+    reads: list[str] = []
+    read = coordinator.client.async_creative_tonie
+
+    async def add_and_tell(*args: Any, **kwargs: Any) -> Any:
+        answer = await add(*args, **kwargs)
+        push.last.send(TOPIC_FRESH_TONIES, FreshTonie(CREATIVE_ID))
+        return answer
+
+    async def count(household: str, tonie_id: str) -> Any:
+        reads.append(tonie_id)
+        return await read(household, tonie_id)
+
+    coordinator.client.async_add_chapter = add_and_tell
+    coordinator.client.async_creative_tonie = count
+    # Told of another figure, or before the upload: that is no answer to this one
+    push.last.send(TOPIC_FRESH_TONIES, FreshTonie(CREATIVE_ID))
+    push.last.send(TOPIC_FRESH_TONIES, FreshTonie("other"))
+    file_id = await _upload(hass_client)
+    client = await hass_ws_client(hass)
+    result = await _ask(
+        client, {"type": f"{DOMAIN}/chapters/add", "tonie_id": CREATIVE_ID, "file_id": file_id}
+    )
+    assert result["success"], result
+    assert "told the box it changed" in caplog.text
+    read_before = len(reads)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+    assert len(reads) == read_before + 1
 
 
 async def test_link_refused_while_a_tune_lies_on_the_figure(

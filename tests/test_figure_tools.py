@@ -272,10 +272,10 @@ async def test_figure_volume_unknown_box_level(
 async def test_figure_volume_refusals(
     hass: HomeAssistant, setup_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
 ) -> None:
-    """Unknown figures and levels beyond the box's 13 steps are refused."""
+    """Unknown figures and levels beyond the box's 12 steps are refused."""
     client = await hass_ws_client(hass)
     assert (await _set_volume(client, "nope", 3))["error"]["code"] == "unknown_figure"
-    assert (await _set_volume(client, DISC_ID, 14))["error"]["code"] == "invalid_format"
+    assert (await _set_volume(client, DISC_ID, 13))["error"]["code"] == "invalid_format"
     assert (await _set_volume(client, DISC_ID, 0))["error"]["code"] == "invalid_format"
 
 
@@ -284,7 +284,7 @@ async def test_figure_volume_store(hass: HomeAssistant) -> None:
     store: Store[dict[str, Any]] = Store(hass, 1, "storybox_plus.test.volumes")
     await store.async_save(
         {
-            "tonies": {"a": 5, "b": 20, "c": "x"},
+            "tonies": {"a": 5, "b": 20, "c": "x", "d": 13},
             "boxes": {"box": {"tonie": "a", "previous": 9}, "bad": 1},
         }
     )
@@ -292,6 +292,8 @@ async def test_figure_volume_store(hass: HomeAssistant) -> None:
     await volumes.async_load()
     assert volumes.get("a") == 5
     assert volumes.get("b") is None
+    # Kept as the loudest before 2.4, when 13 was taken to be the box's loudest level
+    assert volumes.get("d") == 12
     assert volumes.raised("box") == "a"
     assert volumes.raised("bad") is None
     # The figure leaves after the restart: its level from before comes back

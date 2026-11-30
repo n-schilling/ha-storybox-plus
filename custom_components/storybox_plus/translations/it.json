@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "Nessun personaggio è sulla box."
     },
+    "box_asleep": {
+      "message": "La box dorme e non è raggiungibile; si sveglia solo quando la si usa direttamente (mettendo un personaggio o premendo un orecchio)."
+    },
     "alarm_due": {
       "message": "Alle {time} suona una sveglia (di un'ora della nanna o la sveglia luminosa): questo la annullerebbe. Prima disattiva quella sveglia nella pagina di Storybox Plus."
     },

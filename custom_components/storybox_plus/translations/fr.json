@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "Aucune figurine n'est posée sur la boîte."
     },
+    "box_asleep": {
+      "message": "La boîte dort et ne peut pas être jointe ; elle ne se réveille que lorsqu'on l'utilise sur place (en posant une figurine ou en appuyant sur une oreille)."
+    },
     "alarm_due": {
       "message": "Une alarme (d'une routine du coucher ou du réveil lumineux) sonne à {time} ; cette action l'annulerait. Désactivez d'abord cette alarme sur la page Storybox Plus."
     },

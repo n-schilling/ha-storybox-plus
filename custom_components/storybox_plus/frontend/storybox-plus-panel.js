@@ -2125,7 +2125,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const t = this._t;
       const scope = `fig:${f.id}`;
       const values = this._saved(scope);
-      const levels = [{ value: "box", label: t.figVolumeBox }, ...Array.from({ length: 13 }, (_, i) => ({ value: String(i + 1), label: `${this._fmt(i + 1)} / ${this._fmt(13)}` }))];
+      const levels = [{ value: "box", label: t.figVolumeBox }, ...Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: `${this._fmt(i + 1)} / ${this._fmt(12)}` }))];
       const rows = [];
       if ("name" in values) rows.push(this._row(scope, "name", t.c_name, t.h_c_name, { text: {} }));
       if ("live" in values) rows.push(this._row(scope, "live", t.c_live, t.h_c_live, { boolean: {} }));

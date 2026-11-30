@@ -96,7 +96,7 @@ async def test_commands_reach_the_box(
         (_command("play", box=CLASSIC_BOX_ID), "not_supported"),
         (_command("next"), "nothing_plays"),
         (_command("volume"), "invalid_command"),
-        (_command("volume", 14), "invalid_format"),
+        (_command("volume", 13), "invalid_format"),
         (_command("sleep"), "invalid_command"),
         (_command("sleep", 0), "invalid_command"),
         (_command("jump"), "invalid_format"),
@@ -116,6 +116,21 @@ async def test_command_refusals(
     push.last.removed()
     result = await _call(client, message)
     assert result["error"]["code"] == code
+    assert push.last.commands == []
+
+
+async def test_a_sleeping_box_gets_no_command(
+    hass: HomeAssistant,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Asleep, the box hears nothing: the page is told so instead of the command getting lost."""
+    client = await _setup(hass, config_entry, hass_ws_client)
+    push.last.connect()
+    push.last.online(False)
+    result = await _call(client, _command("play"))
+    assert result["error"]["code"] == "box_asleep"
     assert push.last.commands == []
 
 

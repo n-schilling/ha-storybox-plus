@@ -9,10 +9,18 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - A bought figure whose chapters no box has timed yet says so above its chapters: the times appear once it stands on a Toniebox. Its total length shows as the library tells it, and where the library tells none either, it no longer reads 0:00.
+- The integration listens for the cloud telling a box that a figure changed (`fresh-tonies`). A chapter the cloud does not show yet right after it was added counts as added once that message came, and the figure is read again half a minute later; before, such an upload was reported as failed although the chapter arrived. The check of the cloud's interface knows the message too.
+- A recording of the live channel says of each command whether Storybox Plus or the app (or another client) sent it.
+
+### Changed
+
+- The volume has the levels 0 to 12, as a Toniebox 2 reports them: level 12 is the box's maximum, and a command for level 13 was ignored by the box. The media player's full volume, the steps, the page and the dashboard card follow; a figure's level of 13 kept before becomes 12.
+- The media player and the page refuse commands to a Toniebox 2 that is asleep, with the reason, instead of sending what the box cannot hear; switching off a box that is asleep does nothing. A Toniebox 2 falls asleep 5 minutes after its last use and stays asleep until it is used at the box again.
 
 ### Fixed
 
 - A recording of the live channel that ends at its time really ends: until now its time ran out on the page, but every message of the boxes was still written to the log as a debug line of the source live until Home Assistant restarted.
+- After an alarm the box no longer goes on at the alarm's volume: when the first level the box reports after the alarm is louder than the one before, the integration sets the one before back.
 
 ## [2.3.1] - 2026-11-29
 

@@ -10,6 +10,7 @@ when the broker is not reachable.
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 import json
@@ -30,12 +31,14 @@ from .models import (
     Alarm,
     AlarmRing,
     Battery,
+    FreshTonie,
     Headphones,
     Playback,
     SleepTimer,
     Volume,
     parse_alarm_ring,
     parse_battery,
+    parse_fresh_tonie,
     parse_headphones,
     parse_online,
     parse_playback,
@@ -58,6 +61,8 @@ TOPIC_HEADPHONES = "metrics/headphones"
 TOPIC_ALARM = "app-reply/alarm"
 # The box took the settings saved in the cloud; what it sends with it is not read
 TOPIC_SETTINGS_APPLIED = "settings-applied"
+# The cloud tells the box that a figure's content changed: {"tonie": "<id>"}
+TOPIC_FRESH_TONIES = "fresh-tonies"
 SUBSCRIBED = (
     TOPIC_BATTERY,
     TOPIC_ONLINE,
@@ -67,6 +72,7 @@ SUBSCRIBED = (
     TOPIC_HEADPHONES,
     TOPIC_SETTINGS_APPLIED,
     TOPIC_ALARM,
+    TOPIC_FRESH_TONIES,
 )
 # While the channel is recorded: every topic of a box, the app's commands included
 EVERYTHING = ("#",)
@@ -91,9 +97,15 @@ EXPIRY_GRACE = 15
 # Seconds the broker should keep the session (and queue messages) between reconnects
 SESSION_EXPIRY = 600
 
-type PushData = Battery | Playback | Volume | SleepTimer | Headphones | AlarmRing | bool | None
-# Gets every message raw while the channel is recorded: the box's MAC, the topic below it, the payload
-type CaptureSink = Callable[[str, str, bytes], None]
+type PushData = (
+    Battery | Playback | Volume | SleepTimer | Headphones | AlarmRing | FreshTonie | bool | None
+)
+# Gets every message raw while the channel is recorded: the box's MAC, the topic below it,
+# the payload, and for a command whether this client sent it (else the app or another client)
+type CaptureSink = Callable[[str, str, bytes, bool | None], None]
+# Commands sent while recording, kept to tell them from the app's when they come back
+SENT_KEPT = 64
+COMMAND_PREFIX = "app-control/"
 
 
 @dataclass(frozen=True, slots=True)
@@ -132,6 +144,8 @@ class PushClient:
         # What the broker's session holds per box; it outlives a connection
         self._held: dict[str, tuple[str, ...]] = {}
         self._capture: CaptureSink | None = None
+        # While recording: the commands this client sent, by box and topic below it
+        self._sent: deque[tuple[str, str, bytes]] = deque(maxlen=SENT_KEPT)
         self._client: aiomqtt.Client | None = None
         self._connected = False
         self._resubscribe = asyncio.Event()
@@ -275,11 +289,10 @@ class PushClient:
                 if (sink := self._capture) is not None:
                     parts = str(message.topic).split("/", 3)
                     payload = message.payload
-                    sink(
-                        parts[2] if len(parts) > 2 else "",
-                        parts[3] if len(parts) > 3 else str(message.topic),
-                        bytes(payload) if isinstance(payload, bytes | bytearray) else b"",
-                    )
+                    mac = parts[2] if len(parts) > 2 else ""
+                    subtopic = parts[3] if len(parts) > 3 else str(message.topic)
+                    raw = bytes(payload) if isinstance(payload, bytes | bytearray) else b""
+                    sink(mac, subtopic, raw, self._own(mac, subtopic, raw))
                 event = self._parse(str(message.topic), message.payload)
                 _LOGGER.debug(
                     "Push message on …/%s: %s",
@@ -368,19 +381,32 @@ class PushClient:
             return PushEvent(mac, subtopic, True)
         if subtopic == TOPIC_ALARM:
             return PushEvent(mac, subtopic, parse_alarm_ring(data))
+        if subtopic == TOPIC_FRESH_TONIES:
+            return PushEvent(mac, subtopic, parse_fresh_tonie(data))
         return None
 
     # ------------------------------------------------------------ commands
+
+    def _own(self, mac: str, subtopic: str, raw: bytes) -> bool | None:
+        """For a command that came back: whether this client sent it; None for anything else."""
+        if not subtopic.startswith(COMMAND_PREFIX):
+            return None
+        item = (mac, subtopic, raw)
+        if item in self._sent:
+            self._sent.remove(item)
+            return True
+        return False
 
     async def async_command(self, mac: str, command: str, payload: dict[str, Any]) -> None:
         """Send one app-control command to a box."""
         client = self._client
         if client is None or not self._connected:
             raise CloudConnectionError("The push channel is not connected")
+        text = json.dumps(payload)
+        if self._capture is not None:
+            self._sent.append((mac, f"{COMMAND_PREFIX}{command}", text.encode()))
         try:
-            await client.publish(
-                f"{TOPIC_PREFIX}/{mac}/app-control/{command}", json.dumps(payload), qos=1
-            )
+            await client.publish(f"{TOPIC_PREFIX}/{mac}/{COMMAND_PREFIX}{command}", text, qos=1)
         except aiomqtt.MqttError as err:
             raise CloudConnectionError(f"Command {command} not sent: {err}") from err
 
@@ -401,7 +427,7 @@ class PushClient:
         )
 
     async def async_set_volume(self, mac: str, level: int) -> None:
-        """Set the volume level (0..13)."""
+        """Set the volume level (0..12)."""
         await self.async_command(mac, COMMAND_VOLUME, {"level": max(0, min(VOLUME_LEVELS, level))})
 
     async def async_set_sleep_timer(self, mac: str, seconds: int) -> None:

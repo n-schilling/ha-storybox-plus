@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "Auf der Box liegt keine Figur."
     },
+    "box_asleep": {
+      "message": "Die Box schläft und ist nicht erreichbar; sie wacht erst auf, wenn sie an der Box benutzt wird (Figur aufsetzen, Ohr drücken)."
+    },
     "alarm_due": {
       "message": "Um {time} klingelt ein Wecker (einer Schlafenszeit oder der Lichtwecker); das würde ihn löschen. Zuerst diesen Wecker auf der Seite Storybox Plus ausschalten."
     },

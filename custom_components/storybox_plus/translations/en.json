@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "No figure is on the box."
     },
+    "box_asleep": {
+      "message": "The box is asleep and cannot be reached; it wakes only when it is used at the box (a figure put on, an ear pressed)."
+    },
     "alarm_due": {
       "message": "An alarm (of a bedtime or the wake-up light) rings at {time}; this would cancel it. Switch that alarm off on the Storybox Plus page first."
     },

@@ -228,6 +228,9 @@
     "nothing_plays": {
       "message": "Na boxie nie stoi żadna figurka."
     },
+    "box_asleep": {
+      "message": "Box śpi i jest nieosiągalny; budzi się dopiero, gdy ktoś użyje go bezpośrednio (postawi figurkę, naciśnie ucho)."
+    },
     "alarm_due": {
       "message": "O {time} zadzwoni budzik (z pory snu lub budzik świetlny); to polecenie by go anulowało. Najpierw wyłącz ten budzik na stronie Storybox Plus."
     },

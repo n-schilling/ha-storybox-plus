@@ -150,7 +150,7 @@ export const TEXTS = {
     e_speech_missing: "Texts need a voice in Home Assistant.",
     e_speech_failed: "The voice could not speak the text.",
     e_alarm_due: "An alarm is set; a sleep timer would cancel it.",
-    e_nothing_plays: "No figure is on the box.", e_not_supported: "This box does not have that setting.",
+    e_nothing_plays: "No figure is on the box.", e_box_asleep: "The box is asleep and cannot be reached; it wakes only when it is used at the box (a figure put on, an ear pressed).", e_not_supported: "This box does not have that setting.",
     e_invalid_value: "A Toniebox 1 takes 25, 50, 75 or 100 percent.",
     e_no_alarm: "This box has no bedtimes.",
     noEntry: "No account is set up.", noEntryHelp: "Add one under Settings → Devices & services → Add integration → Storybox Plus.",
@@ -193,7 +193,7 @@ export const TEXTS = {
     shuffleSwapHint: "On a Toniebox 2: once another figure is placed after it, the chapters get a new order. Taking it off and putting it back keeps where it was. Every shuffle makes the cloud convert the figure anew.",
     lockSwitch: "Locked to the household", lockHint: "A locked figure cannot be claimed into another household, for example when it is lent to a friend.",
     figVolume: "Volume of this figure", figVolumeBox: "As set on the box", figVolumeChip: "volume {v} / 13",
-    figVolumeHint: "On a Toniebox 2 the figure plays at this level; taken off or replaced, the box gets its level from before back. The 13 levels divide the maximum volume set for the box: level 13 is that maximum, not the loudest the box can play, so a figure never plays louder than the maximum allows.",
+    figVolumeHint: "On a Toniebox 2 the figure plays at this level; taken off or replaced, the box gets its level from before back. The 12 levels divide the maximum volume set for the box: level 12 is that maximum, not the loudest the box can play, so a figure never plays louder than the maximum allows.",
     flToday: "Today", flNever: "This figure has not played yet since the counting began.", flFacts: "When and how often", flFactsHint: "First and last played to the minute; placed counts every time the figure was put on a box.", flFactsDayHint: "First and last played as days: the exact times are noted from version 2.3 on.", flFirst: "First played", flLast: "Last played", flNow: "Playing now", flPlaced: "Placed", flPlacedValue: "{a} in 7 days · {b} in 30 days · {c} in all", flRank: "Its place", flRankValue: "{r} of {n} figures in 30 days", flBoxes: "On the boxes", flChapters: "Chapters", flChaptersHint: "Since the counting began, the chapters by their listening time.",
     sggCopy: "Copy as automation", autoSuggestAlias: "A figure suggested every afternoon", autoSuggestText: "How about {n}?", autoNextTitle: "Suggest the next figure", autoNextHint: "Once a figure is taken off the box, suggests one to fetch from the shelf. Narrow it down with genre, age and language under data, as in the figure list.", autoNextAlias: "{n}: suggest the next figure",
     sggTitle: "A figure for now", sggOpen: "Suggest a figure", sggAgain: "Another one", sggGenre: "Genre", sggAge: "For a child of", sggAgeN: "{n} years", sggAge1: "1 year", sggLanguage: "Language", sggAny: "Any", sggNone: "No figure fits that is free right now.", sggMatches: "{n} figures fit", sggMatches1: "1 figure fits", sggFrom: "from {n}", sggHint: "Bought figures that stand on no box, are not blocked and have not used up their listening limit. Genres, ages and languages are those of your figures; an age takes every figure meant for that age or younger.", show_suggest: "Suggest a figure",
@@ -429,7 +429,7 @@ export const TEXTS = {
     e_speech_missing: "Texte brauchen eine Stimme in Home Assistant.",
     e_speech_failed: "Die Stimme konnte den Text nicht sprechen.",
     e_alarm_due: "Ein Wecker ist gestellt; ein Schlaf-Timer würde ihn löschen.",
-    e_nothing_plays: "Auf der Box steht keine Figur.", e_not_supported: "Diese Einstellung hat die Box nicht.",
+    e_nothing_plays: "Auf der Box steht keine Figur.", e_box_asleep: "Die Box schläft und ist nicht erreichbar; sie wacht erst auf, wenn sie an der Box benutzt wird (Figur aufsetzen, Ohr drücken).", e_not_supported: "Diese Einstellung hat die Box nicht.",
     e_invalid_value: "Eine Toniebox 1 nimmt 25, 50, 75 oder 100 Prozent.",
     e_no_alarm: "Diese Box hat keine Schlafenszeiten.",
     noEntry: "Kein Konto eingerichtet.", noEntryHelp: "Unter Einstellungen → Geräte & Dienste → Integration hinzufügen → Storybox Plus hinzufügen.",
@@ -472,7 +472,7 @@ export const TEXTS = {
     shuffleSwapHint: "Auf einer Toniebox 2: Sobald danach eine andere Figur aufgestellt wird, bekommen die Kapitel eine neue Reihenfolge. Abnehmen und wieder aufstellen behält die Stelle. Jedes Mischen lässt die Cloud die Figur neu umwandeln.",
     lockSwitch: "Für den Haushalt gesperrt", lockHint: "Eine gesperrte Figur kann nicht in einen anderen Haushalt übernommen werden, etwa wenn sie verliehen wird.",
     figVolume: "Lautstärke dieser Figur", figVolumeBox: "Wie an der Box eingestellt", figVolumeChip: "Lautstärke {v} / 13",
-    figVolumeHint: "Auf einer Toniebox 2 spielt die Figur mit dieser Stufe; abgenommen oder ersetzt, bekommt die Box ihre Stufe von vorher zurück. Die 13 Stufen teilen die maximale Lautstärke auf, die für die Box eingestellt ist: Stufe 13 ist dieses Maximum, nicht das Lauteste, was die Box kann. Eine Figur spielt also nie lauter, als das Maximum erlaubt.",
+    figVolumeHint: "Auf einer Toniebox 2 spielt die Figur mit dieser Stufe; abgenommen oder ersetzt, bekommt die Box ihre Stufe von vorher zurück. Die 12 Stufen teilen die maximale Lautstärke auf, die für die Box eingestellt ist: Stufe 12 ist dieses Maximum, nicht das Lauteste, was die Box kann. Eine Figur spielt also nie lauter, als das Maximum erlaubt.",
     flToday: "Heute", flNever: "Dieser Tonie hat seit Beginn der Zählung noch nicht gespielt.", flFacts: "Wann und wie oft", flFactsHint: "Zuerst und zuletzt gespielt auf die Minute; Aufgelegt zählt jedes Mal, wenn der Tonie auf eine Box gestellt wurde.", flFactsDayHint: "Zuerst und zuletzt gespielt als Tage: die genauen Zeiten werden ab Version 2.3 vermerkt.", flFirst: "Zuerst gespielt", flLast: "Zuletzt gespielt", flNow: "Läuft gerade", flPlaced: "Aufgelegt", flPlacedValue: "{a} in 7 Tagen · {b} in 30 Tagen · {c} insgesamt", flRank: "Platz", flRankValue: "{r}. von {n} Tonies in 30 Tagen", flBoxes: "Auf den Boxen", flChapters: "Kapitel", flChaptersHint: "Seit Beginn der Zählung, die Kapitel nach ihrer Hörzeit.",
     sggCopy: "Als Automation kopieren", autoSuggestAlias: "Jeden Nachmittag ein Tonie-Vorschlag", autoSuggestText: "Wie wäre es mit {n}?", autoNextTitle: "Den nächsten Tonie vorschlagen", autoNextHint: "Sobald ein Tonie von der Box genommen wird, schlägt sie einen aus dem Regal vor. Mit Genre, Alter und Sprache unter data eingrenzen, wie in der Figurenliste.", autoNextAlias: "{n}: nächsten Tonie vorschlagen",
     sggTitle: "Ein Tonie für jetzt", sggOpen: "Tonie vorschlagen", sggAgain: "Noch einer", sggGenre: "Genre", sggAge: "Für ein Kind von", sggAgeN: "{n} Jahren", sggAge1: "1 Jahr", sggLanguage: "Sprache", sggAny: "Alle", sggNone: "Gerade passt kein freier Tonie.", sggMatches: "{n} Tonies passen", sggMatches1: "1 Tonie passt", sggFrom: "ab {n}", sggHint: "Gekaufte Tonies, die auf keiner Box stehen, nicht blockiert sind und ihre Höchstspieldauer nicht verbraucht haben. Genres, Alter und Sprachen sind die deiner Tonies; ein Alter nimmt jeden Tonie für dieses Alter oder jünger.", show_suggest: "Tonie-Vorschlag",
@@ -1002,7 +1002,7 @@ export const BoxView = (Base) => class extends Base {
         // The box's own percent once it reported the level; a level just sent shows as a level.
         // The dashboard card knows the percent only: the media player's volume
         const sent = this._volSent?.box === b.id;
-        const level = Number.isFinite(b.volume) ? fill(t.volumeLevel, { v: this._fmt(b.volume), max: this._fmt(b.volume_max ?? 13) }) : "";
+        const level = Number.isFinite(b.volume) ? fill(t.volumeLevel, { v: this._fmt(b.volume), max: this._fmt(b.volume_max ?? 12) }) : "";
         const shown = Number.isFinite(b.volume_percent) && !sent ? `${this._fmt(b.volume_percent)} %` : level;
         vol = `<span class="fact vol${sent ? " pending" : ""}"${level ? ` title="${esc(level)}"` : ""}>${icon("volume")}${esc(shown)}</span>`;
       }
@@ -1113,7 +1113,7 @@ export const BoxView = (Base) => class extends Base {
       const p = b.playback;
       const placed = !!p?.tonie_id;
       const vol = Number.isFinite(b.volume) ? b.volume : null;
-      const max = b.volume_max ?? 13;
+      const max = b.volume_max ?? 12;
       const step = vol === null && Number.isFinite(b.volume_percent);
       const busy = this._ctlBusy === b.id;
       const alarm = b.bedtime?.next_alarm?.due;

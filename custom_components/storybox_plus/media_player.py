@@ -292,6 +292,10 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         box_state = self.box_state
         if box_state is None or box_state.box.mac is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="box_unknown")
+        # Asleep, the box hears nothing (seen: it sleeps 5 minutes after its last use and
+        # stays so all night); it wakes only when it is used at the box
+        if box_state.online is False:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="box_asleep")
         try:
             await command(box_state.box.mac)
         except CloudError as err:
@@ -323,7 +327,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         await self._send(self.coordinator.push.async_pause)
 
     async def async_set_volume_level(self, volume: float) -> None:
-        """Set the volume; the box knows 13 levels."""
+        """Set the volume; the box knows the levels 0 to 12."""
         level = round(max(0.0, min(1.0, volume)) * VOLUME_LEVELS)
         await self._send(lambda mac: self.coordinator.push.async_set_volume(mac, level))
 
@@ -477,7 +481,9 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         await self._send_to_chapter(box_state, chapter)
 
     async def async_turn_off(self) -> None:
-        """Put the box to sleep; the cloud cannot wake it again."""
+        """Put the box to sleep; the cloud cannot wake it again. Asleep already, nothing is sent."""
+        if self.box_state is not None and self.box_state.online is False:
+            return
         self._refuse_if_alarm()
         await self._send(self.coordinator.push.async_sleep)
 

@@ -125,7 +125,7 @@ async def test_overview(
         "charging": True,
         "volume": 7,
         "volume_percent": None,
-        "volume_max": 13,
+        "volume_max": 12,
         "headphones": None,
         "sleep_timer": {"state": "on", "alarm": None, "until": "2026-11-04T20:00:00+00:00"},
         "ringing": None,

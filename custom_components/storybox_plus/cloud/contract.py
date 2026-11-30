@@ -30,6 +30,7 @@ from .models import CLASSIC_SETTINGS, FEATURE_SETTINGS, LIVE_SETTINGS, SETTING_F
 from .push import (
     TOPIC_ALARM,
     TOPIC_BATTERY,
+    TOPIC_FRESH_TONIES,
     TOPIC_HEADPHONES,
     TOPIC_ONLINE,
     TOPIC_PLAYBACK,
@@ -375,6 +376,7 @@ TOPICS: Mapping[str, tuple[frozenset[str], tuple[frozenset[str], ...]]] = {
     TOPIC_SLEEP_TIMER: (frozenset({"stl"}), ()),
     TOPIC_HEADPHONES: (frozenset({"connected"}), ()),
     TOPIC_ALARM: (frozenset({"tone"}), ()),
+    TOPIC_FRESH_TONIES: (frozenset({"tonie"}), ()),
 }
 
 
