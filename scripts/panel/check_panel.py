@@ -697,6 +697,40 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         "old addresses and a change of the query alone lead to the right page", old_addresses
     )
 
+    async def keep_awake() -> None:
+        # A box whose settings give its player the button: switched on there, the cup
+        # is filled and coloured while it holds the box awake. It stays on for the pictures
+        reply = await api.ws(
+            instance.token,
+            {
+                "type": "storybox_plus/box/settings",
+                "box_id": demo_cloud.KIDS_BOX,
+                "keep_awake_mode": "always",
+            },
+        )
+        expect(reply["success"], str(reply))
+        await _goto(page, instance, "boxes/overview", ".batt-btn")
+        button = page.locator(f"{PANEL} ha-icon-button.keep-awake").first
+        await button.wait_for()
+        expect(await button.get_attribute("aria-pressed") == "false", "the button on at first")
+        await button.click()
+
+        async def held() -> bool:
+            box = await _kids_box(api, instance)
+            return bool((box.get("keep_awake") or {}).get("active"))
+
+        await _until(held, "the box held awake")
+
+        async def shown_on() -> bool:
+            return await button.get_attribute("aria-pressed") == "true"
+
+        await _until(shown_on, "the button shown as on")
+        expect(
+            "on" in ((await button.get_attribute("class")) or "").split(), "the cup not coloured"
+        )
+
+    await checks.run("keep awake: set in the box's settings, switched on in the player", keep_awake)
+
     async def boxes() -> None:
         await _goto(page, instance, "boxes/overview", ".batt-btn")
         cards = page.locator(f"{PANEL} .grid > ha-card:not(.mini-box)")
@@ -2237,7 +2271,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             acts = await card.locator("[data-act]").evaluate_all(
                 """els => els.map((el) => {
                   const parts = el.getAttribute('data-act').split(':');
-                  return ['star', 'tracks', 'sleepset', 'lightset', 'sgg'].includes(parts[0]) ? parts[0] : parts[2];
+                  return ['star', 'tracks', 'sleepset', 'lightset', 'sgg', 'keepawake'].includes(parts[0]) ? parts[0] : parts[2];
                 })"""
             )
             expect(
@@ -2256,6 +2290,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                     "star",
                     "tracks",
                     "sgg",
+                    "keepawake",
                 },
                 f"other buttons on the card: {acts}",
             )
@@ -2540,9 +2575,9 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                     await user.locator("#card-size").screenshot(path=str(shots / "card-wide.png"))
                 await user.evaluate("document.getElementById('card-size').remove()")
                 expect(size["columns"] == columns, f"{width} px: {size}")
-                # Six of the media player, the wake-up light's and the dice (the sleep timer's
-                # steps aside for the demo's due alarm)
-                expect(size["buttons"] == 8, f"{width} px without its buttons: {size}")
+                # Six of the media player, the wake-up light's, keep awake (switched on in its
+                # settings) and the dice (the sleep timer's steps aside for the demo's due alarm)
+                expect(size["buttons"] == 9, f"{width} px without its buttons: {size}")
                 if height:
                     expect(size["content"] <= height, f"{width} x {height} px overflows: {size}")
             if shots is not None:

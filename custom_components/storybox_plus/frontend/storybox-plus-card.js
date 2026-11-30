@@ -79,8 +79,9 @@ const CARD_STYLE = `
     .box-pic { width: 32px; height: 32px; }
     .facts { gap: 4px 16px; margin-bottom: 8px; }
     .progress { margin-top: 6px; }
-    .controls { margin: 2px 0 0; gap: 0; --mdc-icon-button-size: 40px; --ha-icon-button-size: 40px; }
-    /* Eight buttons in a row on a third of a wall display */
+    .controls { margin: 2px 0 0; gap: 0; }
+    .controls ha-icon-button { --mdc-icon-button-size: 36px; --ha-icon-button-size: 36px; }
+    /* Nine buttons in a row on a third of a wall display, keep awake among them */
     .controls .ctl-gap { width: 4px; }
     .card-content { padding-bottom: 8px; }
   }

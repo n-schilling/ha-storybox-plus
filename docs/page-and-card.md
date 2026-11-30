@@ -21,7 +21,7 @@ Made up for these pictures:
 
 The settings of a Toniebox 2 being changed, each with its (i), saved with the one button; a Toniebox 1 shows its own:
 
-<img src="screenshots/settings.png" alt="The view Settings of a Toniebox 2 as rows grouped by topic, the save button at the bottom: name, maximum volumes, light ring brightness, the limits at bedtime, skipping by tapping with its ear and winding by tilting, the button to keep it awake in the player, and the listening limit with its minutes and span" width="400">
+<img src="screenshots/settings.png" alt="The view Settings of a Toniebox 2 as rows grouped by topic, the save button at the bottom: name, maximum volumes, light ring brightness, the limits at bedtime, skipping by tapping with its ear and winding by tilting, the button to keep it awake in the player set to always while on, and the listening limit with its minutes and span" width="400">
 
 A figure on the box that may not play, with the band that says so (the dashboard card shows it too):
 
