@@ -33,6 +33,11 @@ def test_folder_and_titles(hass: HomeAssistant, tmp_path: Path) -> None:
     assert collection.clean_title("  ../Gute: Nacht?  ") == "Gute Nacht"
     assert collection.clean_title("...") == "Audio"
     assert len(collection.clean_title("x" * 300)) == collection.TITLE_MAX
+    # Cut by bytes on a character's border: a file name takes 255 bytes
+    wide = collection.clean_title("故事" * 100)
+    assert len(wide.encode()) <= collection.TITLE_MAX_BYTES
+    assert wide == "故事" * 33
+    assert collection.clean_title("🐻" * 60).encode().decode() == "🐻" * 50
     assert (
         collection.media_id("a b.mp3") == "media-source://media_source/local/Storybox Plus/a b.mp3"
     )

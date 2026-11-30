@@ -6,10 +6,14 @@ Who may upload is one setting for the whole integration, kept in its own store:
 - ``users``: every user of Home Assistant, signed in as anywhere else (the
   dashboard card through the frontend, scripts and devices with a long-lived
   access token).
-- ``local``: also without signing in, from an address of the home network
-  (private, loopback or link-local) that did not come through Home Assistant
-  Cloud. A request without signing in must carry the header
-  ``X-Storybox-Upload``, which a form of a foreign web page cannot send.
+- ``local``: also without signing in, from a private or link-local address of
+  the home network that did not come through Home Assistant Cloud. Loopback and
+  the Supervisor's network of the apps do not count: a proxy or tunnel there
+  (an app, a server on the same machine) would pass on requests from anywhere.
+  A request without signing in must carry the header ``X-Storybox-Upload``,
+  which a form of a foreign web page cannot send, and name Home Assistant by
+  an IP address, ``homeassistant.local`` or the host of its internal URL, so a
+  foreign name pointed at it (DNS rebinding) does not count.
 
 An upload only ever lands in the library; nothing reaches a figure until
 somebody adds it on the page.
@@ -18,13 +22,15 @@ somebody adds it on the page.
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Awaitable
 from http import HTTPStatus
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 import logging
 from pathlib import Path
 from typing import Any
 
 from aiohttp import BodyPartReader, web
+import yarl
 
 from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.components.http.const import KEY_HASS_USER
@@ -32,7 +38,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.network import is_cloud_connection
 from homeassistant.helpers.storage import Store
 from homeassistant.util.hass_dict import HassKey
-from homeassistant.util.network import is_local
+from homeassistant.util.network import is_link_local, is_private
 from homeassistant.util.ulid import ulid_hex
 
 from . import collection
@@ -49,6 +55,16 @@ ACCESSES = (ACCESS_OFF, ACCESS_USERS, ACCESS_LOCAL)
 HEADER = "X-Storybox-Upload"
 # Fired for every file that came in this way: name, title, by (a user's name or an address)
 EVENT_ADDED = f"{DOMAIN}_collection_added"
+# The Supervisor's network of the apps: a proxy or tunnel app sends from there
+SUPERVISOR_NETWORK = ip_network("172.30.32.0/23")
+# The names of Home Assistant itself, besides an IP address and its internal URL's host
+OWN_HOSTS = ("homeassistant.local", "homeassistant")
+# The longest title field read, in bytes; the title is cut further anyway
+TITLE_READ_MAX = 4096
+# How long a request may send nothing before it counts as stalled (seconds)
+STALL_SECONDS = 60
+# Room for the parts around the file in a request's declared length
+FORM_OVERHEAD = 64 * 1024
 PAGE = Path(__file__).parent / "pages" / "upload.html"
 
 DATA_UPLOAD: HassKey[UploadSettings] = HassKey(f"{DOMAIN}_upload")
@@ -84,6 +100,10 @@ async def async_setup_upload(hass: HomeAssistant) -> None:
         return
     settings = hass.data[DATA_UPLOAD] = UploadSettings(hass)
     await settings.async_load()
+    if left := await hass.async_add_executor_job(
+        collection.remove_partial, collection.folder(hass)
+    ):
+        _LOGGER.info("Removed %s unfinished uploads from the library", left)
     hass.http.register_view(UploadView())
 
 
@@ -96,11 +116,36 @@ def who(hass: HomeAssistant, request: web.Request, access: str) -> str | None:
         return str(user.name or user.id)
     if access != ACCESS_LOCAL or HEADER not in request.headers or is_cloud_connection(hass):
         return None
+    if not _own_host(hass, request.host):
+        return None
     try:
-        address = ip_address(request.remote or "")
+        address = ip_address(_remote(request) or "")
     except ValueError:
         return None
-    return str(address) if is_local(address) else None
+    home = (is_private(address) or is_link_local(address)) and not address.is_loopback
+    return str(address) if home and address not in SUPERVISOR_NETWORK else None
+
+
+def _remote(request: web.Request) -> str | None:
+    """The sender's address, as Home Assistant took it from a trusted proxy or the connection."""
+    return request.remote
+
+
+def _own_host(hass: HomeAssistant, host: str) -> bool:
+    """Whether a request names Home Assistant itself: an IP address or one of its own names."""
+    try:
+        name = (yarl.URL(f"//{host}").host or "").rstrip(".").lower()
+    except ValueError:
+        return False
+    try:
+        ip_address(name)
+    except ValueError:
+        pass
+    else:
+        return True
+    internal = hass.config.internal_url
+    own = {*OWN_HOSTS, (yarl.URL(internal).host or "").lower() if internal else ""}
+    return name in own - {""}
 
 
 def _refuse(code: str, status: HTTPStatus) -> web.Response:
@@ -150,8 +195,26 @@ class UploadView(HomeAssistantView):
         if (by := who(hass, request, access)) is None:
             _LOGGER.warning("An upload into the library from %s was refused", request.remote)
             return _refuse("not_allowed", HTTPStatus.FORBIDDEN)
+        # A file that is too large is refused before it is sent, so the sender reads why
+        if (request.content_length or 0) > MEDIA_MAX_BYTES + FORM_OVERHEAD:
+            return _refuse("too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
         async with self._lock:
-            return await self._take(hass, request, by)
+            try:
+                await hass.async_add_executor_job(
+                    collection.check_space,
+                    collection.folder(hass),
+                    request.content_length or MEDIA_MAX_BYTES,
+                )
+            except collection.CollectionError as err:
+                return _refuse(err.code, HTTPStatus.INSUFFICIENT_STORAGE)
+            except OSError as err:
+                _LOGGER.warning("The library folder cannot be written: %s", err)
+                return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
+            try:
+                return await self._take(hass, request, by)
+            except TimeoutError:
+                _LOGGER.warning("An upload into the library from %s stalled", by)
+                return _refuse("stalled", HTTPStatus.REQUEST_TIMEOUT)
 
     async def _take(self, hass: HomeAssistant, request: web.Request, by: str) -> web.Response:
         try:
@@ -159,11 +222,14 @@ class UploadView(HomeAssistantView):
         except AssertionError, ValueError, KeyError:
             return _refuse("no_file", HTTPStatus.BAD_REQUEST)
         title: str | None = None
-        while (part := await reader.next()) is not None:
+        while (part := await _stalls(reader.next())) is not None:
             if not isinstance(part, BodyPartReader):
                 continue
             if part.name == "title":
-                title = (await part.text()).strip() or None
+                raw = await _stalls(part.read_chunk(TITLE_READ_MAX))
+                if not part.at_eof():
+                    return _refuse("no_file", HTTPStatus.BAD_REQUEST)
+                title = raw.decode(errors="replace").strip() or None
             elif part.name == "file" and part.filename:
                 return await self._receive(hass, part, part.filename, title, by)
         return _refuse("no_file", HTTPStatus.BAD_REQUEST)
@@ -189,7 +255,7 @@ class UploadView(HomeAssistantView):
             return _refuse("write_failed", HTTPStatus.INTERNAL_SERVER_ERROR)
         size = 0
         try:
-            while chunk := await part.read_chunk(1024 * 1024):
+            while chunk := await _stalls(part.read_chunk(1024 * 1024)):
                 size += len(chunk)
                 if size > MEDIA_MAX_BYTES:
                     return _refuse("too_large", HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
@@ -208,6 +274,12 @@ class UploadView(HomeAssistantView):
         _LOGGER.info("%s uploaded %r into the library", by, item.name)
         hass.bus.async_fire(EVENT_ADDED, {"name": item.name, "title": item.title, "by": by})
         return web.json_response(collection.item_dict(item), status=HTTPStatus.CREATED)
+
+
+async def _stalls[T](step: Awaitable[T]) -> T:
+    """Wait for one step of a request; one that sends nothing for a minute raises TimeoutError."""
+    async with asyncio.timeout(STALL_SECONDS):
+        return await step
 
 
 def _open(path: Path) -> Any:

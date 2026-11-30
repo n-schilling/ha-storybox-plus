@@ -632,6 +632,8 @@ if (!customElements.get(CARD)) {
 // whether users may, the setting on the page decides (Figures → Library).
 const UPLOAD_CARD = "storybox-plus-upload-card";
 const UPLOAD_URL = `/api/${DOMAIN}/upload`;
+// The largest file the integration takes
+const UPLOAD_MAX = 200 * 1024 * 1024;
 const UPLOAD_STYLE = `
   :host { display: block; }
   .card-content { display: flex; flex-direction: column; gap: 12px; }
@@ -672,9 +674,11 @@ if (!customElements.get(UPLOAD_CARD)) {
     set hass(hass) {
       const first = !this._hass;
       this._hass = hass;
-      if (first || this._lang !== hass.language) {
-        this._lang = hass.language;
-        language = hass.language || "en";
+      // The user's own language, as the other card and the page take it
+      const lang = hass.locale?.language || hass.language || "en";
+      if (first || this._lang !== lang) {
+        this._lang = lang;
+        language = lang;
         this._render();
       }
     }
@@ -742,10 +746,14 @@ if (!customElements.get(UPLOAD_CARD)) {
         form.append("file", file);
         let code;
         let resp = null;
-        try {
-          resp = await this._hass.fetchWithAuth(UPLOAD_URL, { method: "POST", body: form });
-        } catch {
-          code = "network";
+        // Too large is said before sending, not after 200 MB went over the line
+        if (file.size > UPLOAD_MAX) code = "too_large";
+        else {
+          try {
+            resp = await this._hass.fetchWithAuth(UPLOAD_URL, { method: "POST", body: form });
+          } catch {
+            code = "network";
+          }
         }
         if (resp?.ok) {
           done += 1;
@@ -756,7 +764,7 @@ if (!customElements.get(UPLOAD_CARD)) {
           const body = await resp.json().catch(() => null);
           code = typeof body?.code === "string" ? body.code : resp.status === 413 ? "too_large" : `HTTP ${resp.status}`;
         }
-        const key = { network: "upNetwork", not_allowed: "upNotAllowed", off: "upOff", not_audio: "upNotAudio", too_large: "upTooLarge" }[code] || "upOther";
+        const key = { network: "upNetwork", not_allowed: "upNotAllowed", off: "upOff", not_audio: "upNotAudio", too_large: "upTooLarge", no_space: "upNoSpace", stalled: "upStalled" }[code] || "upOther";
         s.line = { kind: "error", text: fill(t[key], { name: file.name, e: code.slice(0, 40) }) };
         s.files = s.files.slice(i);
         s.busy = false;

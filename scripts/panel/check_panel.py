@@ -74,6 +74,10 @@ def _configuration(port: int) -> str:
 http:
   server_host: 127.0.0.1
   server_port: {port}
+  # The upload page of the home network is tried as a device of the home network
+  # would reach it through a proxy on this machine
+  use_x_forwarded_for: true
+  trusted_proxies: 127.0.0.1
 frontend:
 config:
 # Home Assistant's frontend asks recorder/info on every page; without a recorder the
@@ -2700,7 +2704,9 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await user.context.close()
 
         # Without signing in: refused while only users may, taken once the home network may
-        guest = await browser.new_context(locale="de-DE")
+        guest = await browser.new_context(
+            locale="de-DE", extra_http_headers={"X-Forwarded-For": "192.168.178.50"}
+        )
         try:
             anonymous = await guest.new_page()
             await anonymous.goto(f"{instance.base}/api/storybox_plus/upload")

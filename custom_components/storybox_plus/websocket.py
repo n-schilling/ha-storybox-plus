@@ -846,7 +846,8 @@ _TITLE = probatio.All(str, probatio.Strip, probatio.Length(min=1, max=collection
     {
         probatio.Required("type"): f"{DOMAIN}/collection/add",
         probatio.Required("file_id"): str,
-        probatio.Optional("title"): _TITLE,
+        # The page sends the file's name, which may be long or empty: it is cut to fit
+        probatio.Optional("title"): probatio.All(str, probatio.Strip, probatio.Length(max=1024)),
     }
 )
 @async_response
@@ -859,7 +860,7 @@ async def websocket_collection_add(
     def take() -> None:
         try:
             with process_uploaded_file(hass, msg["file_id"]) as path:
-                item = collection.add_file(base, path, msg.get("title"))
+                item = collection.add_file(base, path, msg.get("title") or None)
         except ValueError as err:
             raise collection.CollectionError("unknown_file") from err
         _LOGGER.info("Added %r to the library", item.name)

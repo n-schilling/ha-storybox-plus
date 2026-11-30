@@ -129,6 +129,14 @@ async def test_local(
     hass.config.media_dirs = {"local": str(tmp_path)}
     await hass.data[upload.DATA_UPLOAD].async_set("local")
     http = await hass_client_no_auth()
+    # This machine itself is no device of the home network: a proxy could stand there
+    refused = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert refused.status == 403
+    with patch.object(upload, "_remote", return_value="192.168.1.20"):
+        await _local_uploads(hass, http, tmp_path)
+
+
+async def _local_uploads(hass: HomeAssistant, http: Any, tmp_path: Path) -> None:
     response = await http.post(upload.URL, data=_form("Morgen Lied.MP3"), headers=HEADERS)
     assert response.status == 201, await response.text()
     assert _files(tmp_path) == ["Morgen Lied.mp3"]
@@ -137,10 +145,14 @@ async def test_local(
     # Through Home Assistant Cloud never
     with patch.object(upload, "is_cloud_connection", return_value=True):
         assert (await http.post(upload.URL, data=_form(), headers=HEADERS)).status == 403
+    # A foreign name pointed at Home Assistant (DNS rebinding) does not count
+    foreign = {**HEADERS, "Host": "evil.example.com"}
+    assert (await http.post(upload.URL, data=_form(), headers=foreign)).status == 403
 
     for form, status, code in (
         (_form("notes.txt"), 415, "not_audio"),
         (_form("leer.mp3", b""), 400, "empty_file"),
+        (_form(title="x" * (upload.TITLE_READ_MAX + 1)), 400, "no_file"),
     ):
         answer = await http.post(upload.URL, data=form, headers=HEADERS)
         assert answer.status == status
@@ -151,12 +163,28 @@ async def test_local(
     assert (await answer.json())["code"] == "no_file"
     answer = await http.post(upload.URL, data=b"plain", headers=HEADERS)
     assert (await answer.json())["code"] == "no_file"
+    # Too large by its declared length, before anything is read
+    with patch.object(upload, "MEDIA_MAX_BYTES", 4), patch.object(upload, "FORM_OVERHEAD", 0):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (413, "too_large")
+    # Too large while it arrives, when the declared length was less
     with patch.object(upload, "MEDIA_MAX_BYTES", 4):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert answer.status == 413
+    # A disk that is almost full
+    with patch.object(upload.collection, "FREE_MIN_BYTES", 2**62):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (507, "no_space")
+    # A sender that stops sending
+    with patch.object(upload, "_stalls", side_effect=TimeoutError):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (408, "stalled")
     # Nothing half is left behind
     assert _files(tmp_path) == ["Morgen Lied.mp3"]
-    # A folder that cannot be written answers with its own code, also when it fails late
+    # A folder that cannot be written answers with its own code, early or late
+    with patch.object(upload.collection, "check_space", side_effect=PermissionError("ro")):
+        answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
+    assert (answer.status, (await answer.json())["code"]) == (500, "write_failed")
     with patch.object(upload, "_open", side_effect=PermissionError("read-only")):
         answer = await http.post(upload.URL, data=_form(), headers=HEADERS)
     assert (answer.status, (await answer.json())["code"]) == (500, "write_failed")
@@ -166,14 +194,29 @@ async def test_local(
     assert _files(tmp_path) == ["Morgen Lied.mp3"]
 
 
+async def test_leftovers(hass: HomeAssistant, tmp_path: Path) -> None:
+    """What an upload cut off by a restart left behind goes at the next start."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    folder = tmp_path / "Storybox Plus"
+    folder.mkdir()
+    (folder / ".upload-abc.mp3").write_bytes(b"half")
+    (folder / "Lied.mp3").write_bytes(b"whole")
+    hass.data.pop(upload.DATA_UPLOAD, None)
+    with patch.object(hass, "http", MagicMock()):
+        await upload.async_setup_upload(hass)
+    assert _files(tmp_path) == ["Lied.mp3"]
+    assert upload.collection.remove_partial(tmp_path / "nothing") == 0
+
+
 def test_who(hass: HomeAssistant) -> None:
     """Without signing in only an address of the home network counts."""
 
-    def request(remote: str | None) -> Any:
+    def request(remote: str | None, host: str = "192.168.1.5:8123") -> Any:
         req = MagicMock()
         req.get.return_value = None
         req.headers = HEADERS
         req.remote = remote
+        req.host = host
         return req
 
     assert upload.who(hass, request("192.168.1.20"), "local") == "192.168.1.20"
@@ -181,6 +224,18 @@ def test_who(hass: HomeAssistant) -> None:
     assert upload.who(hass, request("8.8.8.8"), "local") is None
     assert upload.who(hass, request(None), "local") is None
     assert upload.who(hass, request("192.168.1.20"), "users") is None
+    # Neither this machine nor the apps' network: a proxy or tunnel there passes on anybody
+    assert upload.who(hass, request("127.0.0.1"), "local") is None
+    assert upload.who(hass, request("::1"), "local") is None
+    assert upload.who(hass, request("172.30.33.4"), "local") is None
+    # Home Assistant named by an address or one of its own names only
+    hass.config.internal_url = "http://ha.home.lan:8123"
+    for host in ("[fd00::1]:8123", "homeassistant.local:8123", "HA.home.lan", "10.0.0.2"):
+        assert upload.who(hass, request("192.168.1.20", host), "local") == "192.168.1.20", host
+    for host in ("evil.example.com", "ha.home.lan.evil.example.com:8123"):
+        assert upload.who(hass, request("192.168.1.20", host), "local") is None, host
+    hass.config.internal_url = None
+    assert upload.who(hass, request("192.168.1.20", "ha.home.lan"), "local") is None
     user = MagicMock(is_active=True, name="x")
     user.name = "Oma"
     signed_in = request("8.8.8.8")
