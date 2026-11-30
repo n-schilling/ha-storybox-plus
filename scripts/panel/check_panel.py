@@ -2715,11 +2715,14 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         finally:
             await user.context.close()
 
-        # Without signing in: refused while only users may, taken once the home network may
+        # Without signing in: no page while only users may, the page once the home network may
         guest = await browser.new_context(
             locale="de-DE", extra_http_headers={"X-Forwarded-For": "192.168.178.50"}
         )
         try:
+            hidden = await guest.request.get(f"{instance.base}/api/storybox_plus/upload")
+            expect(hidden.status == 404, f"the page while only users may: {hidden.status}")
+            await access("local")
             anonymous = await guest.new_page()
             await anonymous.goto(f"{instance.base}/api/storybox_plus/upload")
             # How scripts and devices upload, with this very address
@@ -2729,6 +2732,8 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await anonymous.locator("#file").set_input_files(
                 {"name": "Lullaby.m4a", "mimeType": "audio/mp4", "buffer": b"m4a" + bytes(64)}
             )
+            # Switched back to users while the page is open: sending says why it is refused
+            await access("users")
             await anonymous.locator("#send").click()
             await anonymous.get_by_text("nur für angemeldete Benutzer").wait_for()
             await access("local")

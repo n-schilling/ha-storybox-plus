@@ -112,7 +112,9 @@ async def test_users(
     refused = await anonymous.post(upload.URL, data=_form(), headers=HEADERS)
     assert refused.status == 403
     assert (await refused.json())["code"] == "not_allowed"
-    # The page itself is there, and tells why on posting
+    # Nobody could use the page now: the address has none
+    assert (await anonymous.get(upload.URL)).status == 404
+    await hass.data[upload.DATA_UPLOAD].async_set("local")
     page = await anonymous.get(upload.URL)
     assert page.status == 200
     assert "X-Storybox-Upload" in await page.text()

@@ -173,9 +173,13 @@ class UploadView(HomeAssistantView):
         self._page: str | None = None
 
     async def get(self, request: web.Request) -> web.StreamResponse:
-        """Serve the page, unless uploading is off."""
+        """Serve the page while devices of the home network may upload without signing in.
+
+        Otherwise nobody could use it: signed-in users upload through the card,
+        scripts and devices post with a token, so the address has no page.
+        """
         hass = request.app[KEY_HASS]
-        if hass.data[DATA_UPLOAD].access == ACCESS_OFF:
+        if hass.data[DATA_UPLOAD].access != ACCESS_LOCAL:
             return web.Response(status=HTTPStatus.NOT_FOUND)
         if self._page is None:
             self._page = await hass.async_add_executor_job(PAGE.read_text, "utf-8")
