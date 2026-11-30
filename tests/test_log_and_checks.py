@@ -168,7 +168,7 @@ async def test_the_live_channel_is_recorded_for_a_while(
     # It ends at its time, and the next start knows it ended; the clock has
     # reached that time when the timer runs, as it has in Home Assistant
     freezer.move_to(until + timedelta(seconds=1))
-    async_fire_time_changed(hass, until + timedelta(seconds=1))
+    async_fire_time_changed(hass)
     await hass.async_block_till_done()
     assert channel._capture is None
     assert (await _ask(client, {"type": f"{DOMAIN}/log"}))["result"]["capture_until"] is None
@@ -190,8 +190,9 @@ async def test_a_recording_goes_on_after_a_restart(
     push: PushChannels,
     config_entry: MockConfigEntry,
     hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A recording still running is taken up again; one whose time passed is not."""
+    """A recording still running is taken up again and ends at its time; one whose time passed is not."""
     until = dt_util.utcnow() + timedelta(hours=5)
     hass_storage[f"{DOMAIN}.log"] = {
         "version": 1,
@@ -205,6 +206,10 @@ async def test_a_recording_goes_on_after_a_restart(
     log = await async_get_log(hass)
     assert log.capturing
     assert push.last._capture is not None
+    freezer.move_to(until + timedelta(seconds=1))
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert push.last._capture is None
     assert await hass.config_entries.async_unload(config_entry.entry_id)
     assert log._handler not in logging.getLogger(f"{LOGGER_NAME}.live").handlers
 
