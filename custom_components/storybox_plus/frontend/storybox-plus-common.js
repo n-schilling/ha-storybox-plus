@@ -36,6 +36,8 @@ export const MDI = {
   check: "M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z",
   repeat: "M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z",
   repeatOne: "M13,15V9H12L10,10V11H11.5V15M17,17H7V14L3,18L7,22V19H19V13H17M7,7H17V10L21,6L17,2V5H5V11H7V7Z",
+  coffee: "M2,21H20V19H2M20,8H18V5H20M20,3H4V13A4,4 0 0,0 8,17H14A4,4 0 0,0 18,13V10H20A2,2 0 0,0 22,8V5C22,3.89 21.1,3 20,3Z",
+  coffeeOutline: "M2,21V19H20V21H2M20,8V5H18V8H20M20,3A2,2 0 0,1 22,5V8A2,2 0 0,1 20,10H18V13A4,4 0 0,1 14,17H8A4,4 0 0,1 4,13V3H20M16,5H6V13A2,2 0 0,0 8,15H14A2,2 0 0,0 16,13V5Z",
   tracks: "M15,6H3V8H15V6M15,10H3V12H15V10M3,16H11V14H3V16M17,6V14.18C16.69,14.07 16.35,14 16,14A3,3 0 0,0 13,17A3,3 0 0,0 16,20A3,3 0 0,0 19,17V8H22V6H17Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   upload: "M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z",
@@ -154,6 +156,7 @@ export const TEXTS = {
     e_speech_missing: "Texts need a voice in Home Assistant.",
     e_speech_failed: "The voice could not speak the text.",
     e_alarm_due: "An alarm is set; a sleep timer would cancel it.",
+    e_keep_awake_off: "Keeping the box awake is switched off in its settings.",
     e_nothing_plays: "No figure is on the box.", e_box_asleep: "The box is asleep and cannot be reached; it wakes only when it is used at the box (a figure put on, an ear pressed).", e_not_supported: "This box does not have that setting.",
     e_invalid_value: "A Toniebox 1 takes 25, 50, 75 or 100 percent.",
     e_no_alarm: "This box has no bedtimes.",
@@ -272,6 +275,7 @@ export const TEXTS = {
     wakeUpLightHint: "One alarm at a time of its own, like the app's wake-up light: with a tone, a volume and the sunrise light. It needs a time at least 5 minutes ahead. Home Assistant sets it on the box once it is less than 18 hours away and the box is online; a box that comes online less than 5 minutes before misses it. If a bedtime's alarm rings earlier, that one is set first and the wake-up light after it. Once it has rung, it is gone.",
     headphones: "Headphones", headphonesBattery: "Headphones, battery {p} %",
     repeatOff: "Repeat: off", repeatAll: "Repeat: the whole figure", repeatOne: "Repeat: this chapter",
+    keepAwakeOff: "Keep awake: off", keepAwakeOn: "Keep awake: on", keepAwakeWaiting: "Keep awake: on, while the box charges", grpKeepAwake: "Keep awake", s_keep_awake_mode: "Button in the player", h_keep_awake_mode: "A Toniebox 2 falls asleep five minutes after its last use, and asleep it hears no command. With this, the player gets a button that holds it awake while it is on: always, or only while the box charges (on battery it would run down). Off, the player has no such button. Every four minutes Home Assistant writes the light ring's brightness back unchanged; the box counts that as use, without a sound.", ka_off: "Off: no button", ka_always: "Always while on", ka_charging: "Only while charging",
     ctlTracks: "Chapters", tracksTitle: "Chapters",
     ctlPrev: "Previous chapter", ctlNext: "Next chapter", ctlPlay: "Play", ctlPause: "Pause", ctlLouder: "Louder", ctlQuieter: "Quieter",
     ctlSleep: "Sleep timer {m} min", ctlSleepTitle: "Sleep timer", sleepMin: "{m} min", sleepOwn: "Other duration in minutes", sleepStart: "Start", ctlSleepOff: "Cancel the sleep timer",
@@ -435,6 +439,7 @@ export const TEXTS = {
     e_speech_missing: "Texte brauchen eine Stimme in Home Assistant.",
     e_speech_failed: "Die Stimme konnte den Text nicht sprechen.",
     e_alarm_due: "Ein Wecker ist gestellt; ein Schlaf-Timer würde ihn löschen.",
+    e_keep_awake_off: "Wach halten ist in den Einstellungen der Box ausgeschaltet.",
     e_nothing_plays: "Auf der Box steht keine Figur.", e_box_asleep: "Die Box schläft und ist nicht erreichbar; sie wacht erst auf, wenn sie an der Box benutzt wird (Figur aufsetzen, Ohr drücken).", e_not_supported: "Diese Einstellung hat die Box nicht.",
     e_invalid_value: "Eine Toniebox 1 nimmt 25, 50, 75 oder 100 Prozent.",
     e_no_alarm: "Diese Box hat keine Schlafenszeiten.",
@@ -553,6 +558,7 @@ export const TEXTS = {
     wakeUpLightHint: "Ein Wecker zu einer eigenen Zeit, wie der Lichtwecker der App: mit Weckton, Lautstärke und Sonnenaufgangs-Licht. Er braucht eine Zeit mindestens 5 Minuten im Voraus. Home Assistant stellt ihn auf der Box, sobald er weniger als 18 Stunden entfernt ist und die Box online ist; kommt die Box erst weniger als 5 Minuten vorher online, fällt er aus. Klingelt der Wecker einer Schlafenszeit früher, wird zuerst dieser gestellt und der Lichtwecker danach. Hat er geklingelt, ist er weg.",
     headphones: "Kopfhörer", headphonesBattery: "Kopfhörer, Akku {p} %",
     repeatOff: "Wiederholen: aus", repeatAll: "Wiederholen: ganze Figur", repeatOne: "Wiederholen: dieses Kapitel",
+    keepAwakeOff: "Wach halten: aus", keepAwakeOn: "Wach halten: an", keepAwakeWaiting: "Wach halten: an, solange die Box lädt", grpKeepAwake: "Wach halten", s_keep_awake_mode: "Knopf im Player", h_keep_awake_mode: "Eine Toniebox 2 schläft fünf Minuten nach der letzten Nutzung ein und hört dann keine Befehle mehr. Hiermit bekommt der Player einen Knopf, der sie wach hält, solange er an ist: immer oder nur, während die Box lädt (im Akkubetrieb wäre sie sonst bald leer). Aus: kein Knopf im Player. Home Assistant schreibt alle vier Minuten die Helligkeit des Leuchtrings unverändert zurück; die Box zählt das als Nutzung, ohne Ton.", ka_off: "Aus: kein Knopf", ka_always: "Immer, solange an", ka_charging: "Nur beim Laden",
     ctlTracks: "Kapitel", tracksTitle: "Kapitel",
     ctlPrev: "Vorheriges Kapitel", ctlNext: "Nächstes Kapitel", ctlPlay: "Abspielen", ctlPause: "Pausieren", ctlLouder: "Lauter", ctlQuieter: "Leiser",
     ctlSleep: "Schlaf-Timer {m} Min.", ctlSleepTitle: "Schlaf-Timer", sleepMin: "{m} Min.", sleepOwn: "Andere Dauer in Minuten", sleepStart: "Starten", ctlSleepOff: "Schlaf-Timer abbrechen",
@@ -852,6 +858,7 @@ ha-icon-button.fav-all.on { color: var(--primary-color); }
 .tracks .name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tracks .len { flex: none; color: var(--secondary-text-color); font-variant-numeric: tabular-nums; }
 ha-icon-button.repeat.on { color: var(--primary-color); }
+ha-icon-button.keep-awake.on { color: var(--primary-color); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 8px 0 4px; }
 /* Home Assistant sizes its buttons by this variable, 48 px unless set */
 .controls ha-icon-button { --ha-icon-button-size: 40px; }
@@ -1136,6 +1143,7 @@ export const BoxView = (Base) => class extends Base {
         btn("next", "next", t.ctlNext, !placed || stop) +
         (p?.chapter_list?.length > 1 ? iconButton("tracks", t.ctlTracks, `data-act="tracks:${esc(b.id)}"${stop ? " disabled" : ""}`) : "") +
         (page ? this._repeatButton(b, placed, busy) + this._everythingButton(b, busy) : "") +
+        this._keepAwakeButton(b, busy) +
         `<span class="ctl-gap"></span>` +
         // Without a level (the dashboard card) the buttons are the media player's steps
         (step
@@ -1171,6 +1179,17 @@ export const BoxView = (Base) => class extends Base {
       const t = this._t;
       const [ic, label, next] = b.repeat === "all" ? ["repeat", t.repeatAll, "one"] : b.repeat === "one" ? ["repeatOne", t.repeatOne, "off"] : ["repeat", t.repeatOff, "all"];
       return iconButton(ic, label, `class="repeat${b.repeat ? " on" : ""}" aria-pressed="${b.repeat ? "true" : "false"}" data-act="repeat:${esc(b.id)}:${next}"${!placed || busy ? " disabled" : ""}`);
+    }
+
+    // On or off as the user pressed it; while on, the box is held awake (as its settings
+    // say: always, or only while it charges), and the icon is coloured while it is
+    _keepAwakeButton(b, busy) {
+      const k = b.keep_awake;
+      if (!k) return "";
+      const t = this._t;
+      const label = !k.on ? t.keepAwakeOff : k.mode === "charging" && !k.active ? t.keepAwakeWaiting : t.keepAwakeOn;
+      return iconButton(k.on ? "coffee" : "coffeeOutline", label,
+        `class="keep-awake${k.active ? " on" : ""}" aria-pressed="${k.on}" data-act="keepawake:${esc(b.id)}:${k.on ? "off" : "on"}"${busy ? " disabled" : ""}`);
     }
 
     // ---- A figure suggested at random (page and dashboard card) ----

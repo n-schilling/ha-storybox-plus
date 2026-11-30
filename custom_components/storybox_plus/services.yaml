@@ -73,6 +73,17 @@ clear_wake_up_light:
       integration: storybox_plus
       domain: media_player
 
+set_keep_awake:
+  target:
+    entity:
+      integration: storybox_plus
+      domain: media_player
+  fields:
+    enabled:
+      required: true
+      selector:
+        boolean:
+
 set_favourite:
   target:
     entity:

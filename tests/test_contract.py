@@ -171,6 +171,7 @@ async def test_actions_and_websocket_commands(
         "suggest_figure",
         "set_wake_up_light",
         "clear_wake_up_light",
+        "set_keep_awake",
     }
     commands = {name for name in hass.data[WS_DOMAIN] if name.startswith(f"{DOMAIN}/")}
     assert commands == {
@@ -203,6 +204,7 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/household/rename",
         f"{DOMAIN}/box/command",
         f"{DOMAIN}/box/repeat",
+        f"{DOMAIN}/box/keep_awake",
         f"{DOMAIN}/box/settings",
         f"{DOMAIN}/voucher/redeem",
         f"{DOMAIN}/preferences/set",
@@ -268,6 +270,8 @@ async def test_stores(
                 "voice_language",
                 "wake_up_light",
                 "light_alarm",
+                "keep_awake",
+                "keep_awake_on",
             },
         ),
         "shuffle": (1, {"last", "tonies"}),

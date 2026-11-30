@@ -28,6 +28,7 @@ from .cloud import SLEEP_TIMER_MAX_MINUTES, VOLUME_LEVELS, Alarm, CloudError, Pl
 from .const import (
     ATTR_CHAPTER,
     ATTR_DATETIME,
+    ATTR_ENABLED,
     ATTR_FAVOURITE,
     ATTR_MINUTES,
     ATTR_MORNING_LIGHT,
@@ -39,6 +40,7 @@ from .const import (
     SERVICE_CLEAR_WAKE_UP_LIGHT,
     SERVICE_PLAY_FAVOURITE,
     SERVICE_SET_FAVOURITE,
+    SERVICE_SET_KEEP_AWAKE,
     SERVICE_SET_SLEEP_TIMER,
     SERVICE_SET_WAKE_UP_LIGHT,
 )
@@ -121,6 +123,11 @@ async def async_setup_entry(
     platform.async_register_entity_service(
         SERVICE_CLEAR_WAKE_UP_LIGHT, None, "async_clear_wake_up_light"
     )
+    platform.async_register_entity_service(
+        SERVICE_SET_KEEP_AWAKE,
+        {probatio.Required(ATTR_ENABLED): cv.boolean},
+        "async_set_keep_awake",
+    )
 
 
 class BoxPlayer(BoxEntity, MediaPlayerEntity):
@@ -182,6 +189,8 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             # The figure on the box: its ID, as the media IDs of its chapters carry it
             # (chapter:<figure>:<index from 0>), and every chapter by name, length and star
             "tonie_id": tonie.id if tonie else None,
+            # The button "keep awake" (mode, on, active); None while the box's settings have none
+            "keep_awake": self.coordinator.keep_awake(self._box_id),
             # Why the figure is paused whenever it plays (blocked, figure, box), and from
             # when it may play again; None while it may play
             **self._limit_attributes(tonie),
@@ -592,6 +601,15 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         except BoxError as err:
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="no_alarm"
+            ) from err
+
+    async def async_set_keep_awake(self, enabled: bool) -> None:
+        """Switch the box's button "keep awake" on or off, as its settings let it."""
+        try:
+            await self.coordinator.async_set_keep_awake(self._box_id, enabled)
+        except BoxError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="keep_awake_off"
             ) from err
 
     async def async_clear_sleep_timer(self) -> None:

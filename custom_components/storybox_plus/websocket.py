@@ -64,7 +64,13 @@ from .ids import box_unique_id
 from .limits import MAX_MINUTES, PERIODS, Limit, valid_limit
 from .log import LEVELS, MAX_CAPTURE_HOURS, MAX_DAYS, async_get_log
 from .night import NightMode
-from .preferences import ANALYTICS_DAYS, FETCH_MAX_MB, PRESENCE_DOMAINS, PRESENCE_LAG
+from .preferences import (
+    ANALYTICS_DAYS,
+    FETCH_MAX_MB,
+    KEEP_AWAKE_MODES,
+    PRESENCE_DOMAINS,
+    PRESENCE_LAG,
+)
 from .repeat import MODES
 from .suggest import choices
 
@@ -126,6 +132,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_shuffle_on_swap)
     async_register_command(hass, websocket_preferences)
     async_register_command(hass, websocket_box_repeat)
+    async_register_command(hass, websocket_box_keep_awake)
     async_register_command(hass, websocket_log)
     async_register_command(hass, websocket_log_set)
     async_register_command(hass, websocket_rename_household)
@@ -383,6 +390,8 @@ def _box_dict(
         "playback": playback,
         # A Toniebox 2 only: the figure on it repeats ("all") or one chapter of it ("one")
         "repeat": coordinator.repeat_mode(box.id),
+        # A Toniebox 2 only: the player's button "keep awake" (mode, on, active); None without it
+        "keep_awake": coordinator.keep_awake(box.id) if box.live else None,
         "battery_stats": coordinator.battery_stats.summary(box.id) if box.live else None,
         # How long the battery lasts from now, by the past charges; not while charging
         "battery_remaining_hours": (
@@ -1131,6 +1140,7 @@ _BOX_MESSAGES = {
     "limited_blocked": "This figure may not be played",
     "limited_figure": "The listening time for this figure is over",
     "limited_box": "The listening time on this box is over",
+    "keep_awake_off": "Keeping the box awake is switched off in its settings",
 }
 
 
@@ -1280,6 +1290,8 @@ async def websocket_save_schedule(
         probatio.Optional("presence_lag"): probatio.All(
             int, probatio.Range(min=PRESENCE_LAG[0], max=PRESENCE_LAG[1])
         ),
+        # Kept in Home Assistant: what the player's button "keep awake" of a Toniebox 2 does
+        probatio.Optional("keep_awake_mode"): probatio.In(["off", *KEEP_AWAKE_MODES]),
         # Kept in Home Assistant: the listening limit of a Toniebox 2 (minutes None: none)
         **_LIMIT_SCHEMA,
         **_setting_schema(),
@@ -1298,7 +1310,8 @@ async def websocket_box_settings(
     presence = "presence_entity" in msg
     lag = "presence_lag" in msg
     limited = "limit_minutes" in msg
-    if not changes and not presence and not lag and not limited:
+    awake = "keep_awake_mode" in msg
+    if not changes and not presence and not lag and not limited and not awake:
         connection.send_error(msg["id"], "invalid_format", "Nothing to change")
         return
     try:
@@ -1317,6 +1330,11 @@ async def websocket_box_settings(
             box_state = await coordinator.async_set_presence_lag(msg["box_id"], msg["presence_lag"])
         if limited:
             box_state = await coordinator.async_set_box_limit(msg["box_id"], limit)
+        if awake:
+            mode = msg["keep_awake_mode"]
+            box_state = await coordinator.async_set_keep_awake_mode(
+                msg["box_id"], None if mode == "off" else mode
+            )
         if changes:
             box_state = await coordinator.async_change_settings(msg["box_id"], changes)
         return box_state
@@ -1795,6 +1813,31 @@ def websocket_box_repeat(
     coordinator = entry.runtime_data.coordinator
     try:
         box_state = coordinator.set_repeat(msg["box_id"], msg["mode"])
+    except BoxError as err:
+        connection.send_error(msg["id"], err.code, _BOX_MESSAGES[err.code])
+        return
+    connection.send_result(msg["id"], _box_dict(entry, coordinator, box_state))
+
+
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/box/keep_awake",
+        probatio.Required("box_id"): str,
+        probatio.Required("on"): bool,
+    }
+)
+@async_response
+async def websocket_box_keep_awake(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Switch the player's button "keep awake" of a Toniebox 2 on or off; every user may."""
+    entry = _entry_for_box(hass, msg["box_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_box", _BOX_MESSAGES["unknown_box"])
+        return
+    coordinator = entry.runtime_data.coordinator
+    try:
+        box_state = await coordinator.async_set_keep_awake(msg["box_id"], msg["on"])
     except BoxError as err:
         connection.send_error(msg["id"], err.code, _BOX_MESSAGES[err.code])
         return

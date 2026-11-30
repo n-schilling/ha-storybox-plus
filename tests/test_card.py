@@ -111,6 +111,7 @@ ACTIONS = {
     "storybox_plus.suggest_figure",
     "storybox_plus.set_wake_up_light",
     "storybox_plus.clear_wake_up_light",
+    "storybox_plus.set_keep_awake",
     "storybox_plus.set_favourite",
     "media_player.play_media",
 }

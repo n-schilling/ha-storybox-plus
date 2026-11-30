@@ -549,6 +549,8 @@ if (!customElements.get("storybox-plus-panel")) {
           values.presence_entity = b.presence_entity || null;
           values.presence_lag = b.presence_lag ?? 20;
         }
+        // Kept in Home Assistant, not in the cloud: what the player's button "keep awake" does
+        if (b.generation === "toniebox_2") values.keep_awake_mode = b.keep_awake?.mode || "off";
         // Kept in Home Assistant, not in the cloud: the listening limit of a Toniebox 2
         if (b.limit) {
           values.limit_minutes = b.limit.minutes ?? null;
@@ -973,6 +975,11 @@ if (!customElements.get("storybox-plus-panel")) {
           if (key) return void this._star(key, Number(el.dataset.i), wanted);
           const [boxId, index] = arg.split(":");
           this._star(this._boxById(boxId)?.playback?.tonie_id, Number(index), wanted);
+          return;
+        }
+        case "keepawake": {
+          const [boxId, on] = arg.split(":");
+          this._setKeepAwake(boxId, on === "on");
           return;
         }
         case "favall": {
@@ -1520,6 +1527,10 @@ if (!customElements.get("storybox-plus-panel")) {
         html += this._section(t.grpPresence, this._row(scope, "presence_entity", t.s_presence_entity, t.h_presence_entity, { entity: { filter } }) +
           this._row(scope, "presence_lag", t.s_presence_lag, t.h_presence_lag, { text: { suffix: "min" } }, true),
           { cls: "rows", help: t.presenceHint });
+      }
+      if ("keep_awake_mode" in values) {
+        const modes = ["off", "always", "charging"].map((value) => ({ value, label: t[`ka_${value}`] }));
+        html += this._section(t.grpKeepAwake, this._row(scope, "keep_awake_mode", t.s_keep_awake_mode, t.h_keep_awake_mode, pick(modes)), { cls: "rows" });
       }
       if ("limit_minutes" in values) {
         const counts = this._counts(b.entry_id);
@@ -2537,6 +2548,18 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // The figure on a box plays everything until it is taken off, or follows its favourites again
+    // Kept in Home Assistant: the answer is the box as it is then
+    async _setKeepAwake(boxId, on) {
+      if (!this._hass || this._ctlBusy) return;
+      this._ctlError = null;
+      try {
+        this._replaceBox(await this._hass.callWS({ type: "storybox_plus/box/keep_awake", box_id: boxId, on }));
+      } catch (err) {
+        this._ctlError = { id: boxId, err };
+      }
+      this._update();
+    }
+
     async _setEverything(boxId, suspended) {
       if (!this._hass || this._ctlBusy) return;
       this._ctlError = null;

@@ -65,6 +65,8 @@ ATTR_DATETIME = "datetime"
 ATTR_TONE = "tone"
 ATTR_VOLUME = "volume"
 ATTR_MORNING_LIGHT = "morning_light"
+SERVICE_SET_KEEP_AWAKE = "set_keep_awake"
+ATTR_ENABLED = "enabled"
 
 # The page
 FRONTEND_URL_BASE = "/storybox_plus"

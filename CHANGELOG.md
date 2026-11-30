@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Keep a Toniebox 2 awake: a box falls asleep five minutes after its last use, and asleep it hears no command from Home Assistant. In a box's settings, **Keep awake** gives its player a button, on the page and on the dashboard card, that holds the box awake while it is on: always, or only while the box charges. Every four minutes the integration writes the light ring's brightness back unchanged, which the box counts as use, without a sound. Set to off, the player has no such button. The action `storybox_plus.set_keep_awake` switches the button too, and the media player tells its state in the attribute `keep_awake`.
+
 ### Changed
 
 - The upload card stays hidden on the dashboard while uploading from other devices is switched off, instead of offering an upload that is refused; in the dashboard editor it says why. It asks the new command `storybox_plus/upload/allowed`, which every signed-in user may use.

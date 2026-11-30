@@ -293,6 +293,9 @@
     },
     "limited_box": {
       "message": "Le temps d'écoute est terminé pour de bon."
+    },
+    "keep_awake_off": {
+      "message": "Garder éveillée est désactivé dans les réglages de la box."
     }
   },
   "services": {
@@ -343,6 +346,16 @@
     "clear_wake_up_light": {
       "name": "Supprimer le réveil lumineux",
       "description": "Supprime le réveil lumineux de la boîte, et son alarme sur la boîte si elle est déjà armée."
+    },
+    "set_keep_awake": {
+      "name": "Garder éveillée",
+      "description": "Active ou désactive le bouton « garder éveillée » de la box. Tant qu'il est actif, la box ne s'endort pas au bout de cinq minutes ; les réglages de la box disent si c'est toujours ou seulement pendant la charge.",
+      "fields": {
+        "enabled": {
+          "name": "Activé",
+          "description": "Activé garde la box éveillée, désactivé la laisse se rendormir."
+        }
+      }
     },
     "set_favourite": {
       "name": "Définir un chapitre favori",

@@ -22,6 +22,7 @@ const ACTIONS = [
   "media_player.volume_up", "media_player.volume_down", "storybox_plus.set_sleep_timer", "storybox_plus.clear_sleep_timer",
   "storybox_plus.set_wake_up_light", "storybox_plus.clear_wake_up_light",
   "storybox_plus.set_favourite", "media_player.play_media", "storybox_plus.suggest_figure",
+  "storybox_plus.set_keep_awake",
 ];
 // The entities of a box the card reads beside its media player, by the integration's own keys
 const KEYS = ["connectivity", "battery", "charging", "headphones", "night_mode", "sleep_timer", "next_alarm", "alarm_ringing", "picture"];
@@ -256,6 +257,7 @@ if (!customElements.get(CARD)) {
           this._command(player, command, value);
         }
         // The sleep timer's dialog, and the minutes typed into its field
+        if (kind === "keepawake") this._command(player, "keep_awake", command);
         if (kind === "sleepset") {
           this._sleepFor = player;
           this._renderOverlay();
@@ -364,6 +366,8 @@ if (!customElements.get(CARD)) {
         volume_percent: level === null ? null : Math.round(level * 100),
         headphones: phones?.state === "on" ? { connected: true, battery: number(phones.attributes.battery) } : null,
         sleep_timer: of("sleep_timer") ? { state: "on", until: of("sleep_timer").state } : null,
+        // The button "keep awake": mode, on, active; none while the box's settings have none
+        keep_awake: a.keep_awake && typeof a.keep_awake === "object" ? a.keep_awake : null,
         // A box with the sensor of the next alarm rings alarms, also while none is set;
         // the card knows the wake-up light only while it is the next alarm
         bedtime: hass.states[ids.next_alarm] && hass.states[ids.next_alarm].state !== "unavailable" ? {
@@ -416,6 +420,7 @@ if (!customElements.get(CARD)) {
         // Rings as the box's last wake-up light did
         light: ["storybox_plus.set_wake_up_light", { minutes: Number(value) }],
         light_clear: ["storybox_plus.clear_wake_up_light", {}],
+        keep_awake: ["storybox_plus.set_keep_awake", { enabled: value === "on" }],
         // The chapter counted from 1, and whether it gets the star or loses it
         star: ["storybox_plus.set_favourite", { chapter: Number(value?.chapter) + 1, favourite: !!value?.favourite }],
         // The media ID names the figure, so a chapter of a figure taken off meanwhile is refused

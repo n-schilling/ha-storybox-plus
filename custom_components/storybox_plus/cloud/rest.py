@@ -169,13 +169,14 @@ class CloudClient:
     # ------------------------------------------------------------ requests
 
     async def _request(
-        self, method: str, path: str, json: Any = None, *, retry: bool = True
+        self, method: str, path: str, json: Any = None, *, retry: bool = True, quiet: bool = False
     ) -> Any:
         """Send one request; a rejected token is refreshed once and the request repeated.
 
-        Every request is logged: a read at debug level, a change at info level,
-        a refused change as a warning. Only method, path, status and time go
-        to the log, never a token or a body.
+        Every request is logged: a read at debug level, a change at info level
+        (a quiet one, sent again and again, at debug level), a refused change
+        as a warning. Only method, path, status and time go to the log, never
+        a token or a body.
         """
         token = await self._auth.async_access_token()
         write = _is_write(method, path)
@@ -195,7 +196,7 @@ class CloudClient:
                         "%s %s answered 401 in %s ms, refreshing the token", method, shown, took
                     )
                     await self._auth.async_refresh()
-                    return await self._request(method, path, json, retry=False)
+                    return await self._request(method, path, json, retry=False, quiet=quiet)
                 if resp.status == 401:
                     _LOGGER.warning("%s %s: the cloud rejected the token", method, path)
                     raise CloudAuthError("The cloud rejected the token")
@@ -214,7 +215,7 @@ class CloudClient:
                         f"{method} {path} answered {resp.status}{detail}", resp.status
                     )
                 _LOGGER.log(
-                    logging.INFO if write else logging.DEBUG,
+                    logging.INFO if write and not quiet else logging.DEBUG,
                     "%s %s answered %s in %s ms",
                     method,
                     shown,
@@ -444,10 +445,15 @@ class CloudClient:
         else:
             await self._request("PATCH", f"{self._schedules_path(box)}/{schedule_id}", fields)
 
-    async def async_update_box(self, box: Box, fields: dict[str, Any]) -> Box | None:
-        """Change settings of a box (the API's names) and return the box as the cloud answers."""
+    async def async_update_box(
+        self, box: Box, fields: dict[str, Any], *, quiet: bool = False
+    ) -> Box | None:
+        """Change settings of a box (the API's names) and return the box as the cloud answers.
+
+        quiet: logged at debug level only, for a change sent again and again.
+        """
         data = await self._request(
-            "PATCH", f"/households/{box.household_id}/tonieboxes/{box.id}", fields
+            "PATCH", f"/households/{box.household_id}/tonieboxes/{box.id}", fields, quiet=quiet
         )
         return parse_box(data, box.household_id) if isinstance(data, dict) else None
 
