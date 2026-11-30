@@ -14,6 +14,7 @@ What it is for, for example:
 - a figure suggested at random by genre, age and language, on the page, the dashboard card and for automations; the figure list filters by them too;
 - figures blocked, and listening limits per figure and per Toniebox 2 (per day or per 7 days): the box is paused once one is used up;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
+- a library of your own audio files in Home Assistant that go onto any creative figure as chapters, filled from the page, a dashboard card for every user, or other devices of the home network;
 - the settings of a box, such as its name, maximum volume, light ring and tapping, changed on the page;
 - how much was listened to, per figure, per chapter and per day, and when: per weekday and hour;
 - playing, pausing, skipping, the volume and the sleep timer of a Toniebox 2 right on its card, and its headphones shown.
