@@ -111,6 +111,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_collection_rename)
     async_register_command(hass, websocket_collection_remove)
     async_register_command(hass, websocket_upload_access)
+    async_register_command(hass, websocket_upload_allowed)
     async_register_command(hass, websocket_refresh_figure)
     async_register_command(hass, websocket_set_favourites)
     async_register_command(hass, websocket_star)
@@ -908,6 +909,19 @@ async def websocket_collection_remove(
         _LOGGER.info("Removed %r from the library", msg["name"])
 
     await _answer_with_collection(hass, connection, msg, drop)
+
+
+@websocket_command({probatio.Required("type"): f"{DOMAIN}/upload/allowed"})
+@callback
+def websocket_upload_allowed(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Tell any signed-in user whether uploading from other devices is open at all.
+
+    The upload card asks it and stays out of sight while nobody may upload.
+    """
+    allowed = hass.data[upload.DATA_UPLOAD].access != upload.ACCESS_OFF
+    connection.send_result(msg["id"], {"allowed": allowed})
 
 
 @require_admin

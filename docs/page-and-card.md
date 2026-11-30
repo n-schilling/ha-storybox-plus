@@ -138,7 +138,7 @@ Its buttons are the one exception to reading, for what every user may operate on
 
 ## Upload card
 
-**Storybox Plus · Library upload** (`custom:storybox-plus-upload-card`) puts audio files into the library, for every user of Home Assistant: choose files, give one of them a title if you like, upload. It works once every user may upload (Setup → Preferences on the page); otherwise it says so. The only option is `title`, a heading in place of „Into the library“.
+**Storybox Plus · Library upload** (`custom:storybox-plus-upload-card`) puts audio files into the library, for every user of Home Assistant: choose files, give one of them a title if you like, upload. It shows only while uploading from other devices is allowed (Setup → Preferences on the page); while it is switched off the card stays hidden on the dashboard, and in the dashboard editor it says why. The only option is `title`, a heading in place of „Into the library“.
 
 ```yaml
 type: custom:storybox-plus-upload-card

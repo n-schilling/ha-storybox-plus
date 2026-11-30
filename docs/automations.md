@@ -206,6 +206,7 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | `storybox_plus/collection/add` | `file_id` (from `/api/file_upload`), optional `title` (else the file name); answers with the library |
 | `storybox_plus/collection/rename` | `name`, `title`; answers with the library |
 | `storybox_plus/collection/remove` | `name`; deletes the file, answers with the library |
+| `storybox_plus/upload/allowed` | none; for every signed-in user: `allowed`, whether uploading from other devices is open at all. The upload card asks it |
 | `storybox_plus/collection/access` | `access` (`off`, `users` or `local`); who may upload from other devices, see [Uploading from other devices](features.md#uploading-from-other-devices) |
 | `storybox_plus/favourites/set` | `tonie_id`, optional `chapters` (positions from 0; without them the stars stay and only the mode changes), `mode` (`first`, `random`, `only`, `bedtime`, `off`, or null for the account's mode) |
 | `storybox_plus/favourites/star` | `tonie_id`, `chapter` (position from 0), optional `favourite` (none: the star changes sides) |

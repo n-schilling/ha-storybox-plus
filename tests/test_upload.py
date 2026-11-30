@@ -45,6 +45,7 @@ async def test_access_setting(
     setup_entry: MockConfigEntry,
     hass_ws_client: WebSocketGenerator,
     hass_storage: dict[str, Any],
+    hass_read_only_access_token: str,
 ) -> None:
     """Uploading starts off; the page switches it, and it is kept across restarts."""
     client = await hass_ws_client(hass)
@@ -56,6 +57,14 @@ async def test_access_setting(
     assert answer["result"] == {"upload_access": "local"}
     wrong = await _ask(client, {"type": f"{DOMAIN}/collection/access", "access": "all"})
     assert not wrong["success"]
+    # Every signed-in user may ask whether uploading is open: the card hides while it is not
+    reader = await hass_ws_client(hass, hass_read_only_access_token)
+    assert (await _ask(reader, {"type": f"{DOMAIN}/upload/allowed"}))["result"] == {"allowed": True}
+    await hass.data[upload.DATA_UPLOAD].async_set("off")
+    assert (await _ask(reader, {"type": f"{DOMAIN}/upload/allowed"}))["result"] == {
+        "allowed": False
+    }
+    await hass.data[upload.DATA_UPLOAD].async_set("local")
     await hass.async_block_till_done()
     settings = upload.UploadSettings(hass)
     await settings.async_load()

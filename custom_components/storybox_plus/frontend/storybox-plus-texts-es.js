@@ -420,6 +420,7 @@ export default {
   "upAccess_users": "Cualquier usuario de Home Assistant",
   "upAccess_local": "También sin iniciar sesión, desde la red de casa",
   "upAccessHelp": "Otros dispositivos ponen archivos de audio en la biblioteca: los usuarios de Home Assistant con la tarjeta «Storybox Plus · Subir a la biblioteca», los scripts y dispositivos con un token de acceso con la dirección que muestra la biblioteca. Sin iniciar sesión solo pueden subir direcciones de la red de casa, nunca a través de Home Assistant Cloud. Lo subido solo llega a la biblioteca; nada llega a una figura hasta que se añade aquí.",
+  "upCardOff": "Subir desde otros dispositivos está desactivado, así que esta tarjeta queda oculta en el panel. Vuelve a aparecer en cuanto se permita en las preferencias de Storybox Plus.",
   "upCardName": "Subir a la biblioteca",
   "upCardDescription": "Pone archivos de audio en la biblioteca de Storybox Plus, para cualquier usuario.",
   "upCardTitle": "A la biblioteca",

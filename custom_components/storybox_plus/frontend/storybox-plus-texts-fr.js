@@ -420,6 +420,7 @@ export default {
   "upAccess_users": "Tout utilisateur de Home Assistant",
   "upAccess_local": "Aussi sans connexion, depuis le réseau domestique",
   "upAccessHelp": "D'autres appareils déposent des fichiers audio dans la bibliothèque : les utilisateurs de Home Assistant via la carte « Storybox Plus · Envoi vers la bibliothèque », les scripts et appareils avec un jeton d'accès via l'adresse qu'affiche la bibliothèque. Sans connexion, seules les adresses du réseau domestique peuvent envoyer, jamais via Home Assistant Cloud. Les envois n'arrivent que dans la bibliothèque ; rien n'atteint une figurine avant d'être ajouté ici.",
+  "upCardOff": "L'envoi depuis d'autres appareils est désactivé : cette carte reste donc masquée sur le tableau de bord. Elle réapparaît dès qu'il est autorisé dans les préférences de Storybox Plus.",
   "upCardName": "Envoi vers la bibliothèque",
   "upCardDescription": "Dépose des fichiers audio dans la bibliothèque de Storybox Plus, pour tout utilisateur.",
   "upCardTitle": "Dans la bibliothèque",

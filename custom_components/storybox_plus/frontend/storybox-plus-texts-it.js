@@ -420,6 +420,7 @@ export default {
   "upAccess_users": "Ogni utente di Home Assistant",
   "upAccess_local": "Anche senza accesso, dalla rete di casa",
   "upAccessHelp": "Altri dispositivi mettono file audio nella libreria: gli utenti di Home Assistant con la scheda «Storybox Plus · Caricamento nella libreria», script e dispositivi con un token di accesso con l'indirizzo che mostra la libreria. Senza accesso possono caricare solo indirizzi della rete di casa, mai tramite Home Assistant Cloud. I caricamenti finiscono solo nella libreria; niente arriva su una figura finché non viene aggiunto qui.",
+  "upCardOff": "Il caricamento da altri dispositivi è disattivato, quindi questa scheda resta nascosta nella dashboard. Riappare non appena viene consentito nelle preferenze di Storybox Plus.",
   "upCardName": "Caricamento nella libreria",
   "upCardDescription": "Mette file audio nella libreria di Storybox Plus, per ogni utente.",
   "upCardTitle": "Nella libreria",

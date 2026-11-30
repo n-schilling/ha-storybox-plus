@@ -420,6 +420,7 @@ export default {
   "upAccess_users": "Elke gebruiker van Home Assistant",
   "upAccess_local": "Ook zonder aanmelden, vanuit het thuisnetwerk",
   "upAccessHelp": "Andere apparaten zetten audiobestanden in de bibliotheek: gebruikers van Home Assistant met de dashboardkaart „Storybox Plus · Upload naar bibliotheek”, scripts en apparaten met een toegangstoken via het adres dat de bibliotheek toont. Zonder aanmelden mogen alleen adressen uit het thuisnetwerk uploaden, nooit via Home Assistant Cloud. Uploads komen alleen in de bibliotheek; niets komt op een figuur tot het hier wordt toegevoegd.",
+  "upCardOff": "Uploaden vanaf andere apparaten staat uit, dus deze kaart blijft verborgen op het dashboard. Hij verschijnt weer zodra het in de voorkeuren van Storybox Plus is toegestaan.",
   "upCardName": "Upload naar bibliotheek",
   "upCardDescription": "Zet audiobestanden in de bibliotheek van Storybox Plus, voor elke gebruiker.",
   "upCardTitle": "Naar de bibliotheek",

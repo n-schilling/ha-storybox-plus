@@ -2699,8 +2699,18 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             },
         )
         expect(saved["success"], str(saved))
+        # While nobody may upload, the card is out of sight on the dashboard
+        await access("off")
         user = await _open(browser, instance, USER, path="/storybox-test/upload")
         try:
+            # Home Assistant takes a hidden card out of its frame; the view has no other card
+            await user.locator("hui-card[hidden]").first.wait_for(state="attached", timeout=90000)
+            expect(
+                await user.locator("storybox-plus-upload-card ha-card").count() == 0,
+                "the card shows while uploading is off",
+            )
+            await access("users")
+            await user.reload()
             card = user.locator("storybox-plus-upload-card ha-card")
             await card.wait_for(timeout=90000)
             async with user.expect_file_chooser() as chooser:

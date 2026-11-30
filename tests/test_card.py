@@ -119,15 +119,29 @@ ACTIONS = {
 # The subscriptions a view of the card may open: none, the card has no view with live data
 SUBSCRIPTIONS: set[str] = set()
 
+# The commands a card may call: only those every signed-in user may use. The upload
+# card asks whether uploading is open, to stay hidden while it is not
+COMMANDS = {"upload/allowed"}
+
 
 def test_card_reads_and_calls_only_what_is_listed() -> None:
-    """The card and the module it loads call no command, and no action outside the controls."""
+    """The cards and the module they load call no command but the listed, no action outside the controls."""
     card = CARD.read_text(encoding="utf-8")
     loaded = re.findall(r"`\./([\w-]+\.js)\$\{", card)
     assert loaded == ["storybox-plus-common.js"]
     code = card + "".join((CARD.parent / name).read_text(encoding="utf-8") for name in loaded)
-    for call in ("callWS", "callApi", "fetch(", "sendMessage"):
+    for call in ("callApi", "fetch(", "sendMessage"):
         assert call not in code, call
+    called = re.findall(r"callWS\(\{ type: `\$\{DOMAIN\}/([\w/]+)` \}\)", code)
+    assert code.count("callWS(") == len(called)
+    assert set(called) == COMMANDS
+    # None of them is kept for administrators
+    commands = (CARD.parents[1] / "websocket.py").read_text(encoding="utf-8")
+    for command in COMMANDS:
+        before = commands[: commands.index(f'f"{{DOMAIN}}/{command}"')]
+        assert not before.rstrip().rsplit("\n\n", 1)[-1].lstrip().startswith("@require_admin"), (
+            command
+        )
     # Every subscription is one of the list; a card without a live view opens none
     subscribed = re.findall(r'subscribeMessage\([^;]*?\{ type: "([^"]+)" \}', code, re.DOTALL)
     assert code.count("subscribeMessage(") == len(subscribed)

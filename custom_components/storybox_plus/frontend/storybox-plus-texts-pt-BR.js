@@ -420,6 +420,7 @@ export default {
   "upAccess_users": "Qualquer usuário do Home Assistant",
   "upAccess_local": "Também sem login, da rede de casa",
   "upAccessHelp": "Outros dispositivos colocam arquivos de áudio na biblioteca: usuários do Home Assistant pelo cartão “Storybox Plus · Envio para a biblioteca”, scripts e dispositivos com um token de acesso pelo endereço que a biblioteca mostra. Sem login só endereços da rede de casa podem enviar, nunca pelo Home Assistant Cloud. O que é enviado fica só na biblioteca; nada chega a uma figura até ser adicionado aqui.",
+  "upCardOff": "O envio de outros dispositivos está desligado, então este cartão fica oculto no painel. Ele volta a aparecer assim que for permitido nas preferências do Storybox Plus.",
   "upCardName": "Envio para a biblioteca",
   "upCardDescription": "Coloca arquivos de áudio na biblioteca do Storybox Plus, para qualquer usuário.",
   "upCardTitle": "Para a biblioteca",

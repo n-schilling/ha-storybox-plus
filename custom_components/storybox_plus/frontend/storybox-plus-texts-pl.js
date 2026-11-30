@@ -420,6 +420,7 @@ export default {
   "upAccess_users": "Każdy użytkownik Home Assistant",
   "upAccess_local": "Także bez logowania, z sieci domowej",
   "upAccessHelp": "Inne urządzenia dodają pliki audio do biblioteki: użytkownicy Home Assistant przez kartę „Storybox Plus · Wysyłanie do biblioteki”, skrypty i urządzenia z tokenem dostępu przez adres pokazany w bibliotece. Bez logowania mogą wysyłać tylko adresy z sieci domowej, nigdy przez Home Assistant Cloud. Wysłane pliki trafiają tylko do biblioteki; na figurkę nic nie trafia, dopóki nie zostanie dodane tutaj.",
+  "upCardOff": "Wysyłanie z innych urządzeń jest wyłączone, więc ta karta pozostaje ukryta na pulpicie. Pojawi się ponownie, gdy zostanie dozwolone w ustawieniach Storybox Plus.",
   "upCardName": "Wysyłanie do biblioteki",
   "upCardDescription": "Dodaje pliki audio do biblioteki Storybox Plus, dla każdego użytkownika.",
   "upCardTitle": "Do biblioteki",

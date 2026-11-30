@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The upload card stays hidden on the dashboard while uploading from other devices is switched off, instead of offering an upload that is refused; in the dashboard editor it says why. It asks the new command `storybox_plus/upload/allowed`, which every signed-in user may use.
+
 ## [2.5.2] - 2026-11-30
 
 ### Changed
