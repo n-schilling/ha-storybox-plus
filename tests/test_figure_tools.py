@@ -279,6 +279,78 @@ async def test_figure_volume_refusals(
     assert (await _set_volume(client, DISC_ID, 0))["error"]["code"] == "invalid_format"
 
 
+async def test_figure_volume_kept_through_the_alarm(
+    hass: HomeAssistant,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """The box drops the figure as its alarm rings and reports it again after: not a change.
+
+    Seen 29.11.2026: ``{"tonie":null}`` a moment after the alarm's time, 4 ms before
+    the box says the timer completed; the same figure again after the alarm stopped.
+    """
+    client = await hass_ws_client(hass)
+    await _set_volume(client, DISC_ID, 3)
+    channel = push.last
+    channel.connect()
+    channel.removed()
+    channel.volume(8)
+    channel.playback(DISC_ID, chapter=0)
+    channel.volume(3)
+    channel.sleep_timer("on", until=dt_util.utcnow() - timedelta(seconds=0.5), alarm=True)
+    channel.removed()
+    channel.sleep_timer("completed", alarm=True)
+    channel.ring("alarmLoop1.opus")
+    channel.sleep_timer("off", alarm=True)
+    channel.ring(None)
+    channel.volume(12)
+    channel.playback(DISC_ID, chapter=0)
+    await hass.async_block_till_done()
+    # Nothing restored while it rang; after it, the figure's level again
+    assert 8 not in _volumes(push)
+    assert _volumes(push)[-1] == 3
+    channel.volume(3)
+    channel.removed()
+    await hass.async_block_till_done()
+    assert _volumes(push)[-1] == 8
+
+
+async def test_figure_taken_off_during_the_alarm(
+    hass: HomeAssistant,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A figure that does not come back after the alarm counts as taken off then."""
+    client = await hass_ws_client(hass)
+    await _set_volume(client, DISC_ID, 3)
+    channel = push.last
+    channel.connect()
+    channel.removed()
+    channel.volume(8)
+    channel.playback(DISC_ID, chapter=0)
+    channel.volume(3)
+    channel.ring("alarmLoop1.opus")
+    channel.removed()
+    channel.ring(None)
+    channel.volume(3)
+    await hass.async_block_till_done()
+    assert _volumes(push) == [3]
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=11))
+    await hass.async_block_till_done()
+    assert _volumes(push) == [3, 8]
+
+    # Gone to sleep while it rang: the level from before is sent at once
+    channel.playback(DISC_ID, chapter=0)
+    channel.volume(3)
+    channel.ring("alarmLoop1.opus")
+    channel.removed()
+    channel.online(False)
+    await hass.async_block_till_done()
+    assert _volumes(push)[-1] == 8
+
+
 async def test_figure_volume_store(hass: HomeAssistant) -> None:
     """Levels and the levels to restore survive a restart; what does not fit is left out."""
     store: Store[dict[str, Any]] = Store(hass, 1, "storybox_plus.test.volumes")
