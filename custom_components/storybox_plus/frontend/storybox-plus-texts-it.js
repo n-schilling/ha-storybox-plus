@@ -271,7 +271,7 @@ export default {
   "lockHint": "Un personaggio bloccato non può essere registrato in un'altra famiglia, ad esempio quando lo presti a un amico.",
   "figVolume": "Volume di questo personaggio",
   "figVolumeBox": "Come impostato sulla box",
-  "figVolumeChip": "volume {v} / 13",
+  "figVolumeChip": "volume {v} / 12",
   "figVolumeHint": "Su una Toniebox 2 il personaggio suona a questo livello; se lo togli o lo sostituisci, la box riprende il livello di prima. I 12 livelli dividono il volume massimo impostato per la box: il livello 12 è quel massimo, non il più forte che la box può dare, così un personaggio non suona mai più forte di quanto consente il massimo.",
   "flToday": "Oggi",
   "flNever": "Questo personaggio non ha ancora suonato dall'inizio del conteggio.",

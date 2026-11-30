@@ -15,7 +15,8 @@ from homeassistant.core import Context, HomeAssistant
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError, Unauthorized
 from homeassistant.setup import async_setup_component
 
-from custom_components.storybox_plus import services, speech
+from custom_components.storybox_plus import coordinator as coordinator_module, services, speech
+from custom_components.storybox_plus.cloud import TOPIC_FRESH_TONIES, FreshTonie
 from custom_components.storybox_plus.const import DOMAIN
 from custom_components.storybox_plus.coordinator import StoryboxCoordinator
 
@@ -108,6 +109,41 @@ async def test_add_chapter_from_text_replaces_the_old_one(
     assert answer["chapters"] == ["Song", "Gruß"]
     assert answer["id"] == CREATIVE_ID
     assert answer["figure"] == CREATIVE_NAME
+
+
+async def test_replace_waits_for_the_chapter_to_show(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Told of the change but not shown it yet: no older chapter is taken for the new one."""
+    monkeypatch.setattr(coordinator_module, "CHAPTER_CONFIRM_PAUSE", 0)
+    _two_chapters(cloud)
+    cloud.main.chapters_dropped = True
+    entry = await _setup(hass, config_entry)
+    coordinator = entry.runtime_data.coordinator
+    add = coordinator.client.async_add_chapter
+
+    async def add_and_tell(*args: Any, **kwargs: Any) -> Any:
+        answer = await add(*args, **kwargs)
+        push.last.send(TOPIC_FRESH_TONIES, FreshTonie(CREATIVE_ID))
+        return answer
+
+    coordinator.client.async_add_chapter = add_and_tell
+    with (
+        patch.object(speech, "find_engine", return_value="tts.piper"),
+        patch.object(speech, "async_speak", return_value=("mp3", b"ID3audio")),
+        pytest.raises(ServiceValidationError) as err,
+    ):
+        await _call(
+            hass,
+            "add_chapter",
+            {"figure": CREATIVE_NAME, "text": "Gute Nacht", "title": "Gruß", "replace": True},
+        )
+    assert err.value.translation_placeholders["error"].startswith("The cloud took the chapter")
+    assert cloud.chapter_patches == []
 
 
 async def test_add_chapter_without_replace_changes_nothing_else(
@@ -254,13 +290,17 @@ async def test_add_chapter_from_a_link(
     """A video link becomes a chapter; a title given renames it afterwards."""
     await _setup(hass, config_entry)
     coordinator: StoryboxCoordinator = config_entry.runtime_data.coordinator
-    figure = coordinator.data.tonies[CREATIVE_ID]
 
     async def fetched(tonie_id: str, url: str, progress: Any, cancelled: Any) -> Any:
         progress({"stage": "probe"})
         assert not cancelled.is_set()
         assert url == "https://youtu.be/abc"
-        return figure
+        chapters = cloud.main.creative_tonies[HOUSEHOLD_ID][0]["chapters"]
+        n = len(chapters)
+        chapters.append(
+            {"id": f"v{n}", "title": "Video", "file": f"v{n}", "seconds": 9.0, "transcoding": False}
+        )
+        return await coordinator.async_refresh_creative(tonie_id)
 
     with patch.object(coordinator, "async_add_chapter_from_link", side_effect=fetched):
         answer = await _call(
@@ -268,14 +308,14 @@ async def test_add_chapter_from_a_link(
             "add_chapter",
             {"figure": CREATIVE_ID, "url": "https://youtu.be/abc", "title": "Neu"},
         )
-    assert cloud.chapter_patches[-1][2]["chapters"][0]["title"] == "Neu"
-    assert answer["chapters"] == ["Neu"]
+    assert cloud.chapter_patches[-1][2]["chapters"][-1]["title"] == "Neu"
+    assert answer["chapters"] == ["Song", "Neu"]
     with patch.object(coordinator, "async_add_chapter_from_link", side_effect=fetched):
         answer = await _call(
             hass, "add_chapter", {"figure": CREATIVE_ID, "url": "https://youtu.be/abc"}
         )
     # Without a title the chapter keeps the video's, and nothing is renamed
-    assert answer["chapters"] == ["Song"]
+    assert answer["chapters"] == ["Song", "Neu", "Video"]
 
 
 async def test_refusals_of_the_cloud_and_the_figure(

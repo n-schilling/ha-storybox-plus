@@ -175,3 +175,27 @@ async def test_a_late_or_unknown_level_after_the_alarm_stays(
     channel.volume(12)
     await hass.async_block_till_done()
     assert channel.commands == []
+
+
+async def test_a_level_reported_as_the_alarm_stops_counts(
+    hass: HomeAssistant, push: PushChannels, setup_entry: MockConfigEntry
+) -> None:
+    """The box may report its level a moment before it says the alarm stopped: that report counts."""
+    channel = push.last
+    channel.connect()
+    channel.online(True)
+    channel.volume(6)
+    # Seen 28.11.2026: the level just before the alarm's end, then turned up at the box
+    channel.ring("alarmLoop1.opus")
+    channel.volume(6)
+    channel.ring(None)
+    channel.volume(7)
+    await hass.async_block_till_done()
+    assert channel.commands == []
+
+    # Louder while it rang: set back as soon as it stopped
+    channel.ring("alarmLoop1.opus")
+    channel.volume(12)
+    channel.ring(None)
+    await hass.async_block_till_done()
+    assert channel.commands == [(MAC, "volume", {"level": 7})]

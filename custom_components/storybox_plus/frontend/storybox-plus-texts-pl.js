@@ -271,7 +271,7 @@ export default {
   "lockHint": "Zablokowanej figurki nie można przypisać do innego gospodarstwa, na przykład gdy zostanie pożyczona znajomemu.",
   "figVolume": "Głośność tej figurki",
   "figVolumeBox": "Jak ustawiono na boxie",
-  "figVolumeChip": "głośność {v} / 13",
+  "figVolumeChip": "głośność {v} / 12",
   "figVolumeHint": "Na Toniebox 2 figurka gra na tym poziomie; po zdjęciu lub zastąpieniu box wraca do poprzedniego poziomu. 12 poziomów dzieli maksymalną głośność ustawioną dla boxa: poziom 12 to to maksimum, a nie największa głośność, na jaką stać box, więc figurka nigdy nie gra głośniej, niż pozwala maksimum.",
   "flToday": "Dziś",
   "flNever": "Ta figurka nie grała jeszcze od początku liczenia.",

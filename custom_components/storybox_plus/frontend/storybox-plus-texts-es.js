@@ -271,7 +271,7 @@ export default {
   "lockHint": "Una figura bloqueada no se puede reclamar en otro hogar, por ejemplo cuando se la prestas a un amigo.",
   "figVolume": "Volumen de esta figura",
   "figVolumeBox": "Como está en la caja",
-  "figVolumeChip": "volumen {v} / 13",
+  "figVolumeChip": "volumen {v} / 12",
   "figVolumeHint": "En una Toniebox 2 la figura suena a este nivel; al quitarla o sustituirla, la caja recupera su nivel anterior. Los 12 niveles se reparten el volumen máximo fijado para la caja: el nivel 12 es ese máximo, no lo más alto que puede sonar la caja, así que una figura nunca suena más fuerte de lo que permite el máximo.",
   "flToday": "Hoy",
   "flNever": "Esta figura aún no ha sonado desde que empezó el recuento.",

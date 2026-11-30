@@ -271,7 +271,7 @@ export default {
   "lockHint": "Een vergrendelde figuur kan niet in een ander huishouden worden geclaimd, bijvoorbeeld als hij aan een vriend wordt uitgeleend.",
   "figVolume": "Volume van deze figuur",
   "figVolumeBox": "Zoals op de box ingesteld",
-  "figVolumeChip": "volume {v} / 13",
+  "figVolumeChip": "volume {v} / 12",
   "figVolumeHint": "Op een Toniebox 2 speelt de figuur op dit niveau; weggehaald of vervangen krijgt de box haar vorige niveau terug. De 12 niveaus verdelen het voor de box ingestelde maximale volume: niveau 12 is dat maximum, niet het hardste wat de box kan, zodat een figuur nooit harder speelt dan het maximum toestaat.",
   "flToday": "Vandaag",
   "flNever": "Deze figuur heeft sinds het begin van de telling nog niet gespeeld.",

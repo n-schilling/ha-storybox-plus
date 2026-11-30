@@ -28,7 +28,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service import async_extract_entity_ids, async_register_admin_service
 
 from . import speech
-from .cloud import CloudError, Tonie, TonieKind
+from .cloud import Chapter, CloudError, Tonie, TonieKind
 from .cloud.models import SETTING_FIELDS
 from .const import DOMAIN
 from .coordinator import BoxError, ChapterError, StoryboxCoordinator, setting_supported
@@ -227,6 +227,21 @@ async def _read_media(hass: HomeAssistant, media_id: str) -> tuple[bytes, str]:
     return data, name
 
 
+def _new_chapter(before: Tonie, figure: Tonie) -> Chapter:
+    """The chapter just added: the last one, once the cloud shows it.
+
+    The cloud may take a chapter and show it only later; the last chapter is then
+    an older one, which must not be renamed or kept in place of the new one.
+    """
+    if len(figure.chapters) <= len(before.chapters):
+        raise ChapterError(
+            "chapter_late",
+            "The cloud took the chapter but does not show it yet; "
+            "its title and the replace were left out",
+        )
+    return figure.chapters[-1]
+
+
 async def _async_add_chapter(call: ServiceCall) -> ServiceResponse:
     """Add a chapter from a media source, a text or a video link."""
     hass = call.hass
@@ -243,7 +258,7 @@ async def _async_add_chapter(call: ServiceCall) -> ServiceResponse:
                 tonie.id, call.data["url"], lambda _event: None, asyncio.Event()
             )
             if title:
-                new = figure.chapters[-1]
+                new = _new_chapter(tonie, figure)
                 figure = await coordinator.async_arrange_chapters(
                     tonie.id, [c.id for c in figure.chapters], {new.id: title}
                 )
@@ -263,7 +278,7 @@ async def _async_add_chapter(call: ServiceCall) -> ServiceResponse:
                 content_type(filename),
             )
         if call.data["replace"]:
-            new = figure.chapters[-1]
+            new = _new_chapter(tonie, figure)
             keep = [c.id for c in figure.chapters if c.id == new.id or c.title != new.title]
             if len(keep) < len(figure.chapters):
                 figure = await coordinator.async_arrange_chapters(tonie.id, keep)

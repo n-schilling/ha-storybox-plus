@@ -271,7 +271,7 @@ export default {
   "lockHint": "Um Tonie bloqueado não pode ser registrado em outra casa, por exemplo quando é emprestado a um amigo.",
   "figVolume": "Volume deste Tonie",
   "figVolumeBox": "Como está na caixa",
-  "figVolumeChip": "volume {v} / 13",
+  "figVolumeChip": "volume {v} / 12",
   "figVolumeHint": "Em uma Toniebox 2 o Tonie toca neste nível; ao ser retirado ou trocado, a caixa volta ao nível de antes. Os 12 níveis dividem o volume máximo definido para a caixa: o nível 12 é esse máximo, não o mais alto que a caixa pode tocar, então um Tonie nunca toca mais alto do que o máximo permite.",
   "flToday": "Hoje",
   "flNever": "Este Tonie ainda não tocou desde o início da contagem.",

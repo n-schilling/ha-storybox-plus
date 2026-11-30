@@ -271,7 +271,7 @@ export default {
   "lockHint": "Une figurine verrouillée ne peut pas être rattachée à un autre foyer, par exemple quand elle est prêtée à un ami.",
   "figVolume": "Volume de cette figurine",
   "figVolumeBox": "Comme réglé sur la boîte",
-  "figVolumeChip": "volume {v} / 13",
+  "figVolumeChip": "volume {v} / 12",
   "figVolumeHint": "Sur une Toniebox 2, la figurine joue à ce niveau ; une fois retirée ou remplacée, la boîte retrouve son niveau d'avant. Les 12 niveaux se répartissent sur le volume maximal réglé pour la boîte : le niveau 12 est ce maximum, pas le plus fort que la boîte puisse jouer, si bien qu'une figurine ne joue jamais plus fort que le maximum ne le permet.",
   "flToday": "Aujourd'hui",
   "flNever": "Cette figurine n'a pas encore joué depuis le début du comptage.",

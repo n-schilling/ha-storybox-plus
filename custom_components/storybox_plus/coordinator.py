@@ -330,9 +330,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._alarm_sent: dict[str, datetime] = {}
         self._alarm_tries: dict[str, tuple[datetime | None, int]] = {}
         self._alarm_timers: dict[str, CALLBACK_TYPE] = {}
-        # Per box: the level before the alarm rang, and once it stopped, until when a
-        # louder level is set back to it
+        # Per box: the level before the alarm rang, whether the box reported a level
+        # while it rang, and once it stopped, until when a louder level is set back
         self._level_before_ring: dict[str, int] = {}
+        self._level_in_ring: set[str] = set()
         self._ring_ended: dict[str, tuple[int, datetime]] = {}
         # One check of the cloud's interface at a time
         self._cloud_check_lock = asyncio.Lock()
@@ -939,6 +940,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 self._stop_playing(box_state)
                 box_state.ringing = None
                 self._level_before_ring.pop(box_state.box.id, None)
+                self._level_in_ring.discard(box_state.box.id)
                 self._ring_ended.pop(box_state.box.id, None)
                 self._note_asleep_later(box_state.box.id)
             if box_state.online is True and was_online is not True:
@@ -1034,34 +1036,51 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self.async_update_listeners()
 
     def _note_ring(self, box_state: BoxState, tone: str | None) -> None:
-        """Remember the level before an alarm rings; once it stopped, watch for a louder one."""
+        """Remember the level before an alarm rings; once it stopped, judge the first level after it."""
         box_id = box_state.box.id
         level = box_state.volume.level if box_state.volume else None
         if tone is not None and box_state.ringing is None:
             self._ring_ended.pop(box_id, None)
+            self._level_in_ring.discard(box_id)
             if level is not None:
                 self._level_before_ring[box_id] = level
         elif tone is None and box_state.ringing is not None:
             before = self._level_before_ring.pop(box_id, None)
-            if before is not None:
+            if before is None:
+                return
+            if box_id in self._level_in_ring:
+                # The box reported its level as the alarm stopped, a few ms before saying
+                # so (seen 28.11.2026): that report is the first after the alarm
+                self._level_in_ring.discard(box_id)
+                self._set_back_if_louder(box_state, before)
+            else:
                 self._ring_ended[box_id] = (before, dt_util.utcnow() + AFTER_RING)
 
     def _level_after_ring(self, box_state: BoxState) -> None:
-        """Set the level from before the alarm back if the box reports a louder one after it.
+        """Judge the first level the box reports after the alarm, or note one while it rings.
 
-        Only the first level the box reports after the alarm counts: what is turned
-        at the box after that is the child's or the parents' choice.
+        Only the first level counts: what is turned at the box after that is the
+        child's or the parents' choice.
         """
         box_id = box_state.box.id
-        level = box_state.volume.level if box_state.volume else None
-        if level is None or (pending := self._ring_ended.pop(box_id, None)) is None:
+        if box_state.volume is None or box_state.volume.level is None:
             return
-        before, until = pending
+        if box_state.ringing is not None:
+            if box_id in self._level_before_ring:
+                self._level_in_ring.add(box_id)
+            return
+        pending = self._ring_ended.pop(box_id, None)
+        if pending is not None and dt_util.utcnow() <= pending[1]:
+            self._set_back_if_louder(box_state, pending[0])
+
+    def _set_back_if_louder(self, box_state: BoxState, before: int) -> None:
+        """Set the level from before the alarm back if the box reports a louder one."""
+        level = box_state.volume.level if box_state.volume else None
         mac = box_state.box.mac
-        if dt_util.utcnow() > until or level <= before or mac is None:
+        if level is None or level <= before or mac is None:
             return
         # Of the accounts that see a box, the one that speaks for it steers it
-        if not self.counts_box(box_id):
+        if not self.counts_box(box_state.box.id):
             return
         _LOGGER.info(
             "%s stayed at level %s after the alarm; setting level %s from before back",
