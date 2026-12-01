@@ -12,7 +12,7 @@ from pytest_homeassistant.typing import ClientSessionGenerator, WebSocketGenerat
 
 from homeassistant.core import HomeAssistant
 
-from custom_components.storybox_plus import upload
+from custom_components.storybox_plus import fetcher, upload
 from custom_components.storybox_plus.const import DOMAIN
 
 from .conftest import FakeCloud, PushChannels
@@ -271,3 +271,38 @@ def test_who(hass: HomeAssistant) -> None:
     signed_in.get.return_value = user
     assert upload.who(hass, signed_in, "users") == "Oma"
     assert upload.who(hass, signed_in, "off") is None
+
+
+async def test_fetcher_setting(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """Without the Supervisor the page sets where the Media Fetcher app answers; never sees the token."""
+    client = await hass_ws_client(hass)
+    overview = await _ask(client, {"type": f"{DOMAIN}/overview"})
+    assert overview["result"]["fetcher_setting"] == {"url": None, "token": False}
+    set_ = {"type": f"{DOMAIN}/fetcher/set", "url": "http://media-fetcher", "token": "secret"}
+    answer = await _ask(client, set_)
+    assert answer["result"] == {
+        "fetcher_setting": {"url": "http://media-fetcher:8099", "token": True}
+    }
+    # Left out, the token stays; empty, it goes
+    kept = await _ask(client, {"type": f"{DOMAIN}/fetcher/set", "url": "http://media-fetcher:9000"})
+    assert kept["result"]["fetcher_setting"] == {"url": "http://media-fetcher:9000", "token": True}
+    assert hass.data[fetcher.DATA_FETCHER].token == "secret"
+    gone = await _ask(
+        client, {"type": f"{DOMAIN}/fetcher/set", "url": "http://media-fetcher:9000", "token": ""}
+    )
+    assert gone["result"]["fetcher_setting"]["token"] is False
+    wrong = await _ask(client, {"type": f"{DOMAIN}/fetcher/set", "url": "https://media-fetcher"})
+    assert wrong["error"]["code"] == "invalid_url"
+    assert "secret" not in str(await _ask(client, {"type": f"{DOMAIN}/overview"}))
+    # With the Supervisor it finds the app itself: nothing to set, nothing shown
+    hass.config.components.add("hassio")
+    overview = await _ask(client, {"type": f"{DOMAIN}/overview"})
+    assert overview["result"]["fetcher_setting"] is None
+    refused = await _ask(client, {"type": f"{DOMAIN}/fetcher/set", "url": None})
+    assert refused["error"]["code"] == "not_supported"

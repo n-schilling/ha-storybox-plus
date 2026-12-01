@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Chapters from links also without the Supervisor: with Home Assistant in a container, the Media Fetcher app runs as a container of its own, and Setup → Preferences takes its address and token (section Media Fetcher app, shown only without the Supervisor). The app counts as there while it answers its health check; the token never goes back to the page. WebSocket command `storybox_plus/fetcher/set`; the overview names `fetcher_setting`; the store `storybox_plus.fetcher` keeps it.
+
 ## [2.10.1] - 2026-12-02
 
 ### Changed
