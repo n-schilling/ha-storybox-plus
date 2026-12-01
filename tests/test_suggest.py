@@ -152,6 +152,8 @@ async def test_action_for_every_user(
         "min_age": 3,
         "language": "Deutsch",
         "image_url": f"https://img.example.com/{TONIE_ID}.png",
+        "tune": False,
+        "laid_on": [],
     }
     assert result["matches"] == 1
     assert result["choices"] == {

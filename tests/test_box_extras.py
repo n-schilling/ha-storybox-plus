@@ -1,4 +1,4 @@
-"""Player commands from the page, headphones of a Toniebox 2, vouchers and content tokens."""
+"""Player commands from the page, headphones of a Toniebox 2 and content tokens."""
 
 from __future__ import annotations
 
@@ -17,16 +17,7 @@ from custom_components.storybox_plus.cloud import TOPIC_HEADPHONES
 from custom_components.storybox_plus.cloud.models import parse_headphones
 from custom_components.storybox_plus.const import DOMAIN
 
-from .conftest import (
-    BOX_ID,
-    CLASSIC_BOX_ID,
-    CREATIVE_ID,
-    MAC,
-    TONIE_ID,
-    FakeCloud,
-    PushChannels,
-    tune,
-)
+from .conftest import BOX_ID, CLASSIC_BOX_ID, CREATIVE_ID, MAC, TONIE_ID, FakeCloud, PushChannels
 
 
 async def _setup(
@@ -214,39 +205,7 @@ async def test_headphones_on_the_card(
     assert await headphones() is None
 
 
-# ---------------------------------------------------------------- vouchers and content tokens
-
-
-async def test_redeem_voucher(
-    hass: HomeAssistant,
-    cloud: FakeCloud,
-    push: PushChannels,
-    config_entry: MockConfigEntry,
-    hass_ws_client: WebSocketGenerator,
-) -> None:
-    """A good voucher brings Tunes, read anew at once; a bad one is the cloud's error."""
-    cloud.main.tunes = [tune()]
-    client = await _setup(hass, config_entry, hass_ws_client)
-    result = await _call(
-        client,
-        {
-            "type": f"{DOMAIN}/voucher/redeem",
-            "entry_id": config_entry.entry_id,
-            "code": " GOOD-CODE ",
-        },
-    )
-    assert result["result"]["count"] == 1
-    assert [t["title"] for t in result["result"]["tunes"]] == ["Bakabu", "New Tune"]
-    result = await _call(
-        client,
-        {"type": f"{DOMAIN}/voucher/redeem", "entry_id": config_entry.entry_id, "code": "a/b c"},
-    )
-    assert result["error"]["code"] == "cloud_error"
-    assert cloud.vouchers == ["GOOD-CODE", "a/b c"]
-    result = await _call(
-        client, {"type": f"{DOMAIN}/voucher/redeem", "entry_id": "nope", "code": "X"}
-    )
-    assert result["error"]["code"] == "unknown_entry"
+# ---------------------------------------------------------------- content tokens
 
 
 async def test_redeem_token(

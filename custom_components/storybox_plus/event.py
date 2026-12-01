@@ -23,12 +23,15 @@ from .const import (
     ATTR_TIME,
     ATTR_TONIE,
     ATTR_TONIE_ID,
+    ATTR_TUNE,
+    ATTR_TUNE_ID,
     EVENT_CONVERTED,
     EVENT_FIGURE_PLACED,
     EVENT_FIGURE_REMOVED,
     EVENT_NEARLY_FULL,
     EVENT_NOTICE,
     NEARLY_FULL_SECONDS,
+    TUNE_PREFIX,
 )
 from .coordinator import BoxState, StoryboxConfigEntry, StoryboxCoordinator
 from .entity import BoxEntity, account_device_info, async_follow_boxes
@@ -69,13 +72,24 @@ class FigureEvent(BoxEntity, EventEntity):
         )
 
     def _figure(self, tonie_id: str) -> dict[str, Any]:
-        """The figure by ID, name and the user's lists it is in (None: not of the account)."""
+        """The figure by ID, name and the user's lists it is in (None: not of the account).
+
+        With the Tune that lies on it, by name and key (TUNE_PREFIX and its ID).
+        """
         tonie = self.coordinator.tonie(tonie_id)
+        tune = self.coordinator.tune_on(tonie_id) if tonie else None
         return {
             ATTR_TONIE_ID: tonie_id,
             ATTR_TONIE: tonie.name if tonie else None,
             ATTR_LISTS: self.coordinator.figure_lists(tonie_id) if tonie else None,
-            ATTR_FAVOURITE_TONIE: self.coordinator.favourite_figure(tonie_id) if tonie else None,
+            # Of what plays: the Tune while one lies on the figure
+            ATTR_FAVOURITE_TONIE: (
+                self.coordinator.favourite_figure(self.coordinator.played_id(tonie_id))
+                if tonie
+                else None
+            ),
+            ATTR_TUNE: tune.title if tune else None,
+            ATTR_TUNE_ID: TUNE_PREFIX + tune.id if tune else None,
         }
 
     @callback

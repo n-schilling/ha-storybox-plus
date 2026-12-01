@@ -83,6 +83,7 @@ from .const import (
     RETRY_INTERVAL,
     STALE_AFTER_POLLS,
     TESTED_BACKEND_RELEASE,
+    TUNE_PREFIX,
     UNAVAILABLE_AFTER_FAILURES,
     UPDATE_INTERVAL,
 )
@@ -398,6 +399,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
 
     # ------------------------------------------------------------ polling
 
+    @property
+    def last_poll_failed(self) -> bool:
+        """Return whether the last poll of the cloud failed (its values were kept)."""
+        return self._failures > 0
+
     async def _async_update_data(self) -> CloudState:
         try:
             library = await self.client.async_library()
@@ -454,7 +460,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._remove_stale_devices(state)
         self._drop_stale_repeats(state)
         now = dt_util.utcnow().timestamp()
-        self.favourites.keep(set(state.boxes), set(state.tonies), now)
+        # The stars of the Tunes are kept as those of figures of the account
+        tunes = {TUNE_PREFIX + t.id for t in self.tunes or ()}
+        # Before the first read of the Tunes succeeded, their stars are not judged
+        self.favourites.keep(
+            set(state.boxes),
+            set(state.tonies) | tunes,
+            now,
+            unknown=TUNE_PREFIX if self.tunes is None else None,
+        )
         for box_state in state.boxes.values():
             # A Toniebox 2 that is switched off: the figure it wakes with counts as placed
             if box_state.box.live and box_state.online is False and not box_state.playing:
@@ -525,12 +539,45 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """Return the Tune that lies on a figure, if any."""
         return next((t for t in self.tunes or () if tonie_id in t.assigned), None)
 
-    async def async_redeem_voucher(self, code: str) -> int:
-        """Redeem a Tunes voucher for the account; the Tunes are read anew."""
-        count = await self.client.async_redeem_voucher(code)
-        await self.async_read_tunes()
-        self.async_update_listeners()
-        return count
+    def content(self, tonie_id: str | None) -> Tonie | None:
+        """Return what a box plays of a figure: the figure, or the Tune that lies on it.
+
+        A figure that carries a Tune plays the Tune's chapters, so it counts as
+        the Tune: a bought figure of its own (TUNE_PREFIX and the Tune's ID),
+        whose chapters, stars and order of favourites belong to the Tune
+        wherever it lies. The ID of such a Tune names it directly.
+        """
+        if tonie_id is None:
+            return None
+        if tonie_id.startswith(TUNE_PREFIX):
+            tune = self.tune(tonie_id.removeprefix(TUNE_PREFIX))
+        else:
+            tune = self.tune_on(tonie_id)
+        if tune is None:
+            return self.tonie(tonie_id)
+        return self.tune_as_tonie(tune)
+
+    def tune(self, tune_id: str) -> Tune | None:
+        """Return the bought Tune with the ID, if any."""
+        return next((t for t in self.tunes or () if t.id == tune_id), None)
+
+    @staticmethod
+    def tune_as_tonie(tune: Tune) -> Tonie:
+        """Return a Tune as what it plays like: a bought figure of its own (see content)."""
+        return Tonie(
+            id=TUNE_PREFIX + tune.id,
+            household_id="",
+            kind=TonieKind.CONTENT,
+            name=tune.title,
+            series=tune.series,
+            image_url=tune.image_url,
+            chapters=tune.chapters,
+            seconds_total=tune.seconds,
+            language=tune.language,
+            genre_key=tune.genre_key,
+            genre_title=tune.genre_title,
+            min_age=tune.min_age,
+        )
 
     async def async_redeem_token(self, tonie_id: str, token: str) -> Tonie:
         """Put the content of a token on a creative figure and read the figure anew."""
@@ -554,7 +601,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             _LOGGER.info("Taking the Tune off %s", self._figure_name(tonie_id))
             await self.client.async_remove_tune(tonie)
         else:
-            tune = next((t for t in self.tunes or () if t.id == tune_id), None)
+            tune = self.tune(tune_id)
             if tune is None:
                 raise ChapterError("unknown_tune")
             if tonie_id not in self.tune_fits(tune) and tonie_id not in tune.assigned:
@@ -985,6 +1032,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                     box_state.box.id,
                     event.data,
                     lambda figure: self.favourite_plan(box_state, figure),
+                    self.played_id,
                 )
                 if self.counts_box(box_state.box.id)
                 else None
@@ -1025,9 +1073,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             )
         if self.analytics is not None:
             playback = box_state.playback
+            # What plays is counted: a figure that carries a Tune plays the Tune (see content)
             self.analytics.observe(
                 box_state.box.id,
-                box_state.tonie_id,
+                self.played_id(box_state.tonie_id) if box_state.tonie_id else None,
                 box_state.playing and self.counts_box(box_state.box.id),
                 playback.chapter if playback else None,
             )
@@ -1052,7 +1101,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 # Placed anew: the box may know now what it did not before
                 self._lengths_asked.pop(placed, None)
                 if self.analytics is not None and self.counts_box(box_state.box.id):
-                    self.analytics.placed(box_state.box.id, placed)
+                    self.analytics.placed(box_state.box.id, self.played_id(placed))
                     self.analytics.save_soon()
             if placed is not None and self._needs_lengths(self.data.tonies.get(placed)):
                 self.config_entry.async_create_background_task(
@@ -1181,7 +1230,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
     def _follow_figure_volume(self, box_state: BoxState) -> None:
         """Set the level of the figure just placed, or restore the box's after one left."""
         current = box_state.volume.level if box_state.volume else None
-        level = self.volumes.placed(box_state.box.id, box_state.tonie_id, current)
+        # The level of what plays: the Tune while one lies on the figure
+        played = self.played_id(box_state.tonie_id) if box_state.tonie_id else None
+        level = self.volumes.placed(box_state.box.id, played, current)
         self.volumes.save_soon()
         if level is not None and level != current:
             self._set_level_soon(box_state, level, "volume")
@@ -1228,12 +1279,16 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self.config_entry.async_create_background_task(self.hass, _shuffle(), f"{DOMAIN} shuffle")
 
     async def async_set_figure_volume(self, tonie_id: str, level: int | None) -> None:
-        """Keep the level of a figure; a box it stands on gets it at once."""
-        if tonie_id not in self.data.tonies:
+        """Keep the level of a figure or a Tune; a box it plays on gets it at once."""
+        if self.content(tonie_id) is None:
             raise ChapterError("unknown_figure")
         await self.volumes.async_set(tonie_id, level)
         for box_state in self.data.boxes.values():
-            if box_state.box.live and box_state.tonie_id == tonie_id:
+            if (
+                box_state.box.live
+                and box_state.tonie_id
+                and self.played_id(box_state.tonie_id) == tonie_id
+            ):
                 # As if placed anew: the level before the figure stays the one to restore
                 self._follow_figure_volume(box_state)
 
@@ -1266,10 +1321,12 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
     def _limit_usage(self, box_id: str | None, tonie_id: str) -> list[_Usage]:
         """Return each limit that counts for the figure (and the box): reason, limit, seconds used.
 
-        The figure's first, then the box's; each span is counted once.
+        The figure's first, then the box's; each span is counted once. While a
+        Tune lies on the figure, the Tune's block and limit count (see played_id).
         """
         if self.analytics is None:
             return []
+        tonie_id = self.played_id(tonie_id)
         usage: list[_Usage] = []
         limit = self._figure_limits(tonie_id).tonie(tonie_id)
         if limit is not None:
@@ -1285,8 +1342,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """Return why a figure may not play (blocked, figure, box) and from when it may again.
 
         (None, None) while it may play; a blocked figure has no time to be free.
-        A box_id of None leaves the box's limit out.
+        A box_id of None leaves the box's limit out. While a Tune lies on the
+        figure, the Tune's block and limit count (see played_id).
         """
+        tonie_id = self.played_id(tonie_id)
         if self._figure_limits(tonie_id).blocked(tonie_id):
             return "blocked", None
         used_up = [u for u in self._limit_usage(box_id, tonie_id) if u.used >= u.limit.seconds]
@@ -1296,7 +1355,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         return used_up[0].reason, free
 
     def limit_reason(self, box_id: str | None, tonie_id: str) -> str | None:
-        """Return why a figure may not play on a box now (blocked, figure, box); None: it may."""
+        """Return why a figure may not play on a box now (blocked, figure, box); None: it may.
+
+        While a Tune lies on the figure, the Tune's block and limit count.
+        """
+        tonie_id = self.played_id(tonie_id)
         if self._figure_limits(tonie_id).blocked(tonie_id):
             return "blocked"
         return next(
@@ -1417,8 +1480,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self.async_update_listeners()
 
     async def async_set_figure_limits(self, tonie_id: str, changes: dict[str, Any]) -> None:
-        """Block a figure or let it play, and set its limit (key limit; None takes it away)."""
-        if tonie_id not in self.data.tonies:
+        """Block a figure or a Tune or let it play, and set its limit (key limit; None: none)."""
+        if self.content(tonie_id) is None:
             raise ChapterError("unknown_figure")
         if "blocked" in changes:
             await self.limits.async_set_blocked(tonie_id, changes["blocked"])
@@ -1455,16 +1518,42 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         return runtime.favourites if runtime is not None else self.favourites
 
     def figure_lists(self, tonie_id: str) -> list[str] | None:
-        """Return the names of the lists a figure is in, kept by the account that owns it.
+        """Return the names of the lists a figure (or a Tune) is in, kept by its account.
 
-        None for a figure of no account loaded (one borrowed from another household).
+        None for a figure of no account loaded (one borrowed from another household). Of a
+        figure that carries a Tune, the Tune's lists follow the figure's own.
         """
+        own: RuntimeData | None = getattr(self.config_entry, "runtime_data", None)
+        if tonie_id.startswith(TUNE_PREFIX):
+            return own.lists.of(tonie_id) if own is not None and self.content(tonie_id) else None
         owner = tonie_owner(self.hass, tonie_id)
         runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
-        return runtime.lists.of(tonie_id) if runtime is not None else None
+        if runtime is None:
+            return None
+        names = runtime.lists.of(tonie_id)
+        if own is not None and (tune := self.tune_on(tonie_id)) is not None:
+            names += [n for n in own.lists.of(TUNE_PREFIX + tune.id) if n not in names]
+        return names
+
+    def played_id(self, tonie_id: str) -> str:
+        """Return what listening is counted under: the figure, or the Tune that lies on it.
+
+        A Tune counts as a bought figure of its own; its listening goes with it
+        wherever it lies. A creative figure counts only its own chapters.
+        """
+        tune = self.tune_on(tonie_id)
+        return TUNE_PREFIX + tune.id if tune is not None else tonie_id
+
+    def tune_contents(self) -> list[Tonie]:
+        """Return every bought Tune as what it plays like: a bought figure (see content)."""
+        return [self.tune_as_tonie(t) for t in self.tunes or ()]
 
     def favourite_figure(self, tonie_id: str) -> bool | None:
-        """Return whether a figure is a favourite as a whole; None for one of no account."""
+        """Return whether a figure (or a Tune) is a favourite as a whole; None: unknown."""
+        if tonie_id.startswith(TUNE_PREFIX):
+            # A Tune's mark is kept by the account (stars resolves it so, as for its chapters)
+            known = self.tune(tonie_id.removeprefix(TUNE_PREFIX)) is not None
+            return self.stars(tonie_id).figure(tonie_id) if known else None
         if tonie_owner(self.hass, tonie_id) is None:
             return None
         return self.stars(tonie_id).figure(tonie_id)
@@ -1478,14 +1567,14 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         return self._keeper(box_owner(self.hass, box_id))
 
     def playing_stars(self, tonie: Tonie | None) -> tuple[int, ...] | None:
-        """Return the favourites among the chapters a box plays of a figure.
+        """Return the favourites among the chapters a box plays of a figure; None: no figure.
 
-        None while that is not known: without a figure, and while a Tune lies
-        on it, whose chapters are not the figure's.
+        While a Tune lies on the figure, those of the Tune (see content).
         """
-        if tonie is None or self.tune_on(tonie.id) is not None:
+        played = self.content(tonie.id) if tonie is not None else None
+        if played is None:
             return None
-        return self.stars(tonie.id).indexes(tonie)
+        return self.stars(played.id).indexes(played)
 
     def favourite_mode(self, box_state: BoxState | None, tonie_id: str) -> Steering | None:
         """Return the mode the favourites of a figure play by on a box now; None: off.
@@ -1515,14 +1604,14 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
     def favourite_plan(self, box_state: BoxState, tonie_id: str) -> Plan | None:
         """Return how a figure is steered on a box now; None while it is not.
 
-        Not without favourites, and not while a Tune lies on the figure: the
-        box then plays the Tune, whose chapters are not the figure's.
+        Not without favourites. While a Tune lies on the figure, by the Tune's
+        favourites and mode (see content).
         """
-        tonie = self.tonie(tonie_id)
-        if tonie is None or self.tune_on(tonie_id) is not None:
+        tonie = self.content(tonie_id)
+        if tonie is None:
             return None
         chapters = self.stars(tonie.id).indexes(tonie)
-        mode = self.favourite_mode(box_state, tonie_id)
+        mode = self.favourite_mode(box_state, tonie.id)
         if not chapters or mode is None:
             return None
         if mode != "only" and not tonie.chapters:
@@ -1531,15 +1620,18 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         return Plan(mode, chapters, len(tonie.chapters))
 
     async def async_star(self, tonie_id: str, chapter: int, favourite: bool | None = None) -> bool:
-        """Mark a chapter of a figure as a favourite or not (None: the other way round)."""
-        tonie = self.tonie(tonie_id)
+        """Mark a chapter of a figure as a favourite or not (None: the other way round).
+
+        While a Tune lies on the figure, a chapter of the Tune (see content).
+        """
+        tonie = self.content(tonie_id)
         if tonie is None:
             raise ChapterError("unknown_figure")
         if chapter < 0 or (tonie.chapters and chapter >= len(tonie.chapters)):
             raise ChapterError("unknown_chapter")
         if tonie.kind is TonieKind.CREATIVE and not tonie.chapters:
             raise ChapterError("unknown_chapter")
-        result = await self.stars(tonie_id).async_star(tonie, chapter, favourite)
+        result = await self.stars(tonie.id).async_star(tonie, chapter, favourite)
         self.async_update_listeners()
         return result
 
@@ -1576,7 +1668,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         chapter = runs.neighbour(box_state.box.id, playback.tonie_id, step)
         if chapter is None:
             chapter = max(0, (playback.chapter or 0) + step)
-            tonie = self.tonie(playback.tonie_id)
+            tonie = self.content(playback.tonie_id)
             if tonie is not None and tonie.chapters:
                 chapter = min(chapter, len(tonie.chapters) - 1)
         self.runs(box_state.box.id).chosen(box_state.box.id, playback.tonie_id, chapter)
@@ -1598,11 +1690,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         mac = box_state.box.mac
         if not box_state.box.live or mac is None:
             raise BoxError("not_supported")
-        tonie = self.tonie(box_state.tonie_id)
+        tonie = self.content(box_state.tonie_id)
         if tonie is None:
             raise BoxError("nothing_plays")
-        if self.tune_on(tonie.id) is not None:
-            raise BoxError("tune_plays")
         self.refuse_if_limited(box_state)
         chapters = self.stars(tonie.id).indexes(tonie)
         if not chapters:
@@ -1768,12 +1858,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             # Before the box itself reports, the figure the cloud names counts
             if box_state.tonie_id is None:
                 raise BoxError("nothing_plays")
-            # A chapter meant for one figure does not play another one's, nor a Tune's
+            # A chapter meant for one figure does not play another one's; a figure that
+            # carries a Tune plays the Tune's chapters
             if tonie_id is not None and box_state.tonie_id != tonie_id:
                 raise BoxError("other_figure")
-            if tonie_id is not None and self.tune_on(tonie_id) is not None:
-                raise BoxError("tune_plays")
-            tonie = self.tonie(box_state.tonie_id)
+            tonie = self.content(box_state.tonie_id)
             if tonie is None or value >= len(tonie.chapters):
                 raise BoxError("unknown_chapter")
             self.chapter_chosen(box_state, value)
@@ -2273,7 +2362,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if box_state.playback is not None and box_state.playback.playing:
             box_state.playback = replace(box_state.playback, paused=True)
         if self.analytics is not None:
-            self.analytics.observe(box_state.box.id, box_state.tonie_id, False)
+            self.analytics.observe(
+                box_state.box.id,
+                self.played_id(box_state.tonie_id) if box_state.tonie_id else None,
+                False,
+            )
 
     @callback
     def async_add_placement_listener(

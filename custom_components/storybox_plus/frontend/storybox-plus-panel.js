@@ -16,7 +16,7 @@ const WEEKS_FROM = 120;
 
 // What the page shares with the dashboard card; the version of this script keeps both in step
 const {
-  MDI, esc, icon, iconButton, fill, time, safeUrl, pad, hm, mmss, hours, cap, dayKey, parseDay, WEEKDAYS, clock, STYLE, BoxView,
+  MDI, esc, icon, iconButton, fill, playName, time, safeUrl, pad, hm, mmss, hours, cap, dayKey, parseDay, WEEKDAYS, clock, STYLE, BoxView,
   fieldNumber, numOrNull, timeOptions, TONES, VOLUME_LEVELS, AUDIO_TYPES,
 } = await import(new URL(`./storybox-plus-common.js${new URL(import.meta.url).search}`, import.meta.url).href);
 
@@ -30,7 +30,7 @@ if (!customElements.get("storybox-plus-panel")) {
   // The four areas and their pages: area, icon, text, pages (page, text)
   const AREAS = [
     ["boxes", "boxes", "tabBoxes", [["overview", "pgBoxes"]]],
-    ["figures", "figuresArea", "tabFigures", [["list", "pgFigures"], ["favourites", "pgFavourites"], ["lists", "pgLists"], ["tunes", "pgTunes"], ["collection", "pgCollection"]]],
+    ["figures", "figuresArea", "tabFigures", [["list", "pgFigures"], ["favourites", "pgFavourites"], ["lists", "pgLists"], ["collection", "pgCollection"]]],
     ["listening", "listening", "tabListening", [["summary", "pgSummary"], ["times", "pgTimes"]]],
     ["setup", "setup", "tabSetup", [["overview", "pgSetup"], ["household", "pgHousehold"], ["preferences", "pgPreferences"], ["log", "pgLog"]]],
   ];
@@ -45,8 +45,8 @@ if (!customElements.get("storybox-plus-panel")) {
   // The total length of a figure: the library knows it for most bought figures even while
   // their chapters are untimed; without it such a figure says no length rather than 0:00
   const total = (f) => (f.seconds > 0 || !untimed(f) ? hm(f.seconds) : "");
-  const FIG_VIEWS = [["chapters", "vChapters"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
-  const KINDS = ["all", "content", "creative", "disc"];
+  const FIG_VIEWS = [["chapters", "vChapters"], ["place", "vPlace"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
+  const KINDS = ["all", "content", "creative", "disc", "tune"];
   // The key of the library's uploads among those of the figures
   const COLLECTION = "@collection";
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
@@ -221,6 +221,7 @@ if (!customElements.get("storybox-plus-panel")) {
     .fav-choice[disabled] { opacity: 0.5; pointer-events: none; }
     .fav-choice .text { display: flex; flex-direction: column; min-width: 0; }
     .list-export { display: flex; justify-content: flex-end; }
+    .tune-left { padding: 0 16px 4px; }
     ha-icon-button.lists-open.on { color: var(--primary-color); }
     .top.fav-share { margin-top: 12px; }
     .top ha-icon-button { flex: none; margin: -4px -8px -4px 0; }
@@ -339,8 +340,6 @@ if (!customElements.get("storybox-plus-panel")) {
       this._speak = {};
       // Content from a code: { tonie, token, busy }
       this._code = { tonie: null, token: "", busy: false };
-      // Vouchers per account: { code, busy, done }
-      this._voucher = {};
       this._tunePick = {};
       // The library: a file being renamed or deleted { renaming, title, del, busy }; files picked per figure
       this._coll = {};
@@ -641,7 +640,7 @@ if (!customElements.get("storybox-plus-panel")) {
           values.name = f.name;
           values.live = !!f.live;
           if (f.chapters.length > 1) values.shuffle_on_swap = !!f.shuffle_on_swap;
-        } else values.locked = !!f.locked;
+        } else if (f.kind !== "tune") values.locked = !!f.locked;
         values.blocked = !!f.blocked;
         values.limit_minutes = f.limit?.minutes ?? null;
         values.limit_period = f.limit?.period || "day";
@@ -1030,8 +1029,8 @@ if (!customElements.get("storybox-plus-panel")) {
         case "figcsv":
           this._figuresCsv();
           return;
-        case "tunesrefresh":
-          this._refreshTunes();
+        case "refreshall":
+          this._refreshAll();
           return;
         case "figfav":
           this._setFavouriteFigure(arg, el.getAttribute("aria-pressed") !== "true");
@@ -1135,17 +1134,17 @@ if (!customElements.get("storybox-plus-panel")) {
         case "cloudissue":
           this._reportCloud(arg);
           return;
-        case "voucher":
-          this._redeemVoucher(arg);
-          return;
         case "codeadd":
-          this._redeemCode();
+          this._redeemCode(arg);
           return;
         case "tuneon": {
           const pick = this._tunePick[arg] || this._tunesFor(arg)[0]?.id;
           if (pick) this._setTune(arg, pick);
           return;
         }
+        case "tuneplace":
+          this._setTune(arg, el.dataset.tune);
+          return;
         case "tuneoff":
           this._setTune(arg, null);
           return;
@@ -1349,9 +1348,11 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     _figViews(f) {
-      return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "settings" || v === "listening" ||
+      // A Tune: its chapters, where it lies or may be laid on, its settings and listening time
+      if (f.kind === "tune") return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "place" || v === "settings" || v === "listening");
+      return FIG_VIEWS.filter(([v]) => ( v === "chapters" || v === "settings" || v === "listening" ||
         (v === "tune" && (this._tuneOn(f.id) || this._tunesFor(f.id).length)) || (v === "add" && f.kind === "creative") ||
-        (v === "automations" && (f.kind === "creative" || this._liveBoxes().length > 0)));
+        (v === "automations" && (f.kind === "creative" || this._liveBoxes().length > 0))));
     }
 
     _render() {
@@ -1487,7 +1488,6 @@ if (!customElements.get("storybox-plus-panel")) {
         case "figures/list": return html + this._figuresPage();
         case "figures/favourites": return html + this._favouritesPage();
         case "figures/lists": return html + this._listsPage();
-        case "figures/tunes": return html + this._tunesPage();
         case "figures/collection": return html + this._collectionPage();
         case "listening/summary": return html + this._listening(false);
         case "listening/times": return html + this._listening(true);
@@ -2184,17 +2184,19 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureList() {
       const t = this._t;
       const lib = this._library;
-      if (!lib.tonies.length) return this._section("", `<div class="muted">${esc(t.noFigures)}</div>`);
+      const items = lib.tonies;
+      if (!items.length) return this._section("", `<div class="muted">${esc(t.noFigures)}</div>`);
       const list = this._shownFigures();
-      const all = list.length === lib.tonies.length;
+      const all = list.length === items.length;
       const count = `<div class="muted small count">${esc(all
         ? (list.length === 1 ? t.figure1 : fill(t.figuresAll, { n: this._fmt(list.length) }))
-        : fill(t.figuresOf, { n: this._fmt(list.length), m: this._fmt(lib.tonies.length) }))}</div>`;
+        : fill(t.figuresOf, { n: this._fmt(list.length), m: this._fmt(items.length) }))}</div>`;
       if (!list.length) return count + this._section("", `<div class="muted">${esc(t.noMatch)}</div>`);
       const boxes = new Map((this._overview?.boxes || []).map((b) => [b.id, b.name]));
       const households = new Map(lib.households.length > 1 ? lib.households.map((h) => [h.id, h.name]) : []);
       return count + `<ha-card class="list"><div class="card-content">${list.map((f) => this._figureRow(f, boxes, households)).join("")}</div></ha-card>` +
-        `<div class="list-export">${this._btn("figcsv", t.listExport, "download")}</div>`;
+        `<div class="list-export">${this._btn("refreshall", this._refreshBusy ? t.refreshing : t.refreshTonies, "refresh", { disabled: !!this._refreshBusy })}` +
+        `${this._btn("figcsv", t.listExport, "download")}</div>`;
     }
 
     // What a figure is, in a line: series, language, kind, household
@@ -2206,7 +2208,10 @@ if (!customElements.get("storybox-plus-panel")) {
 
     _figureBadges(f, boxes) {
       const t = this._t;
-      return (f.on_box ? this._chip(fill(t.onBox, { box: boxes.get(f.on_box) || f.on_box }), "on") : "") +
+      const laid = f.kind === "tune"
+        ? (f.assigned.length ? this._chip(fill(t.tuneLaidOn, { f: f.assigned.map((id) => this._figure(id)?.name || id).join(", ") }), "on") : this._chip(t.tuneNotLaid))
+        : "";
+      return laid + (f.on_box ? this._chip(fill(t.onBox, { box: boxes.get(f.on_box) || f.on_box }), "on") : "") +
         (f.favourite_figure ? this._chip(t.favFigChip, "fav") : "") +
         this._listChips(f.id) +
         (f.transcoding ? this._chip(t.transcoding, "warn") : "") +
@@ -2223,7 +2228,10 @@ if (!customElements.get("storybox-plus-panel")) {
     // A figure's length, where known, and its number of chapters
     _figureMeta(f) {
       const t = this._t;
-      return [total(f), fill(f.chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(f.chapters.length) })].filter(Boolean);
+      const tune = f.kind !== "tune" ? this._tuneOn(f.id) : null;
+      const chapters = tune ? tune.chapters || [] : f.chapters;
+      return [tune ? fill(t.tuneNamed, { t: tune.title }) : "", tune ? hm(tune.seconds) : total(f),
+        fill(chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(chapters.length) })].filter(Boolean);
     }
 
     _figureRow(f, boxes, households) {
@@ -2243,6 +2251,7 @@ if (!customElements.get("storybox-plus-panel")) {
       switch (this._figView) {
         case "settings": return this._figureSettings(f);
         case "tune": return this._tuneView(f);
+        case "place": return this._placeView(f);
         case "add": return this._addView(f);
         case "automations": return this._automationView(this._figureSnippets(f));
         case "listening": return this._figureListening(f);
@@ -2275,6 +2284,14 @@ if (!customElements.get("storybox-plus-panel")) {
     _chaptersView(f) {
       const t = this._t;
       let html = this._figureHead(f) + this._progressHtml(f);
+      // A creative figure with a Tune on it plays the Tune: its chapters with their stars
+      const tune = f.kind === "creative" ? this._tuneOn(f.id) : null;
+      if (tune) {
+        const item = this._figure(tune.key);
+        return html + this._alertHelp("info", fill(t.tunePlays, { t: tune.title }), t.tunePlaysHelp) +
+          this._section(fill(t.tuneNamed, { t: tune.title }), this._chapterList(item?.chapters || [], false, { id: tune.key, set: new Set(item?.favourites.chapters || []) }),
+            { help: t.favHint, actions: `<ha-button appearance="plain" data-act="openfig" data-key="${esc(tune.key)}">${esc(t.tuneOpen)}</ha-button>` });
+      }
       // Every chapter with its favourite star
       const fav = { id: f.id, set: new Set(f.favourites?.chapters || []) };
       if (f.kind !== "creative") {
@@ -2361,7 +2378,11 @@ if (!customElements.get("storybox-plus-panel")) {
       const owner = own?.entry_id;
       const counts = this._counts(owner);
       const limits = [this._row(scope, "blocked", t.blockSwitch, t.blockHint, { boolean: {} }), ...this._limitRows(scope, f.limit, counts)];
-      return this._section(t.vSettings, rows.join(""), { cls: "rows" }) +
+      // Whose settings count: a Tune's wherever it lies, a figure's only while it plays its own
+      const on = f.kind !== "tune" ? this._tuneOn(f.id) : null;
+      const note = f.kind === "tune" ? this._alert(t.tuneSettings)
+        : on ? this._alert(fill(t.tuneSettingsOn, { t: on.title })) : "";
+      return note + this._section(t.vSettings, rows.join(""), { cls: "rows" }) +
         this._section(t.limitFigure, (counts ? "" : this._alertHelp("info", t.limitNoStats, t.limitNoStatsHelp)) + limits.join(""),
           { cls: "rows", help: t.limitFigureHint });
     }
@@ -2391,6 +2412,30 @@ if (!customElements.get("storybox-plus-panel")) {
       return this._section(t.tune, form, { help, actions: this._btn(`tuneon:${f.id}`, t.tuneAssign, "check", { look: "filled", disabled: busy }) });
     }
 
+    // Where a Tune lies, and the figures it may be laid on: from here as from the figure
+    _placeView(f) {
+      const t = this._t;
+      const busy = !!this._tuneBusy;
+      const name = (id) => this._figure(id)?.name || id;
+      const on = f.assigned.map((id) => `<div class="item"><div class="main" role="button" tabindex="0" data-act="openfig" data-key="${esc(id)}">` +
+        `${this._pic(this._figure(id)?.image_url)}<div class="text"><span class="headline">${esc(name(id))}</span></div></div>` +
+        this._btn(`tuneoff:${id}`, t.tuneRemove, "close", { disabled: busy }) + `</div>`).join("");
+      const fits = f.suitable.filter((id) => !f.assigned.includes(id) && this._figure(id));
+      const free = f.remaining == null || f.remaining > 0;
+      const rows = fits.map((id) => {
+        const other = this._tuneOn(id);
+        return `<div class="item"><div class="main" role="button" tabindex="0" data-act="openfig" data-key="${esc(id)}">` +
+          `${this._pic(this._figure(id)?.image_url)}<div class="text"><span class="headline">${esc(name(id))}</span>` +
+          `${other ? `<span class="supporting">${esc(fill(t.tuneNamed, { t: other.title }))}</span>` : ""}</div></div>` +
+          this._btn(`tuneplace:${id}`, t.tuneAssign, "check", { look: "filled", disabled: busy || !free || !!other, data: ` data-tune="${esc(f.tune_id)}"` }) + `</div>`;
+      }).join("");
+      const left = f.remaining != null ? `<div class="tune-left muted small">${esc(fill(t.tuneLeft, { n: this._fmt(f.remaining) }))}</div>` : "";
+      return this._figureHead(f) +
+        this._section(t.tuneLiesOn, on || `<div class="item muted">${esc(t.tuneNotLaid)}</div>`, { cls: "list" }) +
+        this._section(t.tuneFits, left + (rows || `<div class="item muted">${esc(t.tuneFitsNone)}</div>`),
+          { cls: "list", help: t.tuneHintCreative });
+    }
+
     async _setTune(id, tuneId) {
       if (!this._hass || this._tuneBusy) return;
       this._tuneBusy = id;
@@ -2401,6 +2446,8 @@ if (!customElements.get("storybox-plus-panel")) {
         this._library.tunes = answer.tunes;
         // A creative figure plays other chapters now; a bought one keeps its own as they were
         if (answer.figure?.kind === "creative") this._replaceTonie(answer.figure);
+        // The Tune stands among the figures too: where it lies is read anew with the library
+        this._loadLibrary();
       } catch (err) {
         this._note = this._error(err);
       }
@@ -2454,6 +2501,11 @@ if (!customElements.get("storybox-plus-panel")) {
           ], { title: sp.title || "", text: sp.text || "" }, (v) => { this._speak[f.id] = { ...sp, title: v.title || "", text: v.text || "" }; });
         html += this._section(t.fromText, body, { help: t.textHint, actions: this._btn(`speakadd:${f.id}`, t.add, "check", { look: "filled", disabled: !!sp.busy }) });
       }
+      // Ready-made content from a code goes onto this figure
+      const c = this._code;
+      const code = this._formSlot(`code:${f.id}`, [{ name: "token", label: t.codePlaceholder, required: true, selector: { text: {} } }],
+        { token: c.tonie === f.id ? c.token : "" }, (d) => { this._code = { ...this._code, tonie: f.id, token: d.token || "" }; }, { enter: `codeadd:${f.id}` });
+      html += this._section(t.fromCode, code, { help: t.codeHint, actions: this._btn(`codeadd:${f.id}`, t.add, "check", { look: "filled", disabled: c.busy }) });
       return html;
     }
 
@@ -2689,13 +2741,14 @@ if (!customElements.get("storybox-plus-panel")) {
       try {
         const msg = { type: "storybox_plus/favourites/star", tonie_id: id, chapter: index };
         if (typeof favourite === "boolean") msg.favourite = favourite;
-        const fav = (await this._hass.callWS(msg)).favourites;
+        const answer = await this._hass.callWS(msg);
+        const fav = answer.favourites;
         const f = this._figure(id);
         if (f) f.favourites = fav;
         const set = new Set(fav?.chapters || []);
         for (const b of this._overview?.boxes || []) {
           const p = b.playback;
-          if (p?.tonie_id !== id) continue;
+          if (p?.content_id !== answer.content_id) continue;
           (p.chapter_list || []).forEach((c, i) => { c.favourite = set.has(i); });
           if (p.favourites) p.favourites.chapters = [...set];
         }
@@ -2845,7 +2898,7 @@ if (!customElements.get("storybox-plus-panel")) {
       }
       dialog.width = "small";
       dialog.headerTitle = t.favWhat;
-      dialog.headerSubtitle = p.tonie_name || "";
+      dialog.headerSubtitle = playName(p, "");
       const c = this._favFor.chapter;
       const chapter = c != null ? p.chapter_list?.[c] : null;
       const chOn = !!chapter?.favourite;
@@ -2856,7 +2909,9 @@ if (!customElements.get("storybox-plus-panel")) {
         `${icon(on ? "star" : "starOff")}<span class="text"><span class="headline">${esc(label)}</span>${sub ? `<span class="supporting">${esc(sub)}</span>` : ""}</span></div>`;
       const html = `<div class="fav-choices">` +
         choice("favch", chOn, c != null ? fill(t.favChapterN, { n: this._fmt(c + 1) }) : t.chapter, chapter?.title || (c == null ? t.favNoChapter : ""), c == null) +
-        choice(`favfig:${esc(p.tonie_id)}`, figOn, t.favWholeTonie, p.tonie_name || "", false) + `</div>`;
+        (p.tune_title
+          ? choice(`favfig:${esc(p.content_id)}`, figOn, t.favWholeTune, p.tune_title, false)
+          : choice(`favfig:${esc(p.tonie_id)}`, figOn, t.favWholeTonie, p.tonie_name || "", false)) + `</div>`;
       if (html !== this._favHtml) {
         this._favHtml = html;
         dialog.innerHTML = html;
@@ -2864,11 +2919,12 @@ if (!customElements.get("storybox-plus-panel")) {
       dialog.open = true;
     }
 
-    // Whether a figure is a favourite as a whole: as the library or the box it stands on says
+    // Whether a figure or Tune is a favourite as a whole: as the library or the box it plays on
+    // says. The box's mark is that of what plays (a Tune on a creative figure), so by content
     _favouriteFigure(tonieId) {
       const f = this._figure(tonieId);
       if (f) return !!f.favourite_figure;
-      return !!(this._overview?.boxes || []).find((b) => b.playback?.tonie_id === tonieId)?.playback?.favourite_figure;
+      return !!(this._overview?.boxes || []).find((b) => b.playback?.content_id === tonieId)?.playback?.favourite_figure;
     }
 
     // A whole figure marked as a favourite, or the mark taken off; the page follows at once
@@ -2881,7 +2937,7 @@ if (!customElements.get("storybox-plus-panel")) {
         const f = this._figure(tonieId);
         if (f) f.favourite_figure = answer.favourite_figure;
         for (const b of this._overview?.boxes || []) {
-          if (b.playback?.tonie_id === tonieId) b.playback.favourite_figure = answer.favourite_figure;
+          if (b.playback?.content_id === tonieId) b.playback.favourite_figure = answer.favourite_figure;
         }
       } catch (err) {
         this._note = this._error(err);
@@ -3350,92 +3406,26 @@ if (!customElements.get("storybox-plus-panel")) {
       this._render();
     }
 
-    // ---------------------------------------------------------------- tunes
-
-    // The bought Tunes, a voucher to redeem, content from a code
-    _tunesPage() {
-      const t = this._t;
-      const state = this._libraryState();
-      if (state) return state;
-      const lib = this._library;
-      const names = new Map(lib.tonies.map((f) => [f.id, f.name]));
-      const tunes = lib.tunes || [];
-      const rows = tunes.length
-        ? tunes.map((x) => {
-          const on = x.assigned.map((id) => names.get(id) || id).join(", ");
-          const sub = [x.remaining != null ? fill(t.tuneLeft, { n: this._fmt(x.remaining) }) : "", on ? fill(t.tuneOnFigure, { f: on }) : ""].filter(Boolean).join(" · ");
-          return `<div class="item">${this._pic(x.image_url)}<div class="text"><span class="headline">${esc(x.title)}</span>` +
-            `${sub ? `<span class="supporting">${esc(sub)}</span>` : ""}</div>${on ? this._chip(t.tuneInUse, "on") : ""}</div>`;
-        }).join("")
-        : `<div class="item muted">${esc(t.noTunes)}</div>`;
-      // The Tunes come with the account's poll; a Tune just bought is read at once on request
-      const busy = !!this._tunesBusy;
-      let html = (this._tunesError ? this._errHtml(this._tunesError) : "") + this._section(t.tunesTitle, rows, { cls: "list", help: t.tunesHelp,
-        actions: this._btn("tunesrefresh", busy ? t.tunesReading : t.tunesRefresh, "refresh", { disabled: busy }) });
-      // A voucher counts for an account
-      const entries = this._loadedEntries();
-      for (const e of entries) {
-        const v = this._voucher[e.entry_id] || {};
-        let body = this._formSlot(`voucher:${e.entry_id}`, [{ name: "code", label: t.voucherCode, required: true, selector: { text: {} } }],
-          { code: v.code || "" }, (d) => { this._voucher[e.entry_id] = { ...(this._voucher[e.entry_id] || {}), code: d.code || "" }; }, { enter: `voucher:${e.entry_id}` });
-        if (v.done != null) body += `<ha-alert alert-type="success">${esc(v.done ? fill(t.voucherDone, { n: this._fmt(v.done) }) : t.voucherNone)}</ha-alert>`;
-        html += this._section(entries.length > 1 ? `${t.prefVoucher} · ${e.title}` : t.prefVoucher, body,
-          { help: t.voucherHint, actions: this._btn(`voucher:${e.entry_id}`, t.voucherRedeem, "check", { look: "filled", disabled: !!v.busy }) });
-      }
-      // Ready-made content from a code goes onto a creative figure
-      const creative = lib.tonies.filter((f) => f.kind === "creative");
-      if (creative.length) {
-        const c = this._code;
-        const tonie = creative.some((f) => f.id === c.tonie) ? c.tonie : creative[0].id;
-        const form = this._formSlot("code", [
-          { name: "tonie", label: t.codeFigure, required: true, selector: { select: { mode: "dropdown", options: creative.map((f) => ({ value: f.id, label: f.name })) } } },
-          { name: "token", label: t.codePlaceholder, required: true, selector: { text: {} } },
-        ], { tonie, token: c.token }, (d) => { this._code = { ...this._code, tonie: d.tonie, token: d.token || "" }; });
-        html += this._section(t.fromCode, form, { help: t.codeHint, actions: this._btn("codeadd", t.add, "check", { look: "filled", disabled: c.busy }) });
-      }
-      return html;
-    }
-
-    // The bought Tunes read from the cloud now, not at the next poll
-    async _refreshTunes() {
-      if (!this._hass || this._tunesBusy || !this._library) return;
-      this._tunesBusy = true;
-      this._tunesError = null;
-      this._render();
-      try {
-        this._library.tunes = (await this._hass.callWS({ type: "storybox_plus/tunes/refresh" })).tunes;
-      } catch (err) {
-        this._tunesError = this._error(err);
-      }
-      this._tunesBusy = false;
-      this._render();
-    }
-
-    async _redeemVoucher(entryId) {
-      const v = (this._voucher[entryId] ||= {});
-      const code = String(v.code || "").trim();
-      if (!code || v.busy || !this._hass) return;
-      v.busy = true;
-      v.done = null;
+    // Everything read from the cloud now, not at the next poll: figures, discs and Tunes;
+    // then the page reads the library and the boxes anew
+    async _refreshAll() {
+      if (!this._hass || this._refreshBusy) return;
+      this._refreshBusy = true;
       this._note = null;
       this._render();
       try {
-        const answer = await this._hass.callWS({ type: "storybox_plus/voucher/redeem", entry_id: entryId, code });
-        v.done = answer.count;
-        v.code = "";
-        if (this._library) this._library.tunes = answer.tunes;
+        await this._hass.callWS({ type: "storybox_plus/refresh" });
+        await Promise.all([this._loadLibrary(), this._loadOverview()]);
       } catch (err) {
         this._note = this._error(err);
       }
-      v.busy = false;
+      this._refreshBusy = false;
       this._render();
     }
 
-    async _redeemCode() {
+    async _redeemCode(tonie) {
       const c = this._code;
-      const creative = (this._library?.tonies || []).filter((f) => f.kind === "creative");
-      const tonie = creative.some((f) => f.id === c.tonie) ? c.tonie : creative[0]?.id;
-      const token = String(c.token || "").trim();
+      const token = c.tonie === tonie ? String(c.token || "").trim() : "";
       if (!tonie || !token || c.busy || !this._hass) return;
       this._code = { ...c, tonie, busy: true };
       this._note = null;

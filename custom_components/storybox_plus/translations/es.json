@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "La figura que está sobre la caja no tiene capítulos favoritos."
     },
-    "tune_plays": {
-      "message": "Hay un Tune sobre la figura; la caja reproduce el Tune, y sus capítulos no admiten estrellas."
-    },
     "figure_unknown": {
       "message": "Ninguna figura se llama \"{figure}\". Usa el nombre como lo muestra la página de Storybox Plus, o el ID de la figura."
     },

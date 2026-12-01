@@ -42,12 +42,13 @@ from .cloud import (
     BedtimeSchedule,
     CloudError,
     Member,
+    Playback,
     Tonie,
     TonieKind,
     Tune,
 )
 from .cloud.models import SETTING_FIELDS
-from .const import AUDIO_TYPES, BUILD_FILE, DOMAIN, TESTED_BACKEND_RELEASE
+from .const import AUDIO_TYPES, BUILD_FILE, DOMAIN, TESTED_BACKEND_RELEASE, TUNE_PREFIX
 from .coordinator import (
     BoxError,
     BoxState,
@@ -125,7 +126,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_set_favourites)
     async_register_command(hass, websocket_star)
     async_register_command(hass, websocket_favourite_figure)
-    async_register_command(hass, websocket_tunes_refresh)
+    async_register_command(hass, websocket_refresh)
     async_register_command(hass, websocket_box_favourites)
     async_register_command(hass, websocket_cloud_check)
     async_register_command(hass, websocket_update_figure)
@@ -142,7 +143,6 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_log_set)
     async_register_command(hass, websocket_rename_household)
     async_register_command(hass, websocket_box_command)
-    async_register_command(hass, websocket_redeem_voucher)
     async_register_command(hass, websocket_redeem_token)
     async_register_command(hass, websocket_save_schedule)
     async_register_command(hass, websocket_delete_schedule)
@@ -165,6 +165,16 @@ def _entry_for_tonie(hass: HomeAssistant, tonie_id: str) -> StoryboxConfigEntry 
     """Return the account that owns the figure."""
     return next(
         (e for e in _loaded_entries(hass) if tonie_id in e.runtime_data.coordinator.data.tonies),
+        None,
+    )
+
+
+def _entry_for_content(hass: HomeAssistant, content_id: str) -> StoryboxConfigEntry | None:
+    """Return the account of a figure, or of a Tune by what its stars are kept under."""
+    if not content_id.startswith(TUNE_PREFIX):
+        return _entry_for_tonie(hass, content_id)
+    return next(
+        (e for e in _loaded_entries(hass) if e.runtime_data.coordinator.content(content_id)),
         None,
     )
 
@@ -224,6 +234,32 @@ def _tune_dict(tune: Tune, coordinator: StoryboxCoordinator) -> dict[str, Any]:
         "remaining": tune.remaining,
         "assigned": list(tune.assigned),
         "suitable": coordinator.tune_fits(tune),
+        # What it stands as among the figures (see _tune_figure)
+        "key": TUNE_PREFIX + tune.id,
+    }
+
+
+def _tune_figure(tune: Tune, coordinator: StoryboxCoordinator) -> dict[str, Any]:
+    """A Tune among the figures of the library, as a bought figure of its own kind."""
+    played = coordinator.tune_as_tonie(tune)
+    favourites = coordinator.favourites
+    return {
+        **_tonie_dict(
+            played,
+            # The box the figure it lies on stands on
+            next(filter(None, (_on_box(coordinator.data, c) for c in tune.assigned)), None),
+            favourites.describe(played),
+            coordinator.volumes.get(played.id),
+            favourites.figure(played.id),
+        ),
+        "kind": "tune",
+        "household_id": None,
+        "tune_id": tune.id,
+        "remaining": tune.remaining,
+        "assigned": list(tune.assigned),
+        "suitable": coordinator.tune_fits(tune),
+        "shuffle_on_swap": False,
+        **_figure_limits(coordinator, played.id),
     }
 
 
@@ -311,54 +347,56 @@ def _box_favourites(
     }
 
 
+def _playback_dict(
+    coordinator: StoryboxCoordinator,
+    box_state: BoxState,
+    tonie_id: str,
+    play: Playback | None,
+) -> dict[str, Any]:
+    """What plays on a box: the figure, and the Tune on it whose chapters play then."""
+    tonie = coordinator.tonie(tonie_id)
+    played = coordinator.content(tonie_id)
+    tune = coordinator.tune_on(tonie_id)
+    chapter = play.chapter if play else None
+    chapters = played.chapters if played else ()
+    return {
+        "tonie_id": tonie_id,
+        "tonie_name": tonie.name if tonie else None,
+        # The Tune that lies on the figure, and what its stars are kept under
+        "tune_title": tune.title if tune else None,
+        "content_id": played.id if played else tonie_id,
+        "image_url": tonie.image_url if tonie else None,
+        "chapter": chapter,
+        "chapter_title": (
+            chapters[chapter].title
+            if chapter is not None and 0 <= chapter < len(chapters)
+            else None
+        ),
+        "chapters": len(chapters) if played else None,
+        # For the page's chapter list: every chapter by name and length, and its star
+        "chapter_list": _chapter_list(played, coordinator.playing_stars(tonie)),
+        "favourites": _box_favourites(coordinator, box_state, tonie),
+        # What plays (the figure or its Tune) as a favourite as a whole
+        "favourite_figure": coordinator.favourite_figure(played.id) if played else None,
+        "playing": play.playing if play else False,
+        "paused": play.paused if play else None,
+        "ended": play.ended if play else None,
+        "position": play.position if play else None,
+        "duration": play.duration if play else None,
+        "received_at": play.received_at.isoformat() if play else None,
+    }
+
+
 def _box_dict(
     entry: StoryboxConfigEntry, coordinator: StoryboxCoordinator, box_state: BoxState
 ) -> dict[str, Any]:
     box = box_state.box
     playback: dict[str, Any] | None = None
-    if box_state.playback is not None and box_state.playback.tonie_id is not None:
-        play = box_state.playback
-        tonie = coordinator.tonie(play.tonie_id)
-        chapter_title = None
-        if tonie and play.chapter is not None and 0 <= play.chapter < len(tonie.chapters):
-            chapter_title = tonie.chapters[play.chapter].title
-        playback = {
-            "tonie_id": play.tonie_id,
-            "tonie_name": tonie.name if tonie else None,
-            "image_url": tonie.image_url if tonie else None,
-            "chapter": play.chapter,
-            "chapter_title": chapter_title,
-            "chapters": len(tonie.chapters) if tonie else None,
-            # For the page's chapter list: every chapter by name and length, and its star
-            "chapter_list": _chapter_list(tonie, coordinator.playing_stars(tonie)),
-            "favourites": _box_favourites(coordinator, box_state, tonie),
-            "favourite_figure": coordinator.stars(tonie.id).figure(tonie.id) if tonie else None,
-            "playing": play.playing,
-            "paused": play.paused,
-            "ended": play.ended,
-            "position": play.position,
-            "duration": play.duration,
-            "received_at": play.received_at.isoformat(),
-        }
-    elif box.placed_tonie_id is not None and box_state.playback is None:
-        tonie = coordinator.tonie(box.placed_tonie_id)
-        playback = {
-            "tonie_id": box.placed_tonie_id,
-            "tonie_name": tonie.name if tonie else None,
-            "image_url": tonie.image_url if tonie else None,
-            "chapter": None,
-            "chapter_title": None,
-            "chapters": len(tonie.chapters) if tonie else None,
-            "chapter_list": _chapter_list(tonie, coordinator.playing_stars(tonie)),
-            "favourites": _box_favourites(coordinator, box_state, tonie),
-            "favourite_figure": coordinator.stars(tonie.id).figure(tonie.id) if tonie else None,
-            "playing": False,
-            "paused": None,
-            "ended": None,
-            "position": None,
-            "duration": None,
-            "received_at": None,
-        }
+    play = box_state.playback
+    if play is not None and play.tonie_id is not None:
+        playback = _playback_dict(coordinator, box_state, play.tonie_id, play)
+    elif box.placed_tonie_id is not None and play is None:
+        playback = _playback_dict(coordinator, box_state, box.placed_tonie_id, None)
     household = coordinator.data.households.get(box.household_id)
     return {
         "id": box.id,
@@ -563,7 +601,9 @@ def _member_dict(member: Member) -> dict[str, Any]:
 
 def _lists_of(entry: StoryboxConfigEntry) -> list[dict[str, Any]]:
     """The lists of an account with the figures it has; one that left shows no more."""
-    return entry.runtime_data.lists.describe(entry.runtime_data.coordinator.data.tonies.keys())
+    coordinator = entry.runtime_data.coordinator
+    known = {*coordinator.data.tonies, *(t.id for t in coordinator.tune_contents())}
+    return entry.runtime_data.lists.describe(known)
 
 
 def _entry_extras(entry: StoryboxConfigEntry) -> dict[str, Any]:
@@ -649,6 +689,7 @@ async def websocket_library(
     tonies: list[dict[str, Any]] = []
     owned: list[Tonie] = []
     tunes: list[dict[str, Any]] = []
+    seen_tunes: set[str] = set()
     for entry in _loaded_entries(hass):
         data = entry.runtime_data.coordinator.data
         owned.extend(t for t in data.tonies.values() if tonie_owner(hass, t.id) is entry)
@@ -677,7 +718,12 @@ async def websocket_library(
             # A figure of a household shared by two accounts shows once
             if tonie_owner(hass, t.id) is entry
         )
-        tunes.extend(_tune_dict(t, coordinator) for t in coordinator.tunes or ())
+        # A Tune two accounts of one household both see shows once, under the first
+        new_tunes = [t for t in coordinator.tunes or () if t.id not in seen_tunes]
+        seen_tunes.update(t.id for t in new_tunes)
+        tunes.extend(_tune_dict(t, coordinator) for t in new_tunes)
+        # The bought Tunes stand among the figures, a kind of their own
+        tonies.extend(_tune_figure(t, coordinator) for t in new_tunes)
     tonies.sort(key=lambda t: str(t["name"]).lower())
     items, found = await asyncio.gather(_collection(hass), fetcher.async_find(hass))
     connection.send_result(
@@ -686,7 +732,16 @@ async def websocket_library(
             "households": households,
             "tonies": tonies,
             # The genres, ages and languages the figures carry, as the suggestion offers them
-            "choices": choices(owned),
+            "choices": choices(
+                [
+                    *owned,
+                    *(
+                        t
+                        for e in _loaded_entries(hass)
+                        for t in e.runtime_data.coordinator.tune_contents()
+                    ),
+                ]
+            ),
             "tunes": tunes,
             "collection": items,
             # Who may upload into the library from other devices
@@ -1092,13 +1147,21 @@ async def websocket_add_link(
 async def websocket_set_favourites(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Keep the favourite chapters of a figure (from 0) and the mode they play by."""
-    entry = _entry_for_tonie(hass, msg["tonie_id"])
-    if entry is None:
+    """Keep the favourite chapters of a figure or a Tune (from 0) and the mode they play by."""
+    entry = _entry_for_content(hass, msg["tonie_id"])
+    tonie_id = msg["tonie_id"]
+    # A Tune by its key; a figure always as itself, also while a Tune lies on it
+    tonie = (
+        None
+        if entry is None
+        else entry.runtime_data.coordinator.content(tonie_id)
+        if tonie_id.startswith(TUNE_PREFIX)
+        else entry.runtime_data.coordinator.data.tonies.get(tonie_id)
+    )
+    if entry is None or tonie is None:
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
     coordinator = entry.runtime_data.coordinator
-    tonie = coordinator.data.tonies[msg["tonie_id"]]
     known = tonie.chapters or tonie.kind is TonieKind.CREATIVE
     chapters: list[int] | None = msg.get("chapters")
     if known and any(c >= len(tonie.chapters) for c in chapters or ()):
@@ -1127,8 +1190,11 @@ async def websocket_set_favourites(
 async def websocket_star(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Mark one chapter of a figure (from 0) as a favourite, or take its star off."""
-    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    """Mark one chapter of a figure or a Tune (from 0) as a favourite, or take its star off.
+
+    A figure that carries a Tune stars the Tune's chapter.
+    """
+    entry = _entry_for_content(hass, msg["tonie_id"])
     if entry is None:
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
@@ -1138,8 +1204,12 @@ async def websocket_star(
     except ChapterError as err:
         connection.send_error(msg["id"], err.code, _chapter_message(err))
         return
-    tonie = coordinator.data.tonies[msg["tonie_id"]]
-    connection.send_result(msg["id"], {"favourites": coordinator.stars(tonie.id).describe(tonie)})
+    played = coordinator.content(msg["tonie_id"])
+    assert played is not None
+    connection.send_result(
+        msg["id"],
+        {"content_id": played.id, "favourites": coordinator.stars(played.id).describe(played)},
+    )
 
 
 _BOX_MESSAGES = {
@@ -1156,7 +1226,6 @@ _BOX_MESSAGES = {
     "unknown_chapter": "The figure has no such chapter",
     "invalid_command": "The command needs a value",
     "other_figure": "Another figure is on the box now",
-    "tune_plays": "A Tune lies on the figure; the box plays the Tune",
     "limited_blocked": "This figure may not be played",
     "limited_figure": "The listening time for this figure is over",
     "limited_box": "The listening time on this box is over",
@@ -1510,8 +1579,8 @@ async def websocket_delete_schedule(
 async def websocket_figure_volume(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Keep the volume level of a figure (None: the box's own volume)."""
-    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    """Keep the volume level of a figure or a Tune (None: the box's own volume)."""
+    entry = _entry_for_content(hass, msg["tonie_id"])
     if entry is None:
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
@@ -1536,11 +1605,16 @@ def websocket_figure_listening(
 ) -> None:
     """Return the listening time of one figure: sums, boxes, chapters, first and last played."""
     tonie_id = msg["tonie_id"]
-    owner = _entry_for_tonie(hass, tonie_id)
+    owner = _entry_for_content(hass, tonie_id)
     if owner is None:
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
-    tonie = owner.runtime_data.coordinator.data.tonies[tonie_id]
+    # A Tune by what its listening is counted under; a figure by its own chapters
+    tonie = (
+        owner.runtime_data.coordinator.content(tonie_id)
+        if tonie_id.startswith(TUNE_PREFIX)
+        else owner.runtime_data.coordinator.data.tonies[tonie_id]
+    )
     per_day: dict[str, int] = {}
     per_box: dict[str, int] = {}
     chapters: dict[int, int] = {}
@@ -1644,8 +1718,8 @@ def websocket_figure_listening(
 async def websocket_figure_limits(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Block a figure or let it play, and set or take away its listening limit."""
-    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    """Block a figure or a Tune or let it play, and set or take away its listening limit."""
+    entry = _entry_for_content(hass, msg["tonie_id"])
     if entry is None:
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
@@ -1750,40 +1824,6 @@ async def websocket_figure_tune(
             {
                 "tunes": [_tune_dict(t, coordinator) for t in coordinator.tunes or ()],
                 "figure": _figure_answer(coordinator, tonie) if tonie else None,
-            },
-        )
-
-
-@require_admin
-@websocket_command(
-    {
-        probatio.Required("type"): f"{DOMAIN}/voucher/redeem",
-        probatio.Required("entry_id"): str,
-        probatio.Required("code"): probatio.All(
-            str, probatio.Strip, probatio.Length(min=1, max=100)
-        ),
-    }
-)
-@async_response
-async def websocket_redeem_voucher(
-    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
-) -> None:
-    """Redeem a Tunes voucher for an account; answers with how many Tunes it brought."""
-    entry = next((e for e in _loaded_entries(hass) if e.entry_id == msg["entry_id"]), None)
-    if entry is None:
-        connection.send_error(msg["id"], "unknown_entry", "The account is not loaded")
-        return
-    coordinator = entry.runtime_data.coordinator
-    try:
-        count = await coordinator.async_redeem_voucher(msg["code"])
-    except CloudError as err:
-        connection.send_error(msg["id"], "cloud_error", str(err))
-    else:
-        connection.send_result(
-            msg["id"],
-            {
-                "count": count,
-                "tunes": [_tune_dict(t, coordinator) for t in coordinator.tunes or ()],
             },
         )
 
@@ -2151,6 +2191,13 @@ async def websocket_refresh_figure(
 UNHEARD_SECONDS = 60
 
 
+def _kind_of(names: dict[str, Any], tonie_id: str) -> str | None:
+    """The kind of a figure in the statistics; a Tune is one of its own."""
+    if tonie_id.startswith(TUNE_PREFIX):
+        return "tune"
+    return names[tonie_id].kind.value if tonie_id in names else None
+
+
 def _chapter_title(tonie: Tonie | None, index: int) -> str | None:
     if tonie is None or not 0 <= index < len(tonie.chapters):
         return None
@@ -2187,6 +2234,8 @@ def websocket_analytics(
         runtime = entry.runtime_data
         data = runtime.coordinator.data
         names.update({t.id: t for t in data.tonies.values()})
+        # The Tunes as well: their listening is counted under them (see content)
+        names.update({t.id: t for t in runtime.coordinator.tune_contents()})
         box_names.update({b.box.id: b.box.name for b in data.boxes.values()})
         if runtime.analytics is None:
             continue
@@ -2240,7 +2289,7 @@ def websocket_analytics(
     starred: set[tuple[str, int]] = set()
     for entry in _loaded_entries(hass):
         coordinator = entry.runtime_data.coordinator
-        for tonie in coordinator.data.tonies.values():
+        for tonie in [*coordinator.data.tonies.values(), *coordinator.tune_contents()]:
             # The stars of a figure are kept by one account, also where several have it
             stars = coordinator.stars(tonie.id).indexes(tonie)
             starred.update((tonie.id, index) for index in stars)
@@ -2324,7 +2373,7 @@ def websocket_analytics(
                     "tonie_id": tonie_id,
                     "name": names[tonie_id].name if tonie_id in names else None,
                     "image_url": names[tonie_id].image_url if tonie_id in names else None,
-                    "kind": names[tonie_id].kind.value if tonie_id in names else None,
+                    "kind": _kind_of(names, tonie_id),
                     "seconds": seconds,
                 }
                 for tonie_id, seconds in top
@@ -2334,7 +2383,7 @@ def websocket_analytics(
                     "tonie_id": tonie_id,
                     "name": names[tonie_id].name if tonie_id in names else None,
                     "image_url": names[tonie_id].image_url if tonie_id in names else None,
-                    "kind": names[tonie_id].kind.value if tonie_id in names else None,
+                    "kind": _kind_of(names, tonie_id),
                     "times": times,
                 }
                 for tonie_id, times in top_placed
@@ -2421,10 +2470,10 @@ def _entry_for_list(hass: HomeAssistant, list_id: str) -> StoryboxConfigEntry:
 
 def _figure_of(hass: HomeAssistant, entry: StoryboxConfigEntry | None, tonie_id: str) -> None:
     """Refuse a figure that is not one of the account's (of any account, of another one)."""
-    if entry is not None and tonie_id in entry.runtime_data.coordinator.data.tonies:
+    if entry is not None and entry.runtime_data.coordinator.content(tonie_id) is not None:
         return
     raise ListError(
-        "unknown_figure" if _entry_for_tonie(hass, tonie_id) is None else "other_account"
+        "unknown_figure" if _entry_for_content(hass, tonie_id) is None else "other_account"
     )
 
 
@@ -2448,7 +2497,7 @@ async def websocket_list_create(hass: HomeAssistant, msg: dict[str, Any]) -> Sto
     if "entry_id" in msg:
         entry = next((e for e in entries if e.entry_id == msg["entry_id"]), None)
     elif tonie_id is not None:
-        entry = _entry_for_tonie(hass, tonie_id)
+        entry = _entry_for_content(hass, tonie_id)
     else:
         entry = entries[0] if len(entries) == 1 else None
     if tonie_id is not None:
@@ -2524,8 +2573,8 @@ async def websocket_list_assign(hass: HomeAssistant, msg: dict[str, Any]) -> Sto
 async def websocket_favourite_figure(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Mark a whole figure of an account as a favourite, or take the mark off."""
-    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    """Mark a whole figure (or Tune) of an account as a favourite, or take the mark off."""
+    entry = _entry_for_content(hass, msg["tonie_id"])
     if entry is None:
         connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
         return
@@ -2538,24 +2587,18 @@ async def websocket_favourite_figure(
 
 
 @require_admin
-@websocket_command({probatio.Required("type"): f"{DOMAIN}/tunes/refresh"})
+@websocket_command({probatio.Required("type"): f"{DOMAIN}/refresh"})
 @async_response
-async def websocket_tunes_refresh(
+async def websocket_refresh(
     hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
 ) -> None:
-    """Read the bought Tunes of every account from the cloud now, not at the next poll."""
-    entries = _loaded_entries(hass)
-    read = await asyncio.gather(*(e.runtime_data.coordinator.async_read_tunes() for e in entries))
-    if entries and not any(read):
-        connection.send_error(msg["id"], "cloud_error", "The cloud did not answer with the Tunes")
+    """Read every account from the cloud now, not at the next poll: the figures, discs and Tunes.
+
+    The page reads the library and the overview anew afterwards.
+    """
+    coordinators = [e.runtime_data.coordinator for e in _loaded_entries(hass)]
+    await asyncio.gather(*(c.async_refresh() for c in coordinators))
+    if coordinators and all(c.last_poll_failed for c in coordinators):
+        connection.send_error(msg["id"], "cloud_error", "The cloud did not answer")
         return
-    connection.send_result(
-        msg["id"],
-        {
-            "tunes": [
-                _tune_dict(t, e.runtime_data.coordinator)
-                for e in entries
-                for t in e.runtime_data.coordinator.tunes or ()
-            ]
-        },
-    )
+    connection.send_result(msg["id"], {"accounts": len(coordinators)})

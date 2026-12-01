@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "O Tonie que está na caixa não tem capítulos favoritos."
     },
-    "tune_plays": {
-      "message": "Há um Tune sobre o Tonie; a caixa toca o Tune, e os capítulos dele não recebem estrela."
-    },
     "figure_unknown": {
       "message": "Nenhum Tonie se chama \"{figure}\". Use o nome como a página do Storybox Plus o mostra, ou o ID do Tonie."
     },

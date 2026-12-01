@@ -173,17 +173,26 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         return self.coordinator.tonie(box_state.tonie_id) if box_state else None
 
     @property
+    def _played(self) -> Tonie | None:
+        """What the box plays of the figure: the figure, or the Tune that lies on it."""
+        box_state = self.box_state
+        return self.coordinator.content(box_state.tonie_id) if box_state else None
+
+    @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return what a dashboard shows beside the player: the chapters and the favourite."""
         tonie = self._tonie
+        played = self._played
+        tune = self.coordinator.tune_on(tonie.id) if tonie else None
         playback = self._playback
         favourite: bool | None = None
-        # None while a Tune lies on the figure: the box plays the Tune then
         stars = self.coordinator.playing_stars(tonie)
         if stars is not None and playback is not None and playback.chapter is not None:
             favourite = playback.chapter in stars
         return {
-            "chapters": len(tonie.chapters) if tonie else None,
+            "chapters": len(played.chapters) if played else None,
+            # The Tune that lies on the figure: its chapters play; None without one
+            "tune": tune.title if tune else None,
             # Whether the chapter that plays is a favourite; None while no chapter is known
             "favourite": favourite,
             # The figure on the box: its ID, as the media IDs of its chapters carry it
@@ -192,7 +201,12 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             # The names of the user's lists the figure is in; None without a figure of the account
             "lists": self.coordinator.figure_lists(tonie.id) if tonie else None,
             # Whether the figure is a favourite as a whole; None without a figure of the account
-            "favourite_tonie": self.coordinator.favourite_figure(tonie.id) if tonie else None,
+            # Of what plays: the Tune while one lies on the figure, as the page's star
+            "favourite_tonie": (
+                self.coordinator.favourite_figure(self.coordinator.played_id(tonie.id))
+                if tonie
+                else None
+            ),
             # The button "keep awake" (mode, on, active); None while the box's settings have none
             "keep_awake": self.coordinator.keep_awake(self._box_id),
             # Why the figure is paused whenever it plays (blocked, figure, box), and from
@@ -205,9 +219,9 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
                         "seconds": c.seconds,
                         "favourite": None if stars is None else i in stars,
                     }
-                    for i, c in enumerate(tonie.chapters)
+                    for i, c in enumerate(played.chapters)
                 ]
-                if tonie
+                if played
                 else None
             ),
         }
@@ -247,21 +261,25 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         """Return the chapter that plays, or the figure if its chapters are unknown."""
         playback = self._playback
         tonie = self._tonie
-        if tonie is None:
+        played = self._played
+        if tonie is None or played is None:
             return None
         if (
             playback
             and playback.chapter is not None
-            and 0 <= playback.chapter < len(tonie.chapters)
+            and 0 <= playback.chapter < len(played.chapters)
         ):
-            return tonie.chapters[playback.chapter].title or tonie.name
+            return played.chapters[playback.chapter].title or tonie.name
         return tonie.name
 
     @property
     def media_album_name(self) -> str | None:
-        """Return the figure."""
+        """Return the figure, and the Tune that lies on it: "figure · Tune"."""
         tonie = self._tonie
-        return tonie.name if tonie else None
+        if tonie is None:
+            return None
+        tune = self.coordinator.tune_on(tonie.id)
+        return f"{tonie.name} · {tune.title}" if tune else tonie.name
 
     @property
     def media_artist(self) -> str | None:
@@ -441,9 +459,10 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         media_content_type: MediaType | str | None = None,
         media_content_id: str | None = None,
     ) -> BrowseMedia:
-        """List the chapters of the figure on the box; each can be played from its start."""
+        """List the chapters of the figure on the box (of its Tune); each plays from its start."""
         tonie = self._tonie
-        if tonie is None:
+        played = self._played
+        if tonie is None or played is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="nothing_plays")
         return BrowseMedia(
             media_class=MediaClass.ALBUM,
@@ -463,7 +482,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
                     can_play=True,
                     can_expand=False,
                 )
-                for index, chapter in enumerate(tonie.chapters)
+                for index, chapter in enumerate(played.chapters)
             ],
         )
 
@@ -486,7 +505,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         if box_state is None or box_state.tonie_id is None or box_state.tonie_id != figure:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="other_figure")
         chapter = int(index)
-        tonie = self.coordinator.tonie(figure)
+        tonie = self.coordinator.content(figure)
         if tonie is not None and tonie.chapters and chapter >= len(tonie.chapters):
             raise ServiceValidationError(
                 translation_domain=DOMAIN, translation_key="unknown_chapter"
@@ -519,8 +538,6 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         playback = self._playback
         if tonie is None:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="nothing_plays")
-        if self.coordinator.tune_on(tonie.id) is not None:
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="tune_plays")
         index = chapter - 1 if chapter is not None else playback.chapter if playback else None
         try:
             if index is None:
@@ -540,8 +557,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
                 translation_domain=DOMAIN,
                 translation_key=(
                     err.code
-                    if err.code in ("no_favourites", "tune_plays")
-                    or err.code.startswith("limited_")
+                    if err.code == "no_favourites" or err.code.startswith("limited_")
                     else "nothing_plays"
                 ),
             ) from err

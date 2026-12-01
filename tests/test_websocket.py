@@ -45,6 +45,7 @@ from .conftest import (
     counting_off,
     entry_for,
     tb2_box,
+    tune,
 )
 
 OTHER_MAC = "0A1B2C3D4E5F"
@@ -164,6 +165,8 @@ async def test_overview(
         ],
         "favourites": {"chapters": [], "mode": None, "paused_mode": None, "suspended": False},
         "favourite_figure": False,
+        "tune_title": None,
+        "content_id": TONIE_ID,
         "playing": True,
         "paused": False,
         "ended": False,
@@ -210,6 +213,8 @@ async def test_overview_before_any_push(
         ],
         "favourites": {"chapters": [], "mode": None, "paused_mode": None, "suspended": False},
         "favourite_figure": False,
+        "tune_title": None,
+        "content_id": TONIE_ID,
         "playing": False,
         "paused": None,
         "ended": None,
@@ -1260,11 +1265,15 @@ async def test_shared_household_shows_and_counts_once(
             households=[{"id": HOUSEHOLD_ID, "name": HOUSEHOLD_NAME}],
             boxes={HOUSEHOLD_ID: [tb2_box()]},
             content_tonies=[content_tonie()],
+            tunes=[tune()],
         )
     )
     second.add_to_hass(hass)
     assert await hass.config_entries.async_setup(second.entry_id)
     await hass.async_block_till_done()
+    # Both accounts see the same bought Tune
+    cloud.main.tunes = [tune()]
+    assert await setup_entry.runtime_data.coordinator.async_read_tunes()
 
     first, latest = push.instances
     first.connect()
@@ -1283,6 +1292,8 @@ async def test_shared_household_shows_and_counts_once(
     library = await _ask(client, {"type": f"{DOMAIN}/library"})
     assert [h["entry_id"] for h in library["result"]["households"]] == [setup_entry.entry_id]
     assert [t["id"] for t in library["result"]["tonies"]].count(TONIE_ID) == 1
+    assert [t["id"] for t in library["result"]["tonies"]].count("tune:my-tune-1") == 1
+    assert len(library["result"]["tunes"]) == 1
     analytics = await _ask(client, {"type": f"{DOMAIN}/analytics", "limit": 5})
     assert analytics["result"]["total_seconds"] == 100
 

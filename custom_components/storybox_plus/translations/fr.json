@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "La figurine sur la boîte n'a pas de chapitres favoris."
     },
-    "tune_plays": {
-      "message": "Un Tune est posé sur la figurine ; la boîte lit le Tune, dont les chapitres ne reçoivent pas d'étoile."
-    },
     "figure_unknown": {
       "message": "Aucune figurine ne s'appelle « {figure} ». Utilisez le nom tel que la page Storybox Plus l'affiche, ou l'ID de la figurine."
     },

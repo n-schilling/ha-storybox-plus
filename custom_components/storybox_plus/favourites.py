@@ -164,6 +164,8 @@ class Run:
     """What a box plays of the figure on it."""
 
     figure: str
+    # What the figure plays: itself, or the Tune that lies on it; None while not known
+    content: str | None = None
     # None: the figure is not steered (off, no favourites)
     plan: Plan | None = None
     order: tuple[int, ...] = ()
@@ -349,12 +351,15 @@ class FavouriteChapters:
             self._tonies[tonie_id] = favourites
         await self.async_save()
 
-    def keep(self, box_ids: set[str], tonie_ids: set[str], now: float) -> None:
+    def keep(
+        self, box_ids: set[str], tonie_ids: set[str], now: float, unknown: str | None = None
+    ) -> None:
         """Forget what belongs to boxes and figures that left the account, after a while.
 
         One answer of the cloud that lacks a box or a figure proves nothing:
         what a box played goes once the box was missing from a few polls in
-        a row, the stars of a figure a month after it was last seen.
+        a row, the stars of a figure a month after it was last seen. Keys that
+        start with `unknown` are left alone: what they belong to is not known yet.
         """
         changed = False
         for box_id in list(self._runs):
@@ -367,7 +372,7 @@ class FavouriteChapters:
                 del self._missing[box_id]
                 changed = True
         for tonie_id in {*self._tonies, *self._figures, *self._firsts, *self._gone}:
-            if tonie_id in tonie_ids:
+            if tonie_id in tonie_ids or (unknown and tonie_id.startswith(unknown)):
                 changed = self._gone.pop(tonie_id, None) is not None or changed
             elif tonie_id not in self._gone:
                 self._gone[tonie_id] = now
@@ -507,10 +512,12 @@ class FavouriteChapters:
         box_id: str,
         playback: Playback | None,
         plan_for: Callable[[str], Plan | None],
+        content_for: Callable[[str], str] | None = None,
     ) -> Action | None:
         """Take a playback report of a box and return what to send, if anything.
 
-        ``plan_for`` tells how a figure is steered now. Only a report that
+        ``plan_for`` tells how a figure is steered now, ``content_for`` what it
+        plays (itself, or a Tune that lies on it). Only a report that
         plays, or the one that tells the figure ended, is acted on, and every
         chapter once: the reports that follow while the same chapter plays
         change nothing.
@@ -531,7 +538,8 @@ class FavouriteChapters:
             return None
         known = self._runs.get(box_id)
         before = _run_data(known) if known is not None else None
-        run = self._run(box_id, playback, plan_for(playback.tonie_id))
+        content = content_for(playback.tonie_id) if content_for else playback.tonie_id
+        run = self._run(box_id, playback, plan_for(playback.tonie_id), content)
         action = self._decide(run, playback)
         if action is not None:
             _LOGGER.debug("Chapter %s of a figure on a box: %s", playback.chapter + 1, action)
@@ -569,8 +577,12 @@ class FavouriteChapters:
         if run is not None and run.figure == tonie_id and run.left is None:
             self._apply(run, plan)
 
-    def _run(self, box_id: str, playback: Playback, plan: Plan | None) -> Run:
-        """Return what the box plays of the figure reported, begun anew if it was placed."""
+    def _run(self, box_id: str, playback: Playback, plan: Plan | None, content: str) -> Run:
+        """Return what the box plays of the figure reported, begun anew if it was placed.
+
+        Also anew when other content plays on the figure (a Tune laid on or taken
+        off): the chapters of the run belong to what played before.
+        """
         figure = playback.tonie_id
         assert figure is not None
         run = self._runs.get(box_id)
@@ -578,6 +590,9 @@ class FavouriteChapters:
         if run is None:
             # Nothing is known of the box (first use, a store that was lost): the figure
             # counts as playing, not as placed just now, so nothing jumps in mid-play
+            run = self._runs[box_id] = Run(figure, started=True)
+        elif run.figure == figure and run.content is not None and run.content != content:
+            # Other content on the same figure: it plays from where the box is, steered anew
             run = self._runs[box_id] = Run(figure, started=True)
         elif run.figure != figure or (run.left is not None and now - run.left >= SHORT_BREAK):
             # Placed; a chapter Home Assistant chose for the figure meanwhile stays chosen
@@ -589,6 +604,7 @@ class FavouriteChapters:
             run.paused = None
             run.started = False
         run.left = None
+        run.content = content
         self._apply(run, plan)
         return run
 
@@ -740,6 +756,7 @@ def _run_data(run: Run) -> dict[str, Any]:
     """What is kept of a run."""
     return {
         "figure": run.figure,
+        "content": run.content,
         "first": run.order[0] if run.order else None,
         "started": run.started,
         "base": run.base,
@@ -763,6 +780,7 @@ def _run_from(item: Any) -> Run | None:
     left = item.get("left")
     return Run(
         item["figure"],
+        content=item["content"] if isinstance(item.get("content"), str) else None,
         order=() if first is None else (first,),
         started=item.get("started") is True,
         base=number("base"),

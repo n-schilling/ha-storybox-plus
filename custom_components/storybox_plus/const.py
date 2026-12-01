@@ -38,6 +38,11 @@ EVENT_FIGURE_REMOVED = "removed"
 ATTR_TONIE_ID = "tonie_id"
 ATTR_LISTS = "lists"
 ATTR_FAVOURITE_TONIE = "favourite_tonie"
+# The Tune that lies on the figure: its name and its key (TUNE_PREFIX and its ID)
+ATTR_TUNE = "tune"
+ATTR_TUNE_ID = "tune_id"
+# What a Tune counts as where figures are meant: its stars and favourites are kept under it
+TUNE_PREFIX = "tune:"
 ATTR_TONIE = "tonie"
 EVENT_NOTICE = "notification"
 ATTR_KIND = "kind"

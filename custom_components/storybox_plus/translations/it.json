@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "Il personaggio sulla box non ha capitoli preferiti."
     },
-    "tune_plays": {
-      "message": "Sul personaggio c'è una Tune: la box riproduce la Tune, e i suoi capitoli non prendono stelle."
-    },
     "figure_unknown": {
       "message": "Nessun personaggio si chiama \"{figure}\". Usa il nome mostrato nella pagina di Storybox Plus, oppure l'ID del personaggio."
     },

@@ -81,7 +81,7 @@ export const TEXTS = {
     show_sleep_timer: "Running sleep timer", show_next_alarm: "Next alarm", show_night_mode: "Night mode of the light ring",
     show_playback: "What plays", show_controls: "Buttons",
     tabBoxes: "Boxes", tabFigures: "Figures", tabListening: "Listening", tabSetup: "Setup",
-    pgBoxes: "Overview", pgFigures: "Figures", pgTunes: "Tunes", pgSummary: "Summary", pgTimes: "Times",
+    pgBoxes: "Overview", pgFigures: "Figures", pgSummary: "Summary", pgTimes: "Times",
     pgSetup: "Overview", pgHousehold: "Household", pgPreferences: "Preferences", pgLog: "Log",
     logLevel: "Log level", logLevelHint: "What the integration writes to its log and to Home Assistant's log. Info logs every change in the cloud, Debug every request and push message as well. The level stays across restarts; debug logging turned on on Home Assistant's integration page wins until it is turned off.",
     logL_debug: "Debug", logL_info: "Info", logL_warning: "Warning", logL_error: "Error",
@@ -136,7 +136,6 @@ export const TEXTS = {
     e_cloud_error: "The Tonie cloud did not answer or refused it.",
     e_invalid_command: "The box needs a value for this.",
     e_no_favourites: "The figure on the box has no favourites.",
-    e_tune_plays: "A Tune lies on the figure; its chapters take no stars.",
     e_other_figure: "Another figure is on the box now.",
     e_unloaded: "Storybox Plus was reloaded meanwhile. Please try again.",
     e_unknown_command: "Storybox Plus is not ready yet. Please try again in a moment.",
@@ -181,7 +180,7 @@ export const TEXTS = {
     kind_all: "All", kind_content: "Tonies", kind_creative: "Creative-Tonies", kind_disc: "Discs",
     kind1_content: "Tonie", figAgeFrom: "from {n} years",
     kind1_creative: "Creative-Tonie", kind1_disc: "Disc",
-    figure1: "1 figure", figuresAll: "{n} figures", figuresOf: "{n} of {m} figures",
+    figure1: "1 Tonie or Tune", figuresAll: "{n} Tonies or Tunes", figuresOf: "{n} of {m} Tonies or Tunes",
     noFigures: "No figure in the household yet.", noMatch: "No figure matches.",
     chapter1: "1 chapter", chaptersN: "{n} chapters", noChapters: "No chapters yet.", chaptersFree: "room for {n} more chapters",
     chaptersHelp: "Edit rearranges, renames and removes chapters; new ones come from the view Add.",
@@ -223,8 +222,8 @@ export const TEXTS = {
     prefFavourites: "Favourites", prefFavMode: "How favourites play",
     prefFavModeHint: "On a Toniebox 2, for every figure with a star that has no setting of its own. Favourites first: placed on the box, a figure starts with its favourites and plays the other chapters after them. Random favourite first: the same, with another favourite at the front each time. Only the favourites: every other chapter is skipped and the box pauses after the last favourite. Only the favourites at bedtime: favourites first by day, only the favourites within a bedtime of the box. The same figure placed again within two minutes plays on where it was.",
     pgFavourites: "Favourites", favListNone: "No favourite yet. Open a figure and mark it or its best chapters, or tap a star in the player.",
-    favFigures: "Favourite Tonies", favFiguresHelp: "Tonies that are a favourite as a whole: marked with the star in the head of their page, or in the player, whose star offers the chapter or the whole Tonie. It steers nothing; the chapters with a star follow below.",
-    favWhat: "Favourite", tunesRefresh: "Refresh from Tonies", tunesReading: "Reading…", favChapterN: "Chapter {n}", favWholeTonie: "Whole Tonie", favNoChapter: "No chapter is playing",
+    favFigures: "Favourite Tonies and Tunes", favFiguresHelp: "Tonies that are a favourite as a whole: marked with the star in the head of their page, or in the player, whose star offers the chapter or the whole Tonie. It steers nothing; the chapters with a star follow below.",
+    favWhat: "Favourite", favWholeTune: "Whole Tune", refreshTonies: "Refresh from Tonies", refreshing: "Reading…", favChapterN: "Chapter {n}", favWholeTonie: "Whole Tonie", favNoChapter: "No chapter is playing",
     favFigOn: "Mark the Tonie as a favourite", favFigOff: "Favourite Tonie: take the mark off", favFigChip: "Favourite",
     favFilter: "Favourites", favFilter_tonies: "Tonies", favFilter_chapters: "Chapters", favFilter_both: "Both", csvFavourite: "Favourite",
     favListHelp: "Every chapter with a star. A chapter of a figure that stands on a Toniebox 2 plays with a tap.",
@@ -236,16 +235,11 @@ export const TEXTS = {
     statUnheard: "Stars hardly heard", statUnheardHelp: "Favourites that were heard for less than a minute over these days, of figures that were listened to. The star takes them off the favourites.",
     statPlays: "about {n}×",
     tune: "Tune", tuneOn: "Tune on it: {t}", tuneRemove: "Take the Tune off", tunePick: "Bought Tune", tuneAssign: "Lay on",
-    tuneLeft: "{n} more times", tuneHintCreative: "The figure's chapters stay; they play again once the Tune is taken off.",
+    tuneLeft: "Can still be laid on: {n}", tuneHintCreative: "The figure's chapters stay; they play again once the Tune is taken off.",
     tuneHint: "The figure plays the Tune instead of its own story until it is taken off.",
-    tunesTitle: "Bought Tunes", tunesHelp: "A Tune is bought content that lies on a fitting figure instead of its own story; lay one on in the figure's view Tune.",
-    noTunes: "No Tune in the account yet.", tuneOnFigure: "on {f}", tuneInUse: "in use",
-    prefVoucher: "Tunes voucher", voucherCode: "Voucher code", voucherRedeem: "Redeem",
-    voucherDone: "Redeemed: {n} Tunes added.", voucherNone: "Redeemed, but the cloud names no new Tune.",
-    voucherHint: "A voucher can be redeemed once; the Tunes then show on the figures they fit.",
     pgCollection: "Library", collTitle: "Title", collRename: "Rename", collKeep: "Keep", collDelAsk: "Delete „{t}“ from the library? Chapters already made from it stay on their figures.", collEmpty: "Nothing in the library yet.", collHelp: "Your own audio files, kept in Home Assistant's media under „Storybox Plus“. From here they go onto creative figures as chapters, as often as you like; the file stays in the library.", fromCollection: "From the library", collEmptyAdd: "The library is empty; files go in under Figures → Library.", collAddHint: "Each file picked becomes a chapter named after its title, in the order picked; the file stays in the library.", collPick: "Files", collAdded: "{n} chapters from the library were added.", e_unknown_item: "The file is no longer in the library.", e_not_audio: "Only these audio formats go to the cloud: AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS, WMA.", e_collection_failed: "Home Assistant could not change the library folder.",
     upInfo_off: "Other devices cannot upload into the library. Allow it in the preferences.", upInfo_users: "Users of Home Assistant upload through the dashboard card „Storybox Plus · Library upload“; scripts and devices with an access token use this address:", upInfo_local: "Every device of the home network opens this page to put audio files into the library, without signing in:", upOpen: "Open page", upCopy: "Copy link", upCopied: "The link is copied.", upSettings: "Preferences", upAccessTitle: "Uploading from other devices", upAccess: "Who may upload", upAccess_off: "Nobody (only this page)", upAccess_users: "Every user of Home Assistant", upAccess_local: "Also without signing in, from the home network", upAccessHelp: "Other devices put audio files into the library: users of Home Assistant through the dashboard card „Storybox Plus · Library upload“, scripts and devices with an access token through the address the library shows. Without signing in, only addresses of the home network may upload, never through Home Assistant Cloud. Uploads land in the library only; nothing reaches a figure until it is added here.", upCardOffTitle: "Uploading is switched off", upCardOff: "Nobody may put files into the library at the moment. An administrator of Home Assistant can allow it in Storybox Plus under Setup → Preferences.", upCardName: "Library upload", upCardDescription: "Puts audio files into the library of Storybox Plus, for every user.", upCardTitle: "Into the library", upIntro: "Audio files go into the library of Storybox Plus. They reach a figure only once somebody adds them there.", upPick: "Choose audio files", upPicked: "{n} files chosen", upTitleField: "Title (optional, for one file)", upSend: "Upload", upBusy: "Uploading {name} ({i} of {n}) …", upDone: "{n} files are in the library.", upNotAllowed: "Uploading from here is not allowed; the page of Storybox Plus decides who may.", upOff: "Uploading from other devices is switched off on the page of Storybox Plus.", upNotAudio: "{name} is in no format the cloud takes (AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS, WMA).", upTooLarge: "{name} is larger than 200 MB.", upNetwork: "Home Assistant cannot be reached. Check the connection and try again.", upNoSpace: "Home Assistant's disk is almost full; the file was not kept.", upStalled: "The upload stopped arriving; try again.", upBusy2: "Other uploads are running; try again in a moment.", e_no_space: "Home Assistant's disk is almost full; the file was not kept.", upOther: "{name} could not be uploaded ({e}).",
-    fromCode: "Content from a code", codePlaceholder: "Content code", codeFigure: "Creative figure",
+    fromCode: "Content from a code", codePlaceholder: "Content code",
     codeHint: "Ready-made content from a code (for example on a card) is added to the figure; the cloud then converts it.",
     codeAdded: "The content was added to {f}.",
     fromLink: "From YouTube", linkPlaceholder: "Link to a YouTube video",
@@ -368,6 +362,21 @@ export const TEXTS = {
     csvName: "Name", csvSeries: "Series", csvKind: "Kind", csvGenre: "Genre", csvAge: "From age", csvLanguage: "Language", csvChapters: "Chapters", csvLength: "Length", csvHousehold: "Household", csvLists: "Lists",
     e_name_empty: "A list needs a name.", e_name_too_long: "That name is too long for a list.", e_name_taken: "Another list already has this name.", e_too_many_lists: "No more lists fit. Delete one you no longer need.",
     e_invalid_icon: "This is no icon of Home Assistant.", e_other_account: "The figure belongs to another account than the list.",
+    kind_tune: "Tunes",
+    kind1_tune: "Tune",
+    vPlace: "Lay on",
+    tuneNamed: "Tune: {t}",
+    tuneLaidOn: "on {f}",
+    tuneNotLaid: "Not laid on a figure",
+    tuneSettings: "These settings belong to the Tune and count on whichever figure it lies: its volume, how its favourites play, blocking and its listening limit.", tuneSettingsOn: "While the Tune “{t}” lies on this figure, the Tune's settings count: its volume, how its favourites play, blocking and its limit. These here count for the figure's own chapters.",
+    tunePlays: "The Tune “{t}” lies on this figure: its chapters play.",
+    tunePlaysHelp: "The figure's own chapters are kept and play again once the Tune is taken off.",
+    tuneOpen: "Open the Tune",
+    tuneLiesOn: "Lies on",
+    tuneFits: "Fits",
+    tuneFitsNone: "No other figure fits.",
+    sggTuneOn: "Lies on {f}",
+    sggTuneNotLaid: "Not laid on a figure yet: lay it on a Creative-Tonie first.",
   },
   de: {
     cardName: "Toniebox", cardDescription: "Was auf den Tonieboxen 2 läuft, mit ihren Knöpfen.", cardEntity: "Toniebox 2 (keine: alle)",
@@ -377,7 +386,7 @@ export const TEXTS = {
     show_sleep_timer: "Laufender Schlaf-Timer", show_next_alarm: "Nächster Wecker", show_night_mode: "Nachtmodus des Lichtrings",
     show_playback: "Was gerade läuft", show_controls: "Knöpfe",
     tabBoxes: "Boxen", tabFigures: "Figuren", tabListening: "Hörzeit", tabSetup: "Einrichtung",
-    pgBoxes: "Übersicht", pgFigures: "Figuren", pgTunes: "Tunes", pgSummary: "Zusammenfassung", pgTimes: "Zeiten",
+    pgBoxes: "Übersicht", pgFigures: "Figuren", pgSummary: "Zusammenfassung", pgTimes: "Zeiten",
     pgSetup: "Übersicht", pgHousehold: "Haushalt", pgPreferences: "Einstellungen", pgLog: "Protokoll",
     logLevel: "Protokollstufe", logLevelHint: "Was die Integration in ihr Protokoll und ins Home-Assistant-Log schreibt. Info protokolliert jede Änderung in der Cloud, Debug zusätzlich jede Anfrage und jede Push-Nachricht. Die Stufe bleibt über Neustarts erhalten; das Debug-Logging auf der Integrationsseite von Home Assistant gilt vorrangig, bis es wieder aus ist.",
     logL_debug: "Debug", logL_info: "Info", logL_warning: "Warnung", logL_error: "Fehler",
@@ -432,7 +441,6 @@ export const TEXTS = {
     e_cloud_error: "Die Tonie-Cloud hat nicht geantwortet oder abgelehnt.",
     e_invalid_command: "Die Box braucht dafür einen Wert.",
     e_no_favourites: "Die Figur auf der Box hat keine Favoriten.",
-    e_tune_plays: "Auf der Figur liegt ein Tune; dessen Kapitel bekommen keine Sterne.",
     e_other_figure: "Auf der Box steht inzwischen eine andere Figur.",
     e_unloaded: "Storybox Plus wurde zwischendurch neu geladen. Bitte erneut versuchen.",
     e_unknown_command: "Storybox Plus ist noch nicht bereit. Bitte gleich erneut versuchen.",
@@ -477,7 +485,7 @@ export const TEXTS = {
     kind_all: "Alle", kind_content: "Tonies", kind_creative: "Kreativ-Tonies", kind_disc: "Discs",
     kind1_content: "Tonie", figAgeFrom: "ab {n} Jahren",
     kind1_creative: "Kreativ-Tonie", kind1_disc: "Disc",
-    figure1: "1 Figur", figuresAll: "{n} Figuren", figuresOf: "{n} von {m} Figuren",
+    figure1: "1 Tonie oder Tune", figuresAll: "{n} Tonies oder Tunes", figuresOf: "{n} von {m} Tonies oder Tunes",
     noFigures: "Noch keine Figur im Haushalt.", noMatch: "Keine Figur passt.",
     chapter1: "1 Kapitel", chaptersN: "{n} Kapitel", noChapters: "Noch keine Kapitel.", chaptersFree: "Platz für {n} weitere Kapitel",
     chaptersHelp: "Bearbeiten ordnet Kapitel neu, benennt sie um und entfernt sie; neue kommen aus der Ansicht Hinzufügen.",
@@ -519,8 +527,8 @@ export const TEXTS = {
     prefFavourites: "Favoriten", prefFavMode: "So spielen Favoriten",
     prefFavModeHint: "Auf einer Toniebox 2, für jede Figur mit Stern, die keine eigene Einstellung hat. Favoriten zuerst: Aufgesetzt beginnt eine Figur mit ihren Favoriten und spielt danach die übrigen Kapitel. Zufälliger Favorit zuerst: dasselbe, jedes Mal mit einem anderen Favoriten vorn. Nur Favoriten: Alle anderen Kapitel werden übersprungen, nach dem letzten Favoriten hält die Box an. Nur Favoriten zur Schlafenszeit: tagsüber Favoriten zuerst, innerhalb einer Schlafenszeit der Box nur die Favoriten. Dieselbe Figur, innerhalb von zwei Minuten wieder aufgesetzt, spielt dort weiter, wo sie war.",
     pgFavourites: "Favoriten", favListNone: "Noch kein Favorit. Öffne eine Figur und markiere sie oder ihre besten Kapitel, oder tippe im Player auf einen Stern.",
-    favFigures: "Lieblings-Tonies", favFiguresHelp: "Tonies, die als Ganzes Favorit sind: markiert mit dem Stern im Kopf ihrer Seite oder im Player, dessen Stern Kapitel oder ganzen Tonie anbietet. Er steuert nichts; darunter folgen die Kapitel mit Stern.",
-    favWhat: "Favorit", tunesRefresh: "Von Tonies aktualisieren", tunesReading: "Wird gelesen…", favChapterN: "Kapitel {n}", favWholeTonie: "Ganzer Tonie", favNoChapter: "Gerade läuft kein Kapitel",
+    favFigures: "Lieblings-Tonies und -Tunes", favFiguresHelp: "Tonies, die als Ganzes Favorit sind: markiert mit dem Stern im Kopf ihrer Seite oder im Player, dessen Stern Kapitel oder ganzen Tonie anbietet. Er steuert nichts; darunter folgen die Kapitel mit Stern.",
+    favWhat: "Favorit", favWholeTune: "Ganzer Tune", refreshTonies: "Von Tonies aktualisieren", refreshing: "Wird gelesen…", favChapterN: "Kapitel {n}", favWholeTonie: "Ganzer Tonie", favNoChapter: "Gerade läuft kein Kapitel",
     favFigOn: "Tonie als Liebling markieren", favFigOff: "Lieblings-Tonie: Markierung entfernen", favFigChip: "Liebling",
     favFilter: "Lieblinge", favFilter_tonies: "Tonies", favFilter_chapters: "Kapitel", favFilter_both: "Beide", csvFavourite: "Liebling",
     favListHelp: "Alle Kapitel mit Stern. Ein Kapitel einer Figur, die auf einer Toniebox 2 steht, spielt mit einem Tipp.",
@@ -532,16 +540,11 @@ export const TEXTS = {
     statUnheard: "Sterne, kaum gehört", statUnheardHelp: "Favoriten, die in diesen Tagen weniger als eine Minute gehört wurden, von Figuren, die gehört wurden. Der Stern nimmt sie aus den Favoriten.",
     statPlays: "etwa {n}×",
     tune: "Tune", tuneOn: "Tune darauf: {t}", tuneRemove: "Tune abnehmen", tunePick: "Gekaufter Tune", tuneAssign: "Auflegen",
-    tuneLeft: "noch {n}-mal", tuneHintCreative: "Die Kapitel der Figur bleiben erhalten und spielen wieder, sobald der Tune abgenommen wird.",
+    tuneLeft: "Noch {n}-mal auflegbar", tuneHintCreative: "Die Kapitel der Figur bleiben erhalten und spielen wieder, sobald der Tune abgenommen wird.",
     tuneHint: "Die Figur spielt den Tune statt ihrer eigenen Geschichte, bis er abgenommen wird.",
-    tunesTitle: "Gekaufte Tunes", tunesHelp: "Ein Tune ist gekaufter Inhalt, der statt der eigenen Geschichte auf einer passenden Figur liegt; aufgelegt wird er in der Ansicht Tune der Figur.",
-    noTunes: "Noch kein Tune im Konto.", tuneOnFigure: "auf {f}", tuneInUse: "aufgelegt",
-    prefVoucher: "Tunes-Gutschein", voucherCode: "Gutscheincode", voucherRedeem: "Einlösen",
-    voucherDone: "Eingelöst: {n} Tunes hinzugefügt.", voucherNone: "Eingelöst, die Cloud nennt aber keinen neuen Tune.",
-    voucherHint: "Ein Gutschein lässt sich einmal einlösen; die Tunes erscheinen danach bei den Figuren, zu denen sie passen.",
     pgCollection: "Bibliothek", collTitle: "Titel", collRename: "Umbenennen", collKeep: "Behalten", collDelAsk: "„{t}“ aus der Bibliothek löschen? Kapitel, die schon daraus gemacht wurden, bleiben auf ihren Figuren.", collEmpty: "Noch nichts in der Bibliothek.", collHelp: "Eigene Audiodateien, in Home Assistants Medien unter „Storybox Plus“ abgelegt. Von hier kommen sie als Kapitel auf Kreativ-Tonies, so oft du willst; die Datei bleibt in der Bibliothek.", fromCollection: "Aus der Bibliothek", collEmptyAdd: "Die Bibliothek ist leer; Dateien kommen unter Figuren → Bibliothek hinein.", collAddHint: "Jede gewählte Datei wird ein Kapitel mit ihrem Titel, in der gewählten Reihenfolge; die Datei bleibt in der Bibliothek.", collPick: "Dateien", collAdded: "{n} Kapitel aus der Bibliothek hinzugefügt.", e_unknown_item: "Die Datei ist nicht mehr in der Bibliothek.", e_not_audio: "In die Cloud gehen nur diese Audioformate: AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS, WMA.", e_collection_failed: "Home Assistant konnte den Bibliotheksordner nicht ändern.",
     upInfo_off: "Andere Geräte können nichts in die Bibliothek laden. Freigeben lässt es sich in den Einstellungen.", upInfo_users: "Benutzer von Home Assistant laden über die Dashboard-Karte „Storybox Plus · Bibliothek-Upload“ hoch; Skripte und Geräte mit Zugriffstoken nutzen diese Adresse:", upInfo_local: "Jedes Gerät im Heimnetz legt über diese Seite Audiodateien in die Bibliothek, ohne Anmeldung:", upOpen: "Seite öffnen", upCopy: "Link kopieren", upCopied: "Der Link ist kopiert.", upSettings: "Einstellungen", upAccessTitle: "Hochladen von anderen Geräten", upAccess: "Wer hochladen darf", upAccess_off: "Niemand (nur diese Seite)", upAccess_users: "Jeder Benutzer von Home Assistant", upAccess_local: "Auch ohne Anmeldung, aus dem Heimnetz", upAccessHelp: "Andere Geräte legen Audiodateien in die Bibliothek: Benutzer von Home Assistant über die Dashboard-Karte „Storybox Plus · Bibliothek-Upload“, Skripte und Geräte mit Zugriffstoken über die Adresse, die die Bibliothek zeigt. Ohne Anmeldung dürfen nur Adressen aus dem Heimnetz hochladen, nie über Home Assistant Cloud. Hochgeladenes landet nur in der Bibliothek; auf eine Figur kommt es erst, wenn es hier hinzugefügt wird.", upCardOffTitle: "Hochladen ist ausgeschaltet", upCardOff: "Gerade darf niemand Dateien in die Bibliothek legen. Ein Administrator von Home Assistant kann es in Storybox Plus unter Einrichtung → Einstellungen erlauben.", upCardName: "Bibliothek-Upload", upCardDescription: "Legt Audiodateien in die Bibliothek von Storybox Plus, für jeden Benutzer.", upCardTitle: "In die Bibliothek", upIntro: "Audiodateien kommen in die Bibliothek von Storybox Plus. Auf eine Figur kommen sie erst, wenn jemand sie dort hinzufügt.", upPick: "Audiodateien wählen", upPicked: "{n} Dateien gewählt", upTitleField: "Titel (optional, bei einer Datei)", upSend: "Hochladen", upBusy: "Lädt {name} hoch ({i} von {n}) …", upDone: "{n} Dateien sind in der Bibliothek.", upNotAllowed: "Hochladen ist von hier nicht erlaubt; wer darf, legt die Seite von Storybox Plus fest.", upOff: "Hochladen von anderen Geräten ist auf der Seite von Storybox Plus ausgeschaltet.", upNotAudio: "{name} hat kein Format, das die Cloud nimmt (AAC, AIF, AIFF, FLAC, MP3, M4A, M4B, WAV, OGA, OGG, OPUS, WMA).", upTooLarge: "{name} ist größer als 200 MB.", upNetwork: "Home Assistant ist nicht erreichbar. Bitte die Verbindung prüfen und es noch einmal versuchen.", upNoSpace: "Der Speicher von Home Assistant ist fast voll; die Datei wurde nicht abgelegt.", upStalled: "Der Upload kam nicht mehr an; bitte noch einmal versuchen.", upBusy2: "Gerade laufen andere Uploads; bitte gleich noch einmal versuchen.", e_no_space: "Der Speicher von Home Assistant ist fast voll; die Datei wurde nicht abgelegt.", upOther: "{name} ließ sich nicht hochladen ({e}).",
-    fromCode: "Inhalt per Code", codePlaceholder: "Inhaltscode", codeFigure: "Kreativ-Tonie",
+    fromCode: "Inhalt per Code", codePlaceholder: "Inhaltscode",
     codeHint: "Fertige Inhalte zu einem Code (etwa von einer Karte) kommen auf die Figur; die Cloud wandelt sie danach um.",
     codeAdded: "Der Inhalt ist auf {f} hinzugefügt.",
     fromLink: "Von YouTube", linkPlaceholder: "Link zu einem YouTube-Video",
@@ -664,6 +667,21 @@ export const TEXTS = {
     csvName: "Name", csvSeries: "Serie", csvKind: "Art", csvGenre: "Genre", csvAge: "Ab Alter", csvLanguage: "Sprache", csvChapters: "Kapitel", csvLength: "Länge", csvHousehold: "Haushalt", csvLists: "Listen",
     e_name_empty: "Eine Liste braucht einen Namen.", e_name_too_long: "Der Name ist zu lang für eine Liste.", e_name_taken: "Eine andere Liste heißt schon so.", e_too_many_lists: "Es passen keine weiteren Listen. Lösch eine, die du nicht mehr brauchst.",
     e_invalid_icon: "Das ist kein Icon von Home Assistant.", e_other_account: "Die Figur gehört zu einem anderen Konto als die Liste.",
+    kind_tune: "Tunes",
+    kind1_tune: "Tune",
+    vPlace: "Auflegen",
+    tuneNamed: "Tune: {t}",
+    tuneLaidOn: "auf {f}",
+    tuneNotLaid: "Liegt auf keiner Figur",
+    tuneSettings: "Diese Einstellungen gehören dem Tune und gelten auf jeder Figur, auf der er liegt: Lautstärke, wie die Favoriten spielen, Sperre und Hörlimit.", tuneSettingsOn: "Solange der Tune „{t}“ auf dieser Figur liegt, gelten die Einstellungen des Tunes: Lautstärke, wie die Favoriten spielen, Sperre und Limit. Diese hier gelten für die eigenen Kapitel der Figur.",
+    tunePlays: "Auf dieser Figur liegt der Tune „{t}“: seine Kapitel spielen.",
+    tunePlaysHelp: "Die eigenen Kapitel der Figur bleiben erhalten und spielen wieder, sobald der Tune abgenommen ist.",
+    tuneOpen: "Tune öffnen",
+    tuneLiesOn: "Liegt auf",
+    tuneFits: "Passt auf",
+    tuneFitsNone: "Keine weitere Figur passt.",
+    sggTuneOn: "Liegt auf {f}",
+    sggTuneNotLaid: "Liegt noch auf keiner Figur: erst auf einen Kreativ-Tonie legen.",
   },
 };
 
@@ -696,6 +714,8 @@ export const textsFor = (lang, onLoad) => {
 
 export const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+// What plays, named: the figure, and the Tune that lies on it ("figure · Tune")
+export const playName = (p, unknown) => (p.tune_title ? `${p.tonie_name || unknown} · ${p.tune_title}` : p.tonie_name || unknown);
 export const icon = (name) => `<ha-svg-icon path="${MDI[name]}"></ha-svg-icon>`;
 export const iconButton = (name, label, attrs = "") =>
   `<ha-icon-button path="${MDI[name]}" label="${esc(label)}"${attrs ? ` ${attrs}` : ""}></ha-icon-button>`;
@@ -894,6 +914,7 @@ ha-icon-button.keep-awake.on { color: var(--primary-color); }
 .controls ha-icon-button { --ha-icon-button-size: 40px; }
 .ctl-gap { width: 12px; }
 .sgg { display: flex; flex-direction: column; gap: 12px; padding-bottom: 8px; }
+.sgg-warn { color: var(--warning-color); }
 .sgg-figure { display: flex; gap: 16px; align-items: center; }
 .sgg-figure img { width: 96px; height: 96px; object-fit: contain; flex: none; }
 .sgg-figure[role=button] { cursor: pointer; border-radius: 12px; margin: -8px; padding: 8px; outline: none; }
@@ -1309,12 +1330,15 @@ export const BoxView = (Base) => class extends Base {
       const f = s.figure;
       if (f) {
         const src = safeUrl(f.image_url);
-        const facts = [f.genre_title, Number.isFinite(f.min_age) ? fill(t.sggFrom, { n: this._fmt(f.min_age) }) : "", f.language ? this._langName(f.language) : ""].filter(Boolean);
+        const facts = [f.tune ? t.kind1_tune : "", f.genre_title, Number.isFinite(f.min_age) ? fill(t.sggFrom, { n: this._fmt(f.min_age) }) : "", f.language ? this._langName(f.language) : ""].filter(Boolean);
         // On the page the figure opens; the dashboard card has no such page
         const open = this._isPage ? ` role="button" tabindex="0" data-act="sgg:fig:${esc(f.id)}" title="${esc(t.openFigure)}"` : "";
         html += `<div class="sgg-figure"${open}>${src ? `<img src="${esc(src)}" alt="">` : ""}<div class="sgg-text">` +
           `<div class="sgg-name">${esc(f.name)}</div>${f.series && f.series !== f.name ? `<div class="muted">${esc(f.series)}</div>` : ""}` +
-          `<div class="muted small">${esc(facts.join(" · "))}</div></div></div>`;
+          `<div class="muted small">${esc(facts.join(" · "))}</div>` +
+          // A Tune plays from the figure it lies on; one that lies on none is laid on first
+          (f.tune ? `<div class="small${f.laid_on?.length ? " muted" : " sgg-warn"}">${esc(f.laid_on?.length ? fill(t.sggTuneOn, { f: f.laid_on.join(", ") }) : t.sggTuneNotLaid)}</div>` : "") +
+          `</div></div>`;
       } else if (f === null) html += `<div class="sgg-none">${esc(t.sggNone)}</div>`;
       if (s.matches !== null) html += `<div class="muted small">${esc(s.matches === 1 ? t.sggMatches1 : fill(t.sggMatches, { n: this._fmt(s.matches) }))}</div>`;
       html += `<div class="sgg-again"><ha-button appearance="filled" data-act="sgg:again"${s.busy || !s.matches ? " disabled" : ""}>` +
@@ -1561,7 +1585,8 @@ export const BoxView = (Base) => class extends Base {
       // Picture and name are one way each to the figure's own page: for the mouse and the keyboard
       const open = figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(figure)}" title="${esc(t.openFigure)}"` : "";
       const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(t.openFigure)}">${this._pic(p.image_url)}</span>` : this._pic(p.image_url);
-      let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(p.tonie_name || t.unknownFigure)}</span>` +
+      const name = playName(p, t.unknownFigure);
+      let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(name)}</span>` +
         `${chapter ? `<span class="supporting">${chapter}</span>` : ""}` +
         `<span class="supporting state ${kind}">${ic ? icon(ic) : ""}${esc(state)}${steering ? ` · ${esc(steering)}` : ""}</span></div>${starHtml}` +
         // On the page a figure of the account carries its tools (its lists); the card has none
