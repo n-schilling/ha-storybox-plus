@@ -195,6 +195,7 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/collection/rename",
         f"{DOMAIN}/collection/remove",
         f"{DOMAIN}/collection/access",
+        f"{DOMAIN}/fetcher/set",
         f"{DOMAIN}/upload/allowed",
         f"{DOMAIN}/favourites/set",
         f"{DOMAIN}/favourites/star",

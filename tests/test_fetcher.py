@@ -75,6 +75,105 @@ async def test_find_by_any_repository_prefix(hass: HomeAssistant) -> None:
         assert await fetcher.async_find(hass) == fetcher.Fetcher("a1b2c3d4-media-fetcher", 8099)
 
 
+ADDRESS = "http://media-fetcher:8099"
+
+
+async def _settings(hass: HomeAssistant, url: str | None, token: str | None = None) -> None:
+    await fetcher.async_setup_fetcher(hass)
+    await hass.data[fetcher.DATA_FETCHER].async_set(url, token)
+
+
+@pytest.mark.parametrize(
+    ("value", "url", "host", "port"),
+    [
+        ("http://media-fetcher:8099", "http://media-fetcher:8099", "media-fetcher", 8099),
+        (" http://Media-Fetcher/ ", "http://media-fetcher:8099", "media-fetcher", 8099),
+        ("http://10.0.0.5:9000", "http://10.0.0.5:9000", "10.0.0.5", 9000),
+        ("http://[fd00::5]:8099", "http://[fd00::5]:8099", "fd00::5", 8099),
+    ],
+)
+def test_address(value: str, url: str, host: str, port: int) -> None:
+    """An address is the app's base: http, a host and a port, 8099 unless given."""
+    assert fetcher._address(value) == (url, host, port)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "media-fetcher:8099",
+        "https://media-fetcher",
+        "http://",
+        "http://user:pw@media-fetcher",
+        "http://media-fetcher/api/v1",
+        "http://media-fetcher?x=1",
+        "http://media-fetcher#top",
+        "http://media-fetcher:99999",
+        "http://" + "a" * 200,
+    ],
+)
+def test_address_refused(value: str) -> None:
+    """Anything but http://<host>[:<port>] is no address of the app."""
+    with pytest.raises(ValueError, match="invalid_url"):
+        fetcher._address(value)
+
+
+async def test_settings_kept(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
+    """Address and token are kept across restarts; no address forgets the token."""
+    await _settings(hass, ADDRESS, " secret ")
+    settings = hass.data[fetcher.DATA_FETCHER]
+    assert settings.fetcher == fetcher.Fetcher("media-fetcher", 8099, "secret")
+    await hass.async_block_till_done()
+    again = fetcher.FetcherSettings(hass)
+    await again.async_load()
+    assert (again.url, again.token) == (ADDRESS, "secret")
+    await settings.async_set(None, "secret")
+    assert (settings.url, settings.token, settings.fetcher) == (None, None, None)
+    with pytest.raises(ValueError):
+        await settings.async_set("ftp://media-fetcher", None)
+    # A stored address that does not parse counts as none, and its token with it
+    hass_storage[f"{fetcher.DOMAIN}.fetcher"] = {
+        "version": 1,
+        "data": {"url": "ftp://x", "token": "secret"},
+    }
+    broken = fetcher.FetcherSettings(hass)
+    await broken.async_load()
+    assert (broken.url, broken.token) == (None, None)
+    # Setting it up twice keeps the one loaded
+    await fetcher.async_setup_fetcher(hass)
+    assert hass.data[fetcher.DATA_FETCHER] is settings
+
+
+async def test_find_at_the_set_address(
+    hass: HomeAssistant, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """Without the Supervisor the app is the one at the set address, while it answers."""
+    health = f"{ADDRESS}/api/v1/health"
+    aioclient_mock.get(health, json={"status": "ok"})
+    await _settings(hass, ADDRESS, "secret")
+    assert await fetcher.async_find(hass) == fetcher.Fetcher("media-fetcher", 8099, "secret")
+    # The health check carries no token: the app answers it without one
+    assert aioclient_mock.mock_calls[-1][3] in (None, {})
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(health, status=503)
+    assert await fetcher.async_find(hass) is None
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(health, exc=TimeoutError())
+    assert await fetcher.async_find(hass) is None
+    await hass.data[fetcher.DATA_FETCHER].async_set(None, None)
+    assert await fetcher.async_find(hass) is None
+
+
+async def test_supervisor_decides_alone(
+    hass: HomeAssistant, fetcher_app: FakeFetcher, aioclient_mock: AiohttpClientMocker
+) -> None:
+    """With the Supervisor a set address does not count."""
+    await _settings(hass, "http://elsewhere:8099")
+    assert await fetcher.async_find(hass) == APP
+    fetcher_app.started = False
+    assert await fetcher.async_find(hass) is None
+    assert not any("elsewhere" in str(call[1]) for call in aioclient_mock.mock_calls)
+
+
 async def test_info(
     hass: HomeAssistant, fetcher_app: FakeFetcher, aioclient_mock: AiohttpClientMocker
 ) -> None:

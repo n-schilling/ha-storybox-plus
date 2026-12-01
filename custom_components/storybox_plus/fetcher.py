@@ -1,11 +1,16 @@
-"""The Media Fetcher app: found through the Supervisor, asked over HTTP.
+"""The Media Fetcher app: found through the Supervisor or at a set address, asked over HTTP.
 
 The app, a Home Assistant app of its own, fetches the audio of a video with
 yt-dlp and a JavaScript runtime, which Home Assistant's own container lacks.
-The integration asks the Supervisor whether the app is installed and
+With the Supervisor, the integration asks it whether the app is installed and
 started, whenever the page needs it, and talks to the app's HTTP API in
 Home Assistant's app network. The app trusts Home Assistant's address
 there, so no token travels; other clients of the app need its token.
+
+Without the Supervisor (Home Assistant in a container of its own, next to the
+app's image) the app has no such network: its address and token are one
+setting of the integration, kept in its own store and set on the page. The
+app counts as there while it answers its health check.
 """
 
 from __future__ import annotations
@@ -17,10 +22,15 @@ import logging
 from typing import Any
 
 import aiohttp
+import yarl
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.hassio import is_hassio
+from homeassistant.helpers.storage import Store
+from homeassistant.util.hass_dict import HassKey
+
+from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -42,6 +52,10 @@ FORMAT = "m4a"
 CONTENT_TYPE = "audio/mp4"
 
 _ENDED = ("done", "failed", "cancelled")
+# How long the health check of an app at a set address may take
+HEALTH_TIMEOUT = aiohttp.ClientTimeout(total=3)
+# The longest address and token taken
+SETTING_MAX = 200
 
 
 class FetcherError(Exception):
@@ -104,14 +118,97 @@ class Job:
         return self.state in _ENDED
 
 
+class FetcherSettings:
+    """Where the app answers without the Supervisor; kept across restarts.
+
+    The address is the app's base, ``http://<host>[:<port>]`` (the app has no
+    TLS); the token is the one of the app's options. Neither leaves Home
+    Assistant again: the page learns the address and whether a token is set.
+    """
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Start without an address."""
+        self._store: Store[dict[str, Any]] = Store(hass, 1, f"{DOMAIN}.fetcher")
+        self.url: str | None = None
+        self.token: str | None = None
+
+    async def async_load(self) -> None:
+        """Read the setting; an address that does not parse counts as none."""
+        data = await self._store.async_load() or {}
+        url, token = data.get("url"), data.get("token")
+        try:
+            self.url = _address(url)[0] if isinstance(url, str) and url else None
+        except ValueError:
+            self.url = None
+        self.token = token if isinstance(token, str) and token and self.url else None
+
+    async def async_set(self, url: str | None, token: str | None) -> None:
+        """Change the address and the token; no address forgets the token too.
+
+        Raise ValueError for an address that is not ``http://<host>[:<port>]``.
+        """
+        url = _address(url)[0] if url and url.strip() else None
+        token = (token or "").strip() or None
+        self.url, self.token = url, token if url else None
+        _LOGGER.info("The Media Fetcher app is set at %s", self.url or "no address")
+        await self._store.async_save({"url": self.url, "token": self.token})
+
+    @property
+    def fetcher(self) -> Fetcher | None:
+        """The app at the set address, if there is one."""
+        if self.url is None:
+            return None
+        _, host, port = _address(self.url)
+        return Fetcher(host, port, self.token)
+
+
+DATA_FETCHER: HassKey[FetcherSettings] = HassKey(f"{DOMAIN}_fetcher")
+
+
+def _address(value: str) -> tuple[str, str, int]:
+    """Return the address written plainly, its host and port; ValueError if it is none."""
+    text = value.strip().rstrip("/")
+    try:
+        parsed = yarl.URL(text)
+    except ValueError as err:
+        raise ValueError("invalid_url") from err
+    if (
+        len(text) > SETTING_MAX
+        or parsed.scheme != "http"
+        or not parsed.host
+        or parsed.user is not None
+        or parsed.password is not None
+        or parsed.path not in ("", "/")
+        or parsed.query_string
+        or parsed.fragment
+    ):
+        raise ValueError("invalid_url")
+    port = parsed.explicit_port or PORT
+    host = parsed.host
+    return f"http://{f'[{host}]' if ':' in host else host}:{port}", host, port
+
+
+async def async_setup_fetcher(hass: HomeAssistant) -> None:
+    """Load the address of the app, once per run of Home Assistant."""
+    if DATA_FETCHER in hass.data:
+        return
+    settings = hass.data[DATA_FETCHER] = FetcherSettings(hass)
+    await settings.async_load()
+
+
 async def async_find(hass: HomeAssistant) -> Fetcher | None:
-    """Return the app as the Supervisor lists it, if it is installed and started.
+    """Return the app: as the Supervisor lists it, or at the set address, if it answers.
 
     The Supervisor names the app's container after its slug in the app
-    network, so the slug is all the integration needs.
+    network, so the slug is all the integration needs; it decides alone
+    whenever there is one, and the set address does not count then.
     """
     if not is_hassio(hass):
-        return None
+        settings = hass.data.get(DATA_FETCHER)
+        app = settings.fetcher if settings is not None else None
+        if app is None or not await _healthy(hass, app):
+            return None
+        return app
     # Only an installation with the Supervisor has these packages; elsewhere the
     # integration must load without them
     from aiohasupervisor import SupervisorError
@@ -131,6 +228,23 @@ async def async_find(hass: HomeAssistant) -> Fetcher | None:
             return Fetcher(hostname_from_addon_slug(addon.slug), PORT)
         _LOGGER.debug("The app %s is installed but not started", addon.slug)
     return None
+
+
+async def _healthy(hass: HomeAssistant, app: Fetcher) -> bool:
+    """Whether the app at a set address answers its health check, which needs no token."""
+    try:
+        async with async_get_clientsession(hass).get(
+            f"{app.url}/health", timeout=HEALTH_TIMEOUT
+        ) as resp:
+            ok = resp.status == 200
+    except (aiohttp.ClientError, TimeoutError) as err:
+        _LOGGER.debug("The Media Fetcher app at %s does not answer: %s", app.host, err)
+        return False
+    if not ok:
+        _LOGGER.debug(
+            "The Media Fetcher app at %s answered its health check %s", app.host, resp.status
+        )
+    return ok
 
 
 def _object(body: Any, what: str) -> dict[str, Any]:

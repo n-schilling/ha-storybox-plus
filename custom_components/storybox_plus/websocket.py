@@ -28,6 +28,7 @@ from homeassistant.components.websocket_api.decorators import (
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
@@ -121,6 +122,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_collection_remove)
     async_register_command(hass, websocket_upload_access)
     async_register_command(hass, websocket_upload_allowed)
+    async_register_command(hass, websocket_fetcher_set)
     async_register_command(hass, websocket_refresh_figure)
     async_register_command(hass, websocket_set_favourites)
     async_register_command(hass, websocket_star)
@@ -634,6 +636,8 @@ async def websocket_overview(
             "about": await _about(hass),
             # Who may upload into the library from other devices, a setting of the integration
             "upload_access": hass.data[upload.DATA_UPLOAD].access,
+            # Where the Media Fetcher app answers without the Supervisor; none with it
+            "fetcher_setting": _fetcher_setting(hass),
         },
     )
 
@@ -968,6 +972,52 @@ async def websocket_upload_access(
     settings = hass.data[upload.DATA_UPLOAD]
     await settings.async_set(msg["access"])
     connection.send_result(msg["id"], {"upload_access": settings.access})
+
+
+def _fetcher_setting(hass: HomeAssistant) -> dict[str, Any] | None:
+    """The address of the Media Fetcher app as the page shows it; none with the Supervisor.
+
+    The token never goes back to the page, only whether one is set.
+    """
+    if is_hassio(hass):
+        return None
+    settings = hass.data[fetcher.DATA_FETCHER]
+    return {"url": settings.url, "token": settings.token is not None}
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/fetcher/set",
+        probatio.Required("url"): probatio.Any(
+            None, probatio.All(str, probatio.Length(max=fetcher.SETTING_MAX))
+        ),
+        # Left out, the set token stays; empty, it goes
+        probatio.Optional("token"): probatio.Any(
+            None, probatio.All(str, probatio.Length(max=fetcher.SETTING_MAX))
+        ),
+    }
+)
+@async_response
+async def websocket_fetcher_set(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Set where the Media Fetcher app answers, for Home Assistant without the Supervisor."""
+    if is_hassio(hass):
+        connection.send_error(
+            msg["id"], "not_supported", "The Supervisor finds the Media Fetcher app itself"
+        )
+        return
+    settings = hass.data[fetcher.DATA_FETCHER]
+    token = msg.get("token", settings.token)
+    try:
+        await settings.async_set(msg["url"], token)
+    except ValueError:
+        connection.send_error(
+            msg["id"], "invalid_url", "The address must be http://<host> with an optional port"
+        )
+        return
+    connection.send_result(msg["id"], {"fetcher_setting": _fetcher_setting(hass)})
 
 
 @require_admin

@@ -665,6 +665,12 @@ if (!customElements.get("storybox-plus-panel")) {
       }
       // One for the integration, not per account: who may upload into the library
       if (kind === "upload") return this._overview?.upload_access ? { access: this._overview.upload_access } : null;
+      // Also one for the integration: where the Media Fetcher app answers without the Supervisor.
+      // The token is never shown; the field stays empty and keeps the one that is set
+      if (kind === "fetcher") {
+        const f = this._overview?.fetcher_setting;
+        return f ? { url: f.url || "", token: "" } : null;
+      }
       if (kind === "log") return this._log ? { level: this._log.level, days: this._log.days, capture: this._log.capture_until ? "on" : "off" } : null;
       return null;
     }
@@ -805,6 +811,12 @@ if (!customElements.get("storybox-plus-panel")) {
         const access = (await ws({ type: "storybox_plus/collection/access", access: ch.access })).upload_access;
         this._overview.upload_access = access;
         if (this._library) this._library.upload_access = access;
+      } else if (kind === "fetcher") {
+        const msg = { type: "storybox_plus/fetcher/set", url: String(this._value(scope, "url") || "").trim() || null };
+        if (String(ch.token || "").trim()) msg.token = String(ch.token).trim();
+        this._overview.fetcher_setting = (await ws(msg)).fetcher_setting;
+        // Links are offered once the app answers there
+        this._library = null;
       } else if (kind === "log") {
         const msg = { type: "storybox_plus/log/set" };
         if ("level" in ch) msg.level = ch.level;
@@ -2435,7 +2447,7 @@ if (!customElements.get("storybox-plus-panel")) {
       html += this._section(t.upload, `<div class="muted">${esc(t.uploadLine)}</div>`,
         { help: t.uploadHint, actions: this._btn(`upload:${f.id}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
       // Links need the Media Fetcher app, a text a Piper voice
-      if (lib.fetcher === false) html += this._section(t.fromLink, this._alertHelp("info", t.fetcherMissing, t.fetcherHelp), { help: t.linkHint });
+      if (lib.fetcher === false) html += this._section(t.fromLink, this._alertHelp("info", t.fetcherMissing, this._overview?.fetcher_setting ? t.fetcherHelpAddress : t.fetcherHelp), { help: t.linkHint });
       else {
         const link = this._link[f.id] || "";
         html += this._section(t.fromLink, this._formSlot(`link:${f.id}`, [{ name: "url", label: t.linkPlaceholder, required: true, selector: { text: { type: "url" } } }],
@@ -3706,7 +3718,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const lib = this._library;
       const known = (v) => (lib ? !!v : null);
       const extras = [
-        [t.stepFetcher, known(lib?.fetcher), t.h_fetcher],
+        [t.stepFetcher, known(lib?.fetcher), this._overview?.fetcher_setting ? t.h_fetcherAddress : t.h_fetcher],
         [t.stepPiper, known(lib?.speech), t.h_piper],
       ].map(([title, done, help]) => `<div class="item"><span class="step${done ? " done" : ""}" role="img" aria-label="${esc(done ? t.stepDone : t.stepOpen)}">` +
         `${icon(done ? "check" : "plus")}</span><div class="text"><span class="headline">${esc(title)}</span>` +
@@ -4032,6 +4044,14 @@ if (!customElements.get("storybox-plus-panel")) {
       if (this._overview?.upload_access) {
         html += this._section(t.upAccessTitle, this._row("upload:all", "access", t.upAccess, t.upAccessHelp,
           { select: { mode: "dropdown", options: ["off", "users", "local"].map((v) => ({ value: v, label: t[`upAccess_${v}`] })) } }), { cls: "rows" });
+      }
+      // Without the Supervisor the Media Fetcher app is not found by itself: its address is set here
+      const fetch = this._overview?.fetcher_setting;
+      if (fetch) {
+        html += this._section(t.fetchSetTitle,
+          this._row("fetcher:all", "url", t.fetchSetUrl, t.fetchSetUrlHint, { text: { type: "url" } }) +
+          this._row("fetcher:all", "token", t.fetchSetToken, fetch.token ? t.fetchSetTokenKept : t.fetchSetTokenHint, { text: { type: "password" } }),
+          { cls: "rows" });
       }
       return html;
     }
