@@ -25,5 +25,5 @@
   "requirements": [
     "aiomqtt==2.5.1"
   ],
-  "version": "2.7.2"
+  "version": "2.8.0"
 }
