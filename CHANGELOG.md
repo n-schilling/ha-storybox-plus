@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-01
+
 ### Added
 
 - Whole Tonies as favourites, steering nothing: the player's one star on the page opens a small choice of the chapter that plays or the whole Tonie, and the head of a figure's page has a star for the Tonie. The page Favourites lists them first, above the chapters with a star; the list of figures filters by favourites (Tonies, chapters or both) and shows a chip, the dice and `storybox_plus.suggest_figure` take `favourite` for favourite Tonies only, and the media player and the figure event carry `favourite_tonie`. WebSocket command `storybox_plus/favourites/figure`; the library names `favourite_figure`.
