@@ -121,6 +121,7 @@ export default {
   "activeHelp": "Hoe lang de box in het netwerk was, volgens zijn aanwezigheidsentiteit. Dit is een indicatie, geen luistertijd: de box blijft nog enkele minuten wakker na het laatste geluid en de entiteit merkt het vertrek laat op (de ingestelde vertraging in de instellingen van de box wordt daarvoor afgetrokken), tijd met een figuur erop die niet speelt telt ook mee, en een box in offlinemodus wordt helemaal niet gezien. Het maakt geen deel uit van de luistertijd hierboven.",
   "refresh": "Vernieuwen",
   "integration": "Integratie in Home Assistant",
+  "signOut": "Afmelden",
   "info": "Uitleg",
   "asOf": "Per {t}",
   "loading": "Laden …",

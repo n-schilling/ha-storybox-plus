@@ -408,6 +408,14 @@ if (!customElements.get("storybox-plus-panel")) {
 
     set panel(panel) {
       this._panelInfo = panel;
+      // Outside Home Assistant (Storybox Plus standalone) the page's host signs out at this
+      // address; the header then offers that in place of the integration's page
+      const logout = panel?.config?.logout_url;
+      const url = typeof logout === "string" && logout.startsWith("/") && !logout.startsWith("//") ? logout : null;
+      if (url === this._logoutUrl) return;
+      this._logoutUrl = url;
+      // The header is drawn already once hass came first
+      if (this._hass) this._render();
     }
 
     connectedCallback() {
@@ -954,6 +962,9 @@ if (!customElements.get("storybox-plus-panel")) {
         case "refresh":
           this._ensure(true);
           return;
+        case "signout":
+          window.location.assign(this._logoutUrl);
+          break;
         case "integration":
           this._go(INTEGRATION_PATH);
           return;
@@ -1374,7 +1385,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const item = sub === "box" ? this._boxById(this._key) : sub === "fig" ? this._figure(this._key) : null;
       const name = sub ? item?.name || item?.id || "" : "";
       const views = item ? (sub === "box" ? this._boxViews(item) : this._figViews(item)) : [];
-      const key = [this._area, this._page, !!this._narrow, this._lang, this._textsVersion, sub, this._key, name, views.map(([v]) => v).join(), this._shownView].join("|");
+      const key = [this._area, this._page, !!this._narrow, this._lang, this._logoutUrl, this._textsVersion, sub, this._key, name, views.map(([v]) => v).join(), this._shownView].join("|");
       if (key !== this._frameKey) {
         this._frameKey = key;
         this._frame(sub, name, views);
@@ -1403,7 +1414,9 @@ if (!customElements.get("storybox-plus-panel")) {
           ${sub ? `<div slot="header" class="subname">${esc(name)}</div>` : ""}
           <div slot="toolbar-icon" class="actions"><span class="stamp" id="stamp"></span>
             ${iconButton("refresh", t.refresh, 'id="refresh" data-act="refresh"')}
-            ${iconButton("cog", t.integration, 'id="integration" data-act="integration"')}</div>
+            ${this._logoutUrl
+              ? iconButton("logout", t.signOut, 'id="signout" data-act="signout"')
+              : iconButton("cog", t.integration, 'id="integration" data-act="integration"')}</div>
           <div class="page${this._narrow ? " narrow" : ""}">${tabs}<div class="sheet" id="sheet"></div></div>
           <ha-button slot="fab" id="save" size="l" data-act="save" hidden>${icon("save").replace("<ha-svg-icon", '<ha-svg-icon slot="start"')}${esc(t.save)}</ha-button>
         </hass-tabs-subpage>

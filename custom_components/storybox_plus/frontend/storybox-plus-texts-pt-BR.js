@@ -121,6 +121,7 @@ export default {
   "activeHelp": "Quanto tempo a caixa ficou na rede, segundo a entidade de presença. É uma indicação, não o tempo de escuta: a caixa continua acordada por alguns minutos depois do último som e a entidade demora a notar que ela saiu (o atraso definido nos ajustes da caixa é descontado por isso), o tempo com um Tonie em cima que não toca também conta, e uma caixa em modo offline não é vista de jeito nenhum. Isso não faz parte do tempo de escuta acima.",
   "refresh": "Atualizar",
   "integration": "Integração no Home Assistant",
+  "signOut": "Sair",
   "info": "Explicação",
   "asOf": "Em {t}",
   "loading": "Carregando …",

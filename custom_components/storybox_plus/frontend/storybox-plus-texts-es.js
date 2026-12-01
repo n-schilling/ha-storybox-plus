@@ -121,6 +121,7 @@ export default {
   "activeHelp": "Cuánto tiempo estuvo la caja en la red, según su entidad de presencia. Es solo una indicación, no el tiempo de escucha: la caja sigue despierta unos minutos después del último sonido y la entidad tarda en notar que se va (para eso se descuenta el retraso indicado en los ajustes de la caja), también cuenta el tiempo con una figura puesta que no suena, y una caja en modo sin conexión no se ve en absoluto. No forma parte del tiempo de escucha de arriba.",
   "refresh": "Actualizar",
   "integration": "Integración en Home Assistant",
+  "signOut": "Cerrar sesión",
   "info": "Explicación",
   "asOf": "A las {t}",
   "loading": "Cargando …",
