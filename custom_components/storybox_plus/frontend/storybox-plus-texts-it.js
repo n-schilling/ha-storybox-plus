@@ -120,6 +120,7 @@ export default {
   "activeHelp": "Per quanto tempo la box è stata in rete, secondo la sua entità di presenza. È un'indicazione, non il tempo di ascolto: la box resta sveglia per qualche minuto dopo l'ultimo suono e l'entità si accorge in ritardo che se ne va (il ritardo impostato nelle impostazioni della box viene sottratto), conta anche il tempo con un personaggio sopra che non suona, e una box in modalità offline non si vede affatto. Non fa parte del tempo di ascolto qui sopra.",
   "refresh": "Aggiorna",
   "integration": "Integrazione in Home Assistant",
+  "signOut": "Esci",
   "info": "Spiegazione",
   "asOf": "Aggiornato alle {t}",
   "loading": "Caricamento …",

@@ -2536,6 +2536,32 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         "the Media Fetcher app's address set and forgotten without the Supervisor", fetcher_address
     )
 
+    async def sign_out_in_place_of_integration() -> None:
+        # Outside Home Assistant the host gives the page a sign-out address: the header's
+        # button for the integration's page becomes one for signing out
+        await _goto(page, instance, "boxes/overview", "ha-card")
+        panel = page.locator(PANEL)
+        expect(await panel.locator("#integration").count() == 1, "no integration button")
+        await panel.evaluate("el => { el.panel = { config: { logout_url: '/auth/logout' } }; }")
+        await panel.locator("#signout").wait_for()
+        expect(
+            await panel.locator("#integration").count() == 0, "integration button beside sign-out"
+        )
+        expect(
+            await panel.locator("#signout").get_attribute("label") == "Sign out", "sign-out label"
+        )
+        # Anything but a path of the same site is not taken
+        await panel.evaluate(
+            "el => { el.panel = { config: { logout_url: 'https://evil.example/' } }; }"
+        )
+        await panel.locator("#integration").wait_for()
+        await panel.evaluate("el => { el.panel = { config: {} }; }")
+
+    await checks.run(
+        "sign-out in place of the integration button outside Home Assistant",
+        sign_out_in_place_of_integration,
+    )
+
     async def no_page_for_users() -> None:
         token = await api.login(*USER)
         for message in (

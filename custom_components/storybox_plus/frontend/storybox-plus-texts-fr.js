@@ -120,6 +120,7 @@ export default {
   "activeHelp": "Le temps pendant lequel la boîte était sur le réseau, d'après son entité de présence. C'est une indication, pas un temps d'écoute : la boîte reste éveillée quelques minutes après le dernier son et l'entité remarque son départ avec retard (le décalage réglé dans les réglages de la boîte est retiré pour cela), le temps avec une figurine posée qui ne joue pas compte aussi, et une boîte en mode hors ligne n'est pas vue du tout. Elle ne fait pas partie du temps d'écoute ci-dessus.",
   "refresh": "Actualiser",
   "integration": "Intégration dans Home Assistant",
+  "signOut": "Se déconnecter",
   "info": "Explication",
   "asOf": "État du {t}",
   "loading": "Chargement …",

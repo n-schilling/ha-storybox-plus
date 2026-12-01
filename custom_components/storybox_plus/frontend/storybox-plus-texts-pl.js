@@ -120,6 +120,7 @@ export default {
   "activeHelp": "Jak długo box był w sieci, według jego encji obecności. To wskazówka, a nie czas słuchania: box jeszcze kilka minut czuwa po ostatnim dźwięku, a encja zauważa jego odejście z opóźnieniem (odejmuje się za to opóźnienie z ustawień boxa), liczy się też czas z figurką, która nie gra, a box w trybie offline w ogóle nie jest widoczny. Nie wchodzi do czasu słuchania powyżej.",
   "refresh": "Odśwież",
   "integration": "Integracja w Home Assistant",
+  "signOut": "Wyloguj",
   "info": "Wyjaśnienie",
   "asOf": "Stan na {t}",
   "loading": "Ładowanie …",
