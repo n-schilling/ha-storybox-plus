@@ -3007,7 +3007,7 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // One list as a CSV file: what the figures are, a row each, as a spreadsheet opens it
-    // (semicolons, UTF-8 with its mark, so umlauts show; a leading = + - @ stays text)
+    // (semicolons, UTF-8 with its mark, so umlauts show; a leading = + - @ tab or return stays text)
     _listCsv(listId) {
       const t = this._t;
       const l = this._listById(listId);
@@ -3015,7 +3015,8 @@ if (!customElements.get("storybox-plus-panel")) {
       const households = new Map(this._library.households.map((h) => [h.id, h.name]));
       const members = new Set(l.tonies);
       const cell = (v) => {
-        const text = /^[=+\-@]/.test(String(v ?? "")) ? `'${v}` : String(v ?? "");
+        // A cell a spreadsheet would read as a formula (also after a tab or line break) stays text
+        const text = /^[=+\-@\t\r]/.test(String(v ?? "")) ? `'${v}` : String(v ?? "");
         return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
       };
       const head = [t.csvName, t.csvSeries, t.csvKind, t.csvGenre, t.csvAge, t.csvLanguage, t.csvChapters, t.csvLength, t.csvHousehold];
