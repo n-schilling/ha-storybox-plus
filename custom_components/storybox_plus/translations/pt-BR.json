@@ -139,6 +139,9 @@
           },
           "tonie_id": {
             "name": "ID do Tonie"
+          },
+          "lists": {
+            "name": "Listas"
           }
         }
       },
@@ -477,7 +480,7 @@
     },
     "suggest_figure": {
       "name": "Sugerir um Tonie",
-      "description": "Escolhe ao acaso um Tonie comprado que combine com o gênero, a idade e o idioma, deixando de fora os que estão numa caixa, os bloqueados e os com limite esgotado. Responde também com os gêneros, idades e idiomas da coleção.",
+      "description": "Escolhe ao acaso um Tonie comprado que combine com o gênero, a idade, o idioma e as listas, deixando de fora os que estão numa caixa, os bloqueados e os com limite esgotado. Responde também com os gêneros, idades, idiomas e listas da coleção.",
       "fields": {
         "genre": {
           "name": "Gêneros",
@@ -490,6 +493,10 @@
         "language": {
           "name": "Idiomas",
           "description": "Códigos de idioma como as opções da resposta os nomeiam (de-DE, en-GB …); vazio: todos."
+        },
+        "list": {
+          "name": "Listas",
+          "description": "Nomes ou IDs das suas listas da página; serve uma figura de qualquer uma delas; nenhuma: todas."
         }
       }
     }

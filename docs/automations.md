@@ -59,6 +59,20 @@ actions:
               entity_id: media_player.kids_room
 ```
 
+The Christmas tree lights up when a figure of the list "Christmas" is placed ([Lists](features.md#lists)):
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.kids_room_figure
+conditions:
+  - "{{ trigger.to_state.attributes.event_type == 'placed' and 'Christmas' in (trigger.to_state.attributes.lists or []) }}"
+actions:
+  - action: light.turn_on
+    target:
+      entity_id: light.christmas_tree
+```
+
 A notification when the battery runs low and the box is not on the charger:
 
 ```yaml
@@ -125,9 +139,9 @@ IDs as created in English, for a box named "Kids room". Every unique ID starts w
 | `sensor.kids_room_next_alarm` | `<entry>_<box>_next_alarm` | Toniebox 2 that rings alarms | when the next alarm of the [bedtimes](features.md#bedtimes-and-the-alarm) or the [wake-up light](features.md#wake-up-light) rings (a timestamp); unknown without one. The attribute `due` is true while the alarm is close enough for the box's timer to carry it: a sleep timer is refused then. `armed` is true once the box reported it carries this alarm. `tone`, `volume` and `morning_light` say how it rings. `wake_up_light` is true when it is the wake-up light |
 | `sensor.<account>_tonieboxes_2` | `<entry>_boxes` | the account's device | how many Tonieboxes 2 the account has; the attribute `boxes` lists them for dashboards, each with `name` (as in Home Assistant), `entity_id` (its media player). The attribute is not recorded |
 | `binary_sensor.<account>_live_channel` | `<entry>_live_channel` | the account's device, with a Toniebox 2 | the push channel is connected; live state and commands of every Toniebox 2 go through it |
-| `media_player.kids_room` | `<entry>_<box>` | Toniebox 2 | `playing`, `paused`, `idle` (no figure), `off` (switched off or asleep; asleep it refuses actions with `box_asleep`, see [Boxes](features.md#boxes)) with figure, chapter, picture, position and length, and the attributes `chapters` (how many the figure has), `favourite` (whether the chapter that plays is a favourite), `tonie_id` and `chapter_list` (the figure on the box and its chapters by name, length and star; not recorded), `limit_reason` (why the figure on the box is paused whenever it plays: `blocked`, `figure` or `box`, see [listening limits](features.md#blocking-figures-and-listening-limits); null while it may play) and `limit_free_at` (from when it may play again, a timestamp; null while blocked or free) and `keep_awake` (`mode`: `always` or `charging`, `on`: the button is on, `active`: the box is held awake now; null while its settings give the player no such button) |
+| `media_player.kids_room` | `<entry>_<box>` | Toniebox 2 | `playing`, `paused`, `idle` (no figure), `off` (switched off or asleep; asleep it refuses actions with `box_asleep`, see [Boxes](features.md#boxes)) with figure, chapter, picture, position and length, and the attributes `chapters` (how many the figure has), `favourite` (whether the chapter that plays is a favourite), `tonie_id` and `chapter_list` (the figure on the box and its chapters by name, length and star; not recorded), `lists` (the names of the user's [lists](features.md#lists) the figure is in; null without a figure of the account), `limit_reason` (why the figure on the box is paused whenever it plays: `blocked`, `figure` or `box`, see [listening limits](features.md#blocking-figures-and-listening-limits); null while it may play) and `limit_free_at` (from when it may play again, a timestamp; null while blocked or free) and `keep_awake` (`mode`: `always` or `charging`, `on`: the button is on, `active`: the box is held awake now; null while its settings give the player no such button) |
 | `image.kids_room_picture` | `<entry>_<box>_picture` | Toniebox 2 | the picture of the box in its colour, as the app shows it; Home Assistant fetches it once and serves it itself, for a picture card or a picture elements card. Its state is when the picture last changed; unavailable while the cloud names none |
-| `event.kids_room_figure` | `<entry>_<box>_figure` | Toniebox 2 | event types `placed`, `removed` with `tonie_id` and `tonie` (name) |
+| `event.kids_room_figure` | `<entry>_<box>_figure` | Toniebox 2 | event types `placed`, `removed` with `tonie_id`, `tonie` (name) and `lists` (the names of the user's lists the figure is in; null for a figure not of the account) |
 | `event.<account>_cloud_notification` | `<entry>_notification` | the account's device | event type `notification` with `kind` (the cloud's type, `system` for a broadcast), `text`, `time`, `tonie_id`, `tonie`, `reason` (why a conversion failed) |
 | `event.<account>_creative_figure` | `<entry>_creative_figure` | the account's device | event types `converted` (the cloud has converted a creative figure: `tonie_id`, `tonie`, `chapters` (how many it has now), `minutes_left` (whole minutes), `failed` (why chapters were dropped, as the cloud names it: `wrongFormat`, `tooLong`, `unknownError`; empty when none was)) and `nearly_full` (less than 10 minutes left: `tonie_id`, `tonie`, `minutes_left`, `chapters_left`); see [Figures and chapters](features.md#figures-and-chapters) |
 
@@ -151,7 +165,7 @@ The suggestion of a figure is for every user too, and has no target:
 
 | Action | Fields | Description |
 |---|---|---|
-| `storybox_plus.suggest_figure` | optional `genre` (one or more genre keys), `age` (the child's age: every figure meant for it or younger fits), `language` (one or more language codes); left out: any | answers (response only) with `figure` (`id`, `name`, `series`, `genre`, `genre_title`, `min_age`, `language`, `image_url`; null when none fits), `matches` (how many fit) and `choices`: the `genres` (`key`, `title`, `count`), `ages` (`age`, `count`) and `languages` (`language`, `count`) the bought figures of the accounts carry. One figure at random among the fitting ones, each with the same chance; figures on a box, blocked ones and those whose listening limit is used up are left out |
+| `storybox_plus.suggest_figure` | optional `genre` (one or more genre keys), `age` (the child's age: every figure meant for it or younger fits), `language` (one or more language codes), `list` (one or more of the user's lists by name or ID: a figure in any of them fits); left out: any | answers (response only) with `figure` (`id`, `name`, `series`, `genre`, `genre_title`, `min_age`, `language`, `image_url`; null when none fits), `matches` (how many fit) and `choices`: the `genres` (`key`, `title`, `count`), `ages` (`age`, `count`) and `languages` (`language`, `count`) the bought figures of the accounts carry, and the `lists` with bought figures in them (`name`, `icon`, `count`). One figure at random among the fitting ones, each with the same chance; figures on a box, blocked ones and those whose listening limit is used up are left out |
 
 For example, an announcement on a speaker in the afternoon:
 
@@ -196,7 +210,11 @@ For administrators only; the page uses them. Their answers serve the page and ar
 
 | Command | Parameters |
 |---|---|
-| `storybox_plus/overview` | none; boxes with their live state, the version, and per account the Piper entity that speaks while none is chosen (`speech_auto`) |
+| `storybox_plus/overview` | none; boxes with their live state, the version, and per account the Piper entity that speaks while none is chosen (`speech_auto`) and the user's `lists` (`id`, `name`, `icon`, `tonies`: the IDs of the account's figures in it) |
+| `storybox_plus/lists/create` | `name` (at most 24 characters), optional `icon` (`mdi:…`), `tonie_id` (put into it at once; the list goes to that figure's account) or `entry_id` (else the only account loaded); answers with `list_id` and the account's `lists` |
+| `storybox_plus/lists/update` | `list_id`, `name`, optional `icon` (none or null: no icon); answers with the account's `lists` |
+| `storybox_plus/lists/delete` | `list_id`; the figures stay as they are; answers with the account's `lists` |
+| `storybox_plus/lists/assign` | `list_id`, `tonie_id` (a figure of the list's account), `member` (true: into the list, false: out of it); answers with the account's `lists` |
 | `storybox_plus/library` | none; households and figures with chapters and favourites, for bought ones `genre` (`key`, `title`) and `min_age`, `choices` (the genres, ages and languages the bought figures carry, with how many each, as `storybox_plus.suggest_figure` answers them), the bought Tunes, the library (`collection`: `id`, `title`, `original` (the name it came with), `size`, `added`, `by` (who uploaded it from another device), `media_id`), whether links can be fetched and whether a voice can speak |
 | `storybox_plus/analytics` | `days` (or none for all), `limit` |
 | `storybox_plus/chapters/arrange` | `tonie_id`, `chapters` (IDs in the new order; the rest is removed), optional `titles` (chapter ID → new name) |
@@ -242,4 +260,4 @@ For administrators only; the page uses them. Their answers serve the page and ar
 
 ### Stores
 
-`.storage/storybox_plus.collection` (the entries of the library: ID, ending, title, the name each came with, size, when and from whom). `.storage/storybox_plus.upload` (who may upload into the library from other devices; one for the integration). `.storage/storybox_plus.<entry>.analytics` (daily sums per figure and box, per chapter, per hour), `.battery` (charges), `.chapters` (chapters learned from the boxes), `.favourites` (the stars and own mode per figure, and what each box plays of its figure), `.night` (night modes with the phase set last), `.volumes` (levels per figure and the levels to restore per box), `.notices` (the cloud's notifications passed on), `.settings` (the preferences, the figures looked at for locking, and per box the wake-up light and how the last one rang) and `.shuffle` (the figures shuffled on swap and the last figure per box), version 1 each. Deleting the entry deletes them. For all accounts together, `.storage/storybox_plus.log` keeps the log's level, its retention and until when the live channel is recorded; the lines lie in `.storage/storybox_plus_log/`, one file per day. Both go with the last account.
+`.storage/storybox_plus.collection` (the entries of the library: ID, ending, title, the name each came with, size, when and from whom). `.storage/storybox_plus.upload` (who may upload into the library from other devices; one for the integration). `.storage/storybox_plus.<entry>.analytics` (daily sums per figure and box, per chapter, per hour), `.battery` (charges), `.chapters` (chapters learned from the boxes), `.favourites` (the stars and own mode per figure, and what each box plays of its figure), `.night` (night modes with the phase set last), `.volumes` (levels per figure and the levels to restore per box), `.notices` (the cloud's notifications passed on), `.settings` (the preferences, the figures looked at for locking, and per box the wake-up light and how the last one rang), `.lists` (the user's lists: ID, name, icon and the IDs of their figures) and `.shuffle` (the figures shuffled on swap and the last figure per box), version 1 each. Deleting the entry deletes them. For all accounts together, `.storage/storybox_plus.log` keeps the log's level, its retention and until when the live channel is recorded; the lines lie in `.storage/storybox_plus_log/`, one file per day. Both go with the last account.

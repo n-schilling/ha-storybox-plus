@@ -139,6 +139,9 @@
           },
           "tonie_id": {
             "name": "Figuur-ID"
+          },
+          "lists": {
+            "name": "Lijsten"
           }
         }
       },
@@ -477,7 +480,7 @@
     },
     "suggest_figure": {
       "name": "Figuur voorstellen",
-      "description": "Kiest willekeurig een gekochte figuur die past bij genre, leeftijd en taal, zonder figuren op een box, geblokkeerde en figuren waarvan de limiet op is. Antwoordt ook met de genres, leeftijden en talen van de verzameling.",
+      "description": "Kiest willekeurig een gekochte figuur die past bij genre, leeftijd, taal en lijsten, zonder figuren op een box, geblokkeerde en figuren waarvan de limiet op is. Antwoordt ook met de genres, leeftijden, talen en lijsten van de verzameling.",
       "fields": {
         "genre": {
           "name": "Genres",
@@ -490,6 +493,10 @@
         "language": {
           "name": "Talen",
           "description": "Taalcodes zoals de keuzes in het antwoord ze noemen (de-DE, en-GB …); leeg: alle."
+        },
+        "list": {
+          "name": "Lijsten",
+          "description": "Namen of ID's van je lijsten op de pagina; een figuur uit een ervan past; geen: alle."
         }
       }
     }

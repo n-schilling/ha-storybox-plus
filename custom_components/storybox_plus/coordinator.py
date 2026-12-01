@@ -89,6 +89,7 @@ from .const import (
 from .favourites import Action, FavouriteChapters, Plan, Steering
 from .ids import account_identifier, box_of
 from .limits import Limit, Limits
+from .lists import FigureLists
 from .night import NightMode, NightModes
 from .notices import CloudNotices
 from .preferences import LOCKABLE, Preferences
@@ -267,6 +268,7 @@ class RuntimeData:
     preferences: Preferences
     shuffles: ShuffleOnSwap
     limits: Limits
+    lists: FigureLists
 
 
 type StoryboxConfigEntry = ConfigEntry[RuntimeData]
@@ -1451,6 +1453,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             return self.favourites
         runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
         return runtime.favourites if runtime is not None else self.favourites
+
+    def figure_lists(self, tonie_id: str) -> list[str] | None:
+        """Return the names of the lists a figure is in, kept by the account that owns it.
+
+        None for a figure of no account loaded (one borrowed from another household).
+        """
+        owner = tonie_owner(self.hass, tonie_id)
+        runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
+        return runtime.lists.of(tonie_id) if runtime is not None else None
 
     def stars(self, tonie_id: str) -> FavouriteChapters:
         """Return who keeps the stars of a figure: one account, also where several have it."""

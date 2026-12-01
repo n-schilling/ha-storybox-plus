@@ -9,7 +9,8 @@ of the three filters takes several values or none (none: any).
 Only bought figures carry a genre and an age, so only they are suggested.
 Left out are figures that stand on a box now, blocked ones and those whose
 listening limit is used up: a suggestion is something to fetch from the
-shelf and play.
+shelf and play. The user's lists narrow it down as well: named lists take
+the figures in any of them.
 """
 
 from __future__ import annotations
@@ -73,7 +74,15 @@ def suggest(
     age: int | None = None,
     languages: Collection[str] = (),
     pick: Callable[[list[Tonie]], Tonie] = random.choice,
+    among: Collection[str] | None = None,
 ) -> tuple[Tonie | None, int]:
-    """Return one fitting figure at random, each with the same chance, and how many fit."""
-    pool = [t for t in tonies if fits(t, genres, age, languages) and allowed(t)]
+    """Return one fitting figure at random, each with the same chance, and how many fit.
+
+    ``among``: only figures with these IDs (those of the lists chosen); None: any.
+    """
+    pool = [
+        t
+        for t in tonies
+        if fits(t, genres, age, languages) and (among is None or t.id in among) and allowed(t)
+    ]
     return (pick(pool) if pool else None), len(pool)

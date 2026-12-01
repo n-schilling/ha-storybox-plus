@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.event import EventEntity
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import Entity
@@ -13,6 +15,7 @@ from .const import (
     ATTR_CHAPTERS_LEFT,
     ATTR_FAILED,
     ATTR_KIND,
+    ATTR_LISTS,
     ATTR_MINUTES_LEFT,
     ATTR_REASON,
     ATTR_TEXT,
@@ -64,20 +67,21 @@ class FigureEvent(BoxEntity, EventEntity):
             self.coordinator.async_add_placement_listener(self._box_id, self._changed)
         )
 
+    def _figure(self, tonie_id: str) -> dict[str, Any]:
+        """The figure by ID, name and the user's lists it is in (None: not of the account)."""
+        tonie = self.coordinator.tonie(tonie_id)
+        return {
+            ATTR_TONIE_ID: tonie_id,
+            ATTR_TONIE: tonie.name if tonie else None,
+            ATTR_LISTS: self.coordinator.figure_lists(tonie_id) if tonie else None,
+        }
+
     @callback
     def _changed(self, before: str | None, after: str | None) -> None:
         if after is not None:
-            tonie = self.coordinator.tonie(after)
-            self._trigger_event(
-                EVENT_FIGURE_PLACED,
-                {ATTR_TONIE_ID: after, ATTR_TONIE: tonie.name if tonie else None},
-            )
+            self._trigger_event(EVENT_FIGURE_PLACED, self._figure(after))
         elif before is not None:
-            tonie = self.coordinator.tonie(before)
-            self._trigger_event(
-                EVENT_FIGURE_REMOVED,
-                {ATTR_TONIE_ID: before, ATTR_TONIE: tonie.name if tonie else None},
-            )
+            self._trigger_event(EVENT_FIGURE_REMOVED, self._figure(before))
         else:
             return
         self.async_write_ha_state()

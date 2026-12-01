@@ -100,6 +100,7 @@ async def test_attributes(
         "chapter_list",
         "favourite",
         "tonie_id",
+        "lists",
         "media_album_name",
         "media_title",
         "media_track",
@@ -142,9 +143,15 @@ async def test_events(
 
     push.last.playback(tonie_id=TONIE_ID)
     push.last.removed()
-    assert _event(hass, FIGURE) == ("removed", {"tonie_id": TONIE_ID, "tonie": TONIE_NAME})
+    assert _event(hass, FIGURE) == (
+        "removed",
+        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": []},
+    )
     push.last.playback(tonie_id=TONIE_ID)
-    assert _event(hass, FIGURE) == ("placed", {"tonie_id": TONIE_ID, "tonie": TONIE_NAME})
+    assert _event(hass, FIGURE) == (
+        "placed",
+        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": []},
+    )
 
     cloud.main.notices = [{"id": "n1", "text": "Hello", "read": False, "ntype": "news"}]
     await setup_entry.runtime_data.coordinator.async_refresh()
@@ -196,6 +203,10 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/figure/update",
         f"{DOMAIN}/figure/shuffle_on_swap",
         f"{DOMAIN}/figure/tune",
+        f"{DOMAIN}/lists/create",
+        f"{DOMAIN}/lists/update",
+        f"{DOMAIN}/lists/delete",
+        f"{DOMAIN}/lists/assign",
         f"{DOMAIN}/figure/redeem_token",
         f"{DOMAIN}/figure/lock",
         f"{DOMAIN}/figure/limits",

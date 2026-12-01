@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Lists of your own for the figures: for a season, Christmas or carnival, birthdays, figures borrowed from others, or simply for order in a large collection. The new page Figures → Lists shows them with their figures, exports each as a CSV file and deletes them; a small overlay makes and changes one with a name (at most 24 characters, up to 50 lists per account) and an optional icon from a choice for seasons, feasts and occasions. A figure goes into as many lists as fit: from the tag beside the figure that plays on a Toniebox 2, filled while it is in a list, or from the tag in the head of its own page, both opening a dialog to tick lists; its New list opens the same overlay and puts the figure into the new list. A figure's row shows its lists as chips, and the figures filter by a list. A figure not of the account gets no lists, as it gets no favourites. The dashboard card shows nothing of them.
+- The dice and `storybox_plus.suggest_figure` take lists (`list`: names or IDs; a figure in any of them fits) and answer with the lists that hold bought figures among the `choices`.
+- The media player of a Toniebox 2 and the figure event (`placed`, `removed`) carry `lists`: the names of the lists the figure is in, for automations such as lighting the Christmas tree when a figure of the list "Christmas" is placed.
+- WebSocket commands `storybox_plus/lists/create`, `/update`, `/delete` and `/assign`; the overview names each account's lists. The store `storybox_plus.<entry>.lists` keeps them and goes with the entry.
+
 ## [2.7.2] - 2026-11-30
 
 ### Fixed

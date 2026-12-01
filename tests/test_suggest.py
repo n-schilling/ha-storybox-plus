@@ -158,6 +158,7 @@ async def test_action_for_every_user(
         "genres": [{"key": "audio-play", "title": "Hörspiel", "count": 1}],
         "ages": [{"age": 3, "count": 1}],
         "languages": [{"language": "Deutsch", "count": 1}],
+        "lists": [],
     }
     assert (await _suggest(hass, age=2))["figure"] is None
     assert (await _suggest(hass, genre="music"))["matches"] == 0

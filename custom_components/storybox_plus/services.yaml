@@ -259,3 +259,9 @@ suggest_figure:
       selector:
         text:
           multiple: true
+    list:
+      required: false
+      example: Weihnachten
+      selector:
+        text:
+          multiple: true

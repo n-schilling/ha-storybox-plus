@@ -139,6 +139,9 @@
           },
           "tonie_id": {
             "name": "Figur-ID"
+          },
+          "lists": {
+            "name": "Listen"
           }
         }
       },
@@ -477,7 +480,7 @@
     },
     "suggest_figure": {
       "name": "Figur vorschlagen",
-      "description": "Wählt zufällig eine gekaufte Figur, die zu Genre, Alter und Sprache passt; Figuren auf einer Box, blockierte und solche mit verbrauchter Höchstspieldauer bleiben außen vor. Antwortet auch mit den Genres, Altersstufen und Sprachen der Sammlung.",
+      "description": "Wählt zufällig eine gekaufte Figur, die zu Genre, Alter, Sprache und Listen passt; Figuren auf einer Box, blockierte und solche mit verbrauchter Höchstspieldauer bleiben außen vor. Antwortet auch mit den Genres, Altersstufen, Sprachen und Listen der Sammlung.",
       "fields": {
         "genre": {
           "name": "Genres",
@@ -490,6 +493,10 @@
         "language": {
           "name": "Sprachen",
           "description": "Sprachcodes, wie sie die Auswahl der Antwort nennt (de-DE, en-GB …); leer: alle."
+        },
+        "list": {
+          "name": "Listen",
+          "description": "Namen oder IDs deiner Listen von der Seite; ein Tonie aus einer davon passt; keine: alle."
         }
       }
     }

@@ -30,7 +30,7 @@ if (!customElements.get("storybox-plus-panel")) {
   // The four areas and their pages: area, icon, text, pages (page, text)
   const AREAS = [
     ["boxes", "boxes", "tabBoxes", [["overview", "pgBoxes"]]],
-    ["figures", "figuresArea", "tabFigures", [["list", "pgFigures"], ["favourites", "pgFavourites"], ["tunes", "pgTunes"], ["collection", "pgCollection"]]],
+    ["figures", "figuresArea", "tabFigures", [["list", "pgFigures"], ["favourites", "pgFavourites"], ["lists", "pgLists"], ["tunes", "pgTunes"], ["collection", "pgCollection"]]],
     ["listening", "listening", "tabListening", [["summary", "pgSummary"], ["times", "pgTimes"]]],
     ["setup", "setup", "tabSetup", [["overview", "pgSetup"], ["household", "pgHousehold"], ["preferences", "pgPreferences"], ["log", "pgLog"]]],
   ];
@@ -79,6 +79,17 @@ if (!customElements.get("storybox-plus-panel")) {
   const LOG_LEVELS = ["debug", "info", "warning", "error"];
   const LOG_LINES = 500;
   const LOG_MAX_DAYS = 90;
+  // The longest name of a list, the most lists of an account (as the integration keeps them),
+  // and how many list chips a figure's row shows before "+n" (one on a phone)
+  const LIST_NAME_MAX = 24;
+  const LISTS_MAX = 50;
+  const LIST_CHIPS = 2;
+  // The icons a list can get: seasons, feasts, occasions and topics of a children's collection
+  const LIST_ICONS = ["mdi:pine-tree", "mdi:snowflake", "mdi:white-balance-sunny", "mdi:flower", "mdi:leaf", "mdi:umbrella",
+    "mdi:egg-easter", "mdi:drama-masks", "mdi:pumpkin", "mdi:cake-variant", "mdi:gift", "mdi:party-popper",
+    "mdi:heart", "mdi:star", "mdi:weather-night", "mdi:bed", "mdi:book-open-variant", "mdi:music",
+    "mdi:school", "mdi:beach", "mdi:car", "mdi:airplane", "mdi:home", "mdi:account-multiple",
+    "mdi:hand-heart", "mdi:paw", "mdi:castle", "mdi:rocket-launch", "mdi:soccer"];
 
   // In-app navigation like Home Assistant's own links, no page reload
   const navigate = (path, replace = false) => {
@@ -170,6 +181,36 @@ if (!customElements.get("storybox-plus-panel")) {
     .chapters li.playable { cursor: pointer; }
     .chapters li.playable:hover, .chapters li.playable:focus-visible { background: var(--secondary-background-color); outline: none; }
     .fav-fig { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+    .tracks .tick { flex: none; color: var(--secondary-text-color); }
+    .tracks .tick.on { color: var(--primary-color); }
+    .lists-dlg { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 8px; }
+    .lists-dlg .tracks { margin: 0; padding: 0; }
+    .lists-dlg .tracks li { min-height: 48px; padding: 6px 12px; }
+    .lists-dlg .tracks li + li { border-top: 1px solid var(--divider-color); border-radius: 0; }
+    .lists-dlg .tracks li:hover, .lists-dlg .tracks li:focus-visible { border-radius: 12px; }
+    .lists-dlg .dlg-actions { border-top: 1px solid var(--divider-color); padding-top: 12px; }
+    .list-new-dlg { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+    .list-new-dlg .name-row { display: flex; align-items: flex-start; gap: 12px; }
+    .list-new-dlg .name { flex: 1 1 auto; min-width: 0; }
+    .list-new-dlg .name ha-form, .list-new-dlg .account ha-form { display: block; }
+    .list-new-dlg .icon-panel:not([hidden]) { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px;
+      padding: 8px; border-radius: 12px; background: var(--secondary-background-color); }
+    .list-new-dlg .icon-panel [role=button] { height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 0; cursor: pointer;
+      border: none; border-radius: 8px; background: none; color: var(--primary-text-color); --mdc-icon-size: 24px; }
+    .list-new-dlg .icon-panel [role=button]:hover, .list-new-dlg .icon-panel [role=button]:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); outline: none; }
+    .list-new-dlg .icon-panel [role=button][aria-pressed=true] { background: color-mix(in srgb, var(--primary-color) 18%, transparent); color: var(--primary-color); }
+    .list-new-dlg .account:empty { display: none; }
+    .icon-pick { flex: none; box-sizing: border-box; width: 56px; height: 56px; display: inline-flex; align-items: center; justify-content: center; padding: 0;
+      border: none; border-bottom: 1px solid var(--secondary-text-color); border-radius: 4px 4px 0 0; cursor: pointer;
+      background: var(--mdc-text-field-fill-color, var(--secondary-background-color)); color: var(--secondary-text-color); --mdc-icon-size: 26px; }
+    .icon-pick.set { color: var(--primary-color); }
+    .icon-pick[aria-expanded=true] { border-bottom: 2px solid var(--primary-color); }
+    .icon-pick:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
+    .list-new-dlg .err:empty { display: none; }
+    .card-actions .list-used { margin-inline-end: auto; align-self: center; }
+    .list-new-dlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+    ha-icon-button.lists-open { flex: none; color: var(--secondary-text-color); }
+    ha-icon-button.lists-open.on { color: var(--primary-color); }
     .top.fav-share { margin-top: 12px; }
     .top ha-icon-button { flex: none; margin: -4px -8px -4px 0; }
     ha-icon-button.danger:hover { color: var(--error-color); }
@@ -253,6 +294,17 @@ if (!customElements.get("storybox-plus-panel")) {
       this._fGenres = [];
       this._fAge = null;
       this._fLanguages = [];
+      // The list the figures are filtered by (its ID); null: any
+      this._fList = null;
+      // The figure whose lists are open in the dialog; a list being made, changed or deleted
+      // on the page Lists: { edit (ID, "new"), name, icon, entry, del, busy }
+      this._listsFor = null;
+      // The overlay of a list being made or changed: { id (null: new), name, icon, entry, tonie
+      // (made from a figure's lists: it goes in at once) }; null while closed. A list to delete
+      this._listEdit = null;
+      this._listDel = null;
+      this._listBusy = false;
+      this._listError = null;
       this._range = "30";
       this._heatBox = "";
       this._frameKey = null;
@@ -796,7 +848,7 @@ if (!customElements.get("storybox-plus-panel")) {
           this._act(slot.dataset.enter, slot);
           return;
         }
-        const row = e.target.closest?.("[role=button][data-act]");
+        const row = e.target.closest?.("[role=button][data-act], [role=checkbox][data-act]");
         if (!row || e.target !== row || (e.key !== "Enter" && e.key !== " ")) return;
         e.preventDefault();
         row.click();
@@ -853,7 +905,10 @@ if (!customElements.get("storybox-plus-panel")) {
       switch (verb) {
         case "sgg":
           // The dice above the figures opens the suggestion with the list's filters
-          if (arg === "open") this._suggestOpen({ genres: this._fGenres, age: this._fAge, languages: this._fLanguages });
+          if (arg === "open") {
+            const list = this._fList ? this._listById(this._fList)?.name : null;
+            this._suggestOpen({ genres: this._fGenres, age: this._fAge, languages: this._fLanguages, lists: list ? [list] : [] });
+          }
           else if (arg.startsWith("fig:")) {
             // The figure suggested opens on its own page; the dialog closes
             this._sgg = null;
@@ -904,6 +959,59 @@ if (!customElements.get("storybox-plus-panel")) {
         case "kind":
           this._kind = key;
           this._refreshList();
+          return;
+        case "listsfor":
+          this._listsFor = arg;
+          this._listError = null;
+          this._update();
+          return;
+        case "listtoggle":
+          this._listToggle(arg, el.getAttribute("aria-checked") !== "true");
+          return;
+        case "listnewopen": {
+          // From a figure's lists the new one takes the figure; on the page Lists, the account
+          const entries = this._loadedEntries();
+          const tonie = arg === "fig" ? this._listsFor : null;
+          this._listEdit = { id: null, name: "", icon: "", entry: entries[0]?.entry_id || "", tonie };
+          // Two dialogs on top of each other close together in Home Assistant: the lists give way
+          // to the overlay and come back once it closes
+          if (tonie) this._listsFor = null;
+          this._listError = null;
+          this._update();
+          return;
+        }
+        case "listedit": {
+          const l = this._listById(arg);
+          if (l) this._listEdit = { id: l.id, name: l.name, icon: l.icon || "", entry: l.entry_id, tonie: null };
+          this._listError = null;
+          this._update();
+          return;
+        }
+        case "listformclose":
+          this._listEdit = null;
+          this._listError = null;
+          this._update();
+          return;
+        case "listshow":
+          this._fList = arg;
+          this._go("figures/list");
+          return;
+        case "listsave":
+          this._listSave();
+          return;
+        case "listdel":
+          this._listDel = arg;
+          this._render();
+          return;
+        case "listkeep":
+          this._listDel = null;
+          this._render();
+          return;
+        case "listdelyes":
+          this._listDelete(arg);
+          return;
+        case "listcsv":
+          this._listCsv(arg);
           return;
         case "ctl": {
           const [boxId, command, value] = arg.split(":");
@@ -1258,6 +1366,8 @@ if (!customElements.get("storybox-plus-panel")) {
         <div id="sleep"></div>
         <div id="light"></div>
         <div id="suggest"></div>
+        <div id="lists"></div>
+        <div id="listnew"></div>
         <input type="file" id="upload" accept="${AUDIO_TYPES}" multiple hidden>`;
       const frame = this.shadowRoot.getElementById("frame");
       frame.hass = this._hass;
@@ -1281,6 +1391,8 @@ if (!customElements.get("storybox-plus-panel")) {
       this._renderLight(this.shadowRoot.getElementById("light"), this._lightFor && this._area === "boxes" && !this._sub ? this._boxById(this._lightFor) : null);
       // The suggestion stays open while the page draws itself anew
       if (this._sgg && !this.shadowRoot.querySelector("#suggest ha-dialog")) this._renderSuggest();
+      this._renderLists();
+      this._renderListForm();
     }
 
     _update() {
@@ -1341,6 +1453,7 @@ if (!customElements.get("storybox-plus-panel")) {
       switch (`${this._area}/${this._page}`) {
         case "figures/list": return html + this._figuresPage();
         case "figures/favourites": return html + this._favouritesPage();
+        case "figures/lists": return html + this._listsPage();
         case "figures/tunes": return html + this._tunesPage();
         case "figures/collection": return html + this._collectionPage();
         case "listening/summary": return html + this._listening(false);
@@ -1984,20 +2097,28 @@ if (!customElements.get("storybox-plus-panel")) {
       // What the account's figures carry, worked out by the integration as for the dice
       const c = this._library?.choices || { genres: [], ages: [], languages: [] };
       const dice = this._btn("sgg:open", t.sggOpen, "dice");
-      if (!c.genres.length && !c.ages.length && !c.languages.length) return `<div class="filters more">${dice}</div>`;
+      const lists = this._lists.all;
+      // A list deleted meanwhile filters no more
+      if (this._fList && !lists.some((l) => l.id === this._fList)) this._fList = null;
       const any = { value: "any", label: t.sggAny };
-      // One choice each, the same dropdown three times; several at once are the dice's
+      // One choice each, the same dropdown each time; several at once are the dice's
       const select = (name, label, options) => ({ name, label, required: true, selector: { select: { mode: "dropdown", options: [any, ...options] } } });
-      const fields = [
-        select("genre", t.sggGenre, c.genres.map((g) => ({ value: g.key, label: g.title }))),
-        select("age", t.sggAge, c.ages.map(({ age }) => ({ value: String(age), label: fill(age === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(age) }) }))),
-        select("language", t.sggLanguage, c.languages.map(({ language }) => ({ value: language, label: this._langName(language) }))),
-      ];
-      const values = { genre: this._fGenres[0] || "any", age: this._fAge === null ? "any" : String(this._fAge), language: this._fLanguages[0] || "any" };
+      const fields = [];
+      if (c.genres.length || c.ages.length || c.languages.length) {
+        fields.push(
+          select("genre", t.sggGenre, c.genres.map((g) => ({ value: g.key, label: g.title }))),
+          select("age", t.sggAge, c.ages.map(({ age }) => ({ value: String(age), label: fill(age === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(age) }) }))),
+          select("language", t.sggLanguage, c.languages.map(({ language }) => ({ value: language, label: this._langName(language) }))));
+      }
+      if (lists.length) fields.push(select("list", t.listFilter, lists.map((l) => ({ value: l.id, label: l.name }))));
+      if (!fields.length) return `<div class="filters more">${dice}</div>`;
+      const values = { genre: this._fGenres[0] || "any", age: this._fAge === null ? "any" : String(this._fAge), language: this._fLanguages[0] || "any",
+        list: this._fList || "any" };
       const take = {
         genre: (v) => { this._fGenres = v && v !== "any" ? [v] : []; },
         age: (v) => { this._fAge = v && v !== "any" ? Number(v) : null; },
         language: (v) => { this._fLanguages = v && v !== "any" ? [v] : []; },
+        list: (v) => { this._fList = v && v !== "any" ? v : null; },
       };
       // One field each, so they sit side by side
       const forms = fields.map((field) => this._formSlot(`figfilter-${field.name}`, [field], { [field.name]: values[field.name] },
@@ -2015,7 +2136,8 @@ if (!customElements.get("storybox-plus-panel")) {
       const q = this._query.trim().toLowerCase();
       const genres = new Set(this._fGenres);
       const languages = new Set(this._fLanguages);
-      const hit = (f) => (this._kind === "all" || f.kind === this._kind) &&
+      const inList = this._fList ? new Set(this._listById(this._fList)?.tonies || []) : null;
+      const hit = (f) => (!inList || inList.has(f.id)) && (this._kind === "all" || f.kind === this._kind) &&
         (!genres.size || genres.has(f.genre?.key)) &&
         (this._fAge === null || (Number.isFinite(f.min_age) && f.min_age <= this._fAge)) &&
         (!languages.size || languages.has(f.language)) &&
@@ -2041,6 +2163,7 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureBadges(f, boxes) {
       const t = this._t;
       return (f.on_box ? this._chip(fill(t.onBox, { box: boxes.get(f.on_box) || f.on_box }), "on") : "") +
+        this._listChips(f.id) +
         (f.transcoding ? this._chip(t.transcoding, "warn") : "") +
         (f.favourites?.chapters?.length
           ? this._chip(f.favourites.chapters.length === 1 ? t.favChip1 : fill(t.favChip, { n: this._fmt(f.favourites.chapters.length) }), "fav") : "") +
@@ -2101,7 +2224,7 @@ if (!customElements.get("storybox-plus-panel")) {
       return `<ha-card><div class="card-content bare head-fig">${this._pic(f.image_url)}<div class="text">` +
         `${sub ? `<span>${sub}</span>` : ""}<span class="facts-line">${esc(facts.join(" · "))}</span>` +
         `<span class="supporting">${esc(meta.join(" · "))}</span></div>` +
-        `<span class="badges">${this._figureBadges(f, boxes)}</span></div></ha-card>`;
+        `<span class="badges">${this._figureBadges(f, boxes)}</span>${this._figureTools(f.id)}</div></ha-card>`;
     }
 
     _chaptersView(f) {
@@ -2185,12 +2308,12 @@ if (!customElements.get("storybox-plus-panel")) {
       rows.push(this._row(scope, "volume", t.figVolume, t.figVolumeHint, { select: { mode: "dropdown", options: levels } }));
       if ("locked" in values) rows.push(this._row(scope, "locked", t.lockSwitch, t.lockHint, { boolean: {} }));
       // The account's own mode is named in the first choice
-      const entries = this._loadedEntries();
-      const account = (entries.find((e) => (e.households || []).some((h) => h.id === f.household_id)) || entries[0])?.preferences?.favourites_mode || "first";
+      const own = this._figureEntry(f.id);
+      const account = own?.preferences?.favourites_mode || "first";
       const modes = [{ value: "account", label: fill(t.favMode_account, { m: t[`favMode_${account}`] }) }, ...FAV_MODES.map((m) => ({ value: m, label: t[`favMode_${m}`] }))];
       rows.push(this._row(scope, "favourites_mode", t.favMode, t.favModeHint, { select: { mode: "dropdown", options: modes } }));
       if ("shuffle_on_swap" in values) rows.push(this._row(scope, "shuffle_on_swap", t.shuffleSwap, t.shuffleSwapHint, { boolean: {} }));
-      const owner = (entries.find((e) => (e.households || []).some((h) => h.id === f.household_id)) || entries[0])?.entry_id;
+      const owner = own?.entry_id;
       const counts = this._counts(owner);
       const limits = [this._row(scope, "blocked", t.blockSwitch, t.blockHint, { boolean: {} }), ...this._limitRows(scope, f.limit, counts)];
       return this._section(t.vSettings, rows.join(""), { cls: "rows" }) +
@@ -2587,6 +2710,355 @@ if (!customElements.get("storybox-plus-panel")) {
 
     // Every chapter with a star, figure by figure; one whose figure stands on a
     // Toniebox 2 that is online plays with a tap
+    // ---- Lists of the user's own ----
+
+    // Every list of the loaded accounts with its account, and the lists of each figure: built
+    // once for the overview's lists as they are, so a long list of figures asks a map
+    get _lists() {
+      const entries = this._loadedEntries();
+      const sources = entries.map((e) => e.lists);
+      const known = this._listIndex?.sources;
+      if (!known || known.length !== sources.length || known.some((x, i) => x !== sources[i])) {
+        const all = entries.flatMap((e) => (e.lists || []).map((l) => ({ ...l, entry_id: e.entry_id })));
+        const byFigure = new Map();
+        for (const l of all) for (const id of l.tonies) byFigure.set(id, [...(byFigure.get(id) || []), l]);
+        this._listIndex = { sources, all, byFigure };
+      }
+      return this._listIndex;
+    }
+
+    _listById(id) {
+      return this._lists.all.find((l) => l.id === id) || null;
+    }
+
+    _listsOf(tonieId) {
+      return this._lists.byFigure.get(tonieId) || [];
+    }
+
+    // The account of a figure: by its household, else by the box it stands on, else the first
+    _figureEntry(tonieId) {
+      const entries = this._loadedEntries();
+      const f = this._figure(tonieId);
+      const byHome = f && entries.find((e) => (e.households || []).some((h) => h.id === f.household_id));
+      const box = (this._overview?.boxes || []).find((b) => b.playback?.tonie_id === tonieId);
+      return byHome || entries.find((e) => e.entry_id === box?.entry_id) || entries[0] || null;
+    }
+
+    // A list's icon: its own one, else the tag
+    _listIcon(l) {
+      return l.icon ? `<ha-icon icon="${esc(l.icon)}"></ha-icon>` : icon("tag");
+    }
+
+    // The lists of a figure as chips in its row: a few, then how many more
+    _listChips(tonieId) {
+      const lists = this._listsOf(tonieId);
+      const room = this._narrow ? 1 : LIST_CHIPS;
+      return lists.slice(0, room).map((l) => this._chip(l.name)).join("") +
+        (lists.length > room ? this._chip(fill(this._t.listMore, { n: this._fmt(lists.length - room) })) : "");
+    }
+
+    // Beside a figure of the account (in the player, in its head): the tag, filled while it is
+    // in a list; a click opens its lists. The player of the shared BoxView asks for it
+    _figureTools(tonieId) {
+      const t = this._t;
+      const n = this._listsOf(tonieId).length;
+      const label = `${t.listsOpen}: ${n === 0 ? t.listsNone : n === 1 ? t.listsIn1 : fill(t.listsIn, { n: this._fmt(n) })}`;
+      return iconButton(n ? "tag" : "tagOutline", label, `class="lists-open${n ? " on" : ""}" data-act="listsfor:${esc(tonieId)}" aria-haspopup="dialog"`);
+    }
+
+    // The lists of a figure in Home Assistant's dialog: each to tick, and a button to a new one
+    _renderLists() {
+      const host = this.shadowRoot.getElementById("lists");
+      if (!host) return;
+      const t = this._t;
+      // A dialog closed by the page (for the new list's overlay) is on its way out: a new one
+      // takes its place, and its late "closed" changes nothing
+      let dialog = host.querySelector("ha-dialog:not(.closing)");
+      const id = this._listsFor;
+      const entry = id ? this._figureEntry(id) : null;
+      if (!id || !entry) {
+        this._listsFor = null;
+        if (dialog) {
+          dialog.classList.add("closing");
+          dialog.open = false;
+        }
+        return;
+      }
+      if (!dialog) {
+        dialog = document.createElement("ha-dialog");
+        this._listsHtml = null;
+        dialog.addEventListener("closed", (e) => {
+          if (e.target !== dialog) return;
+          dialog.remove();
+          if (dialog.classList.contains("closing")) return;
+          this._listsFor = null;
+          this._listError = null;
+        });
+        host.append(dialog);
+      }
+      const f = this._figure(id);
+      const playing = (this._overview?.boxes || []).find((b) => b.playback?.tonie_id === id)?.playback;
+      const name = f?.name || playing?.tonie_name || "";
+      dialog.width = "medium";
+      dialog.headerSubtitle = name;
+      dialog.headerTitle = t.listsOpen;
+      const busy = this._listBusy ? " disabled" : "";
+      const lists = entry.lists || [];
+      const rows = lists.map((l) => {
+        const on = l.tonies.includes(id);
+        return `<li role="checkbox" tabindex="0" aria-checked="${on}" data-act="listtoggle:${esc(l.id)}"${busy ? ' aria-disabled="true" disabled' : ""}>` +
+          `${icon(on ? "checkboxOn" : "checkboxOff").replace("<ha-svg-icon", `<ha-svg-icon class="tick${on ? " on" : ""}"`)}` +
+          `<span class="list-ic">${this._listIcon(l)}</span><span class="name">${esc(l.name)}</span></li>`;
+      }).join("");
+      // The lists to tick; below a line, the button to a new one
+      const html = `<div class="lists-dlg">${this._listError ? this._errHtml(this._listError) : ""}` +
+        (rows ? `<ul class="tracks">${rows}</ul>` : `<div class="muted">${esc(t.listsEmpty)}</div>`) +
+        (lists.length >= LISTS_MAX ? "" : `<div class="dlg-actions">${this._btn("listnewopen:fig", t.listNew, "plus", { disabled: !!busy })}</div>`) +
+        `</div>`;
+      if (html !== this._listsHtml) {
+        this._listsHtml = html;
+        dialog.innerHTML = html;
+      }
+      dialog.open = true;
+    }
+
+    // A list made or changed in a small overlay: on the page Lists, and from a figure's lists,
+    // whose new list takes the figure; closed, the figure's lists come back
+    _renderListForm() {
+      const host = this.shadowRoot.getElementById("listnew");
+      if (!host) return;
+      const t = this._t;
+      const edit = this._listEdit;
+      let dialog = host.firstElementChild;
+      if (!edit) {
+        if (dialog) dialog.open = false;
+        return;
+      }
+      const key = `${edit.id}|${edit.tonie}`;
+      if (dialog && dialog.dataset.key !== key) {
+        dialog.remove();
+        dialog = null;
+      }
+      if (!dialog) {
+        dialog = document.createElement("ha-dialog");
+        dialog.dataset.key = key;
+        dialog.addEventListener("closed", (e) => {
+          if (e.target !== dialog) return;
+          if (this._listEdit && `${this._listEdit.id}|${this._listEdit.tonie}` === key) this._listEdit = null;
+          this._listError = null;
+          dialog.remove();
+          if (edit.tonie) this._listsFor = edit.tonie;
+          this._update();
+        });
+        host.append(dialog);
+      }
+      dialog.width = "small";
+      dialog.headerTitle = edit.id ? t.listEdit : t.listNew;
+      const figure = edit.tonie ? this._figure(edit.tonie)?.name ||
+        (this._overview?.boxes || []).find((b) => b.playback?.tonie_id === edit.tonie)?.playback?.tonie_name : "";
+      dialog.headerSubtitle = edit.id ? this._listById(edit.id)?.name || "" : figure || "";
+      this._listFormInto(dialog, edit);
+      dialog.open = true;
+    }
+
+    // The form of a list inside `box` (the page's overlay, or a figure's lists dialog): its name
+    // and icon (and, with several accounts, the account of a new one), the reason of a refusal,
+    // and the buttons. Built once per list; afterwards only what changes is set
+    _listFormInto(box, edit) {
+      const t = this._t;
+      const entries = this._loadedEntries();
+      const key = `${edit.id}|${edit.tonie}`;
+      if (box.dataset.form !== key || !box.querySelector(".list-new-dlg")) {
+        box.dataset.form = key;
+        // The icon a small field before the name; a click opens Home Assistant's icon search below
+        box.innerHTML = `<div class="list-new-dlg"><div class="err"></div><div class="account"></div>` +
+          `<div class="name-row"><span class="icon-pick" role="button" tabindex="0" aria-expanded="false" title="${esc(t.listIcon)}" aria-label="${esc(t.listIcon)}"></span>` +
+          `<div class="name"></div></div><div class="icon-panel" hidden></div>` +
+          `<div class="muted small hint"></div><div class="btns"></div></div>`;
+        const field = (schema, data, take) => {
+          const form = document.createElement("ha-form");
+          form.hass = this._hass;
+          form.schema = schema;
+          form.data = data;
+          form.computeLabel = (f) => f.label ?? f.name;
+          form.addEventListener("value-changed", (e) => {
+            e.stopPropagation();
+            form.data = e.detail.value;
+            take(e.detail.value);
+          });
+          return form;
+        };
+        if (!edit.id && !edit.tonie && entries.length > 1) {
+          box.querySelector(".account").append(field([{ name: "entry", label: t.listAccount, required: true,
+            selector: { select: { mode: "dropdown", options: entries.map((e) => ({ value: e.entry_id, label: e.title })) } } }],
+          { entry: edit.entry }, (v) => { edit.entry = v.entry || edit.entry; }));
+        }
+        const name = field([{ name: "name", label: t.listName, required: true, selector: { text: {} } }], { name: edit.name },
+          (v) => { edit.name = v.name || ""; });
+        // Enter in the name saves, as the button does
+        name.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            this._listSave();
+          }
+        });
+        box.querySelector(".name").append(name);
+        const pick = box.querySelector(".icon-pick");
+        const panel = box.querySelector(".icon-panel");
+        const shown = () => {
+          pick.innerHTML = edit.icon ? `<ha-icon icon="${esc(edit.icon)}"></ha-icon>` : icon("tagOutline");
+          pick.classList.toggle("set", !!edit.icon);
+          for (const b of panel.querySelectorAll("[role=button]")) b.setAttribute("aria-pressed", String((b.dataset.icon || "") === edit.icon));
+        };
+        // No icon first, then the icons offered; one a list has from elsewhere stays among them
+        const offered = edit.icon && !LIST_ICONS.includes(edit.icon) ? [edit.icon, ...LIST_ICONS] : LIST_ICONS;
+        panel.innerHTML = `<span role="button" tabindex="0" data-icon="" title="${esc(t.listNoIcon)}" aria-label="${esc(t.listNoIcon)}">${icon("tagOutline")}</span>` +
+          offered.map((i) => `<span role="button" tabindex="0" data-icon="${esc(i)}" aria-label="${esc(i.replace("mdi:", ""))}"><ha-icon icon="${esc(i)}"></ha-icon></span>`).join("");
+        const fold = (open) => {
+          panel.hidden = !open;
+          pick.setAttribute("aria-expanded", String(open));
+        };
+        pick.addEventListener("click", () => fold(panel.hidden));
+        // Enter and Space press them, as a button
+        for (const el of [pick, panel]) {
+          el.addEventListener("keydown", (e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            e.stopPropagation();
+            e.target.closest("[role=button]")?.click();
+          });
+        }
+        panel.addEventListener("click", (e) => {
+          const b = e.target.closest("[role=button]");
+          if (!b) return;
+          edit.icon = b.dataset.icon || "";
+          shown();
+          fold(false);
+          pick.focus();
+        });
+        shown();
+      }
+      const busy = this._listBusy;
+      box.querySelector(".err").innerHTML = this._listError ? this._errHtml(this._listError) : "";
+      const own = entries.find((e) => e.entry_id === edit.entry) || this._figureEntry(edit.tonie) || entries[0];
+      box.querySelector(".hint").textContent = fill(t.listNameHint, { n: this._fmt(LIST_NAME_MAX) }) +
+        (!edit.id && own ? ` · ${fill(t.listUsed, { n: this._fmt((own.lists || []).length), m: this._fmt(LISTS_MAX) })}` : "");
+      const save = edit.id ? t.apply : edit.tonie ? t.listCreateFig : t.listCreate;
+      const btns = `${this._btn("listformclose", t.cancel, "", { disabled: busy })}${this._btn("listsave", save, "", { look: "filled", disabled: busy })}`;
+      const row = box.querySelector(".btns");
+      if (row.dataset.html !== btns) {
+        row.dataset.html = btns;
+        row.innerHTML = btns;
+      }
+    }
+
+    // Every list command answers with the account's lists as they are now; the page draws once
+    async _listCall(msg) {
+      if (!this._hass || this._listBusy) return null;
+      this._listBusy = true;
+      this._listError = null;
+      this._update();
+      let answer = null;
+      try {
+        answer = await this._hass.callWS(msg);
+        const e = (this._overview?.entries || []).find((x) => x.entry_id === answer.entry_id);
+        if (e) e.lists = answer.lists;
+      } catch (err) {
+        this._listError = this._error(err);
+      }
+      this._listBusy = false;
+      return answer;
+    }
+
+    async _listToggle(listId, member) {
+      if (!this._listsFor) return;
+      await this._listCall({ type: "storybox_plus/lists/assign", list_id: listId, tonie_id: this._listsFor, member });
+      this._render();
+    }
+
+    // Made or changed in the overlay; made from a figure's lists, the figure goes in at once.
+    // Done, the overlay closes; refused, it stays with the reason
+    async _listSave() {
+      const edit = this._listEdit;
+      if (!edit) return;
+      const name = String(edit.name || "").trim();
+      const icon = edit.icon || null;
+      const msg = edit.id ? { type: "storybox_plus/lists/update", list_id: edit.id, name, icon }
+        : edit.tonie ? { type: "storybox_plus/lists/create", name, icon, tonie_id: edit.tonie }
+          : { type: "storybox_plus/lists/create", name, icon, ...(edit.entry ? { entry_id: edit.entry } : {}) };
+      if (await this._listCall(msg) && this._listEdit === edit) this._listEdit = null;
+      this._render();
+    }
+
+    async _listDelete(listId) {
+      if (this._fList === listId) this._fList = null;
+      await this._listCall({ type: "storybox_plus/lists/delete", list_id: listId });
+      this._listDel = null;
+      this._render();
+    }
+
+    // A file the browser saves, made here
+    _saveFile(name, text, type) {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([text], { type }));
+      a.download = name;
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    }
+
+    // One list as a CSV file: what the figures are, a row each, as a spreadsheet opens it
+    // (semicolons, UTF-8 with its mark, so umlauts show; a leading = + - @ stays text)
+    _listCsv(listId) {
+      const t = this._t;
+      const l = this._listById(listId);
+      if (!l || !this._library) return;
+      const households = new Map(this._library.households.map((h) => [h.id, h.name]));
+      const members = new Set(l.tonies);
+      const cell = (v) => {
+        const text = /^[=+\-@]/.test(String(v ?? "")) ? `'${v}` : String(v ?? "");
+        return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+      };
+      const head = [t.csvName, t.csvSeries, t.csvKind, t.csvGenre, t.csvAge, t.csvLanguage, t.csvChapters, t.csvLength, t.csvHousehold];
+      const rows = this._library.tonies.filter((f) => members.has(f.id)).map((f) => [
+        f.name, f.series, t[`kind1_${f.kind}`], f.genre?.title || f.genre?.key, Number.isFinite(f.min_age) ? f.min_age : "",
+        this._language(f.language), f.chapters.length, total(f), households.get(f.household_id)]);
+      const slug = l.name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "list";
+      this._saveFile(`storybox-${slug}-${new Date().toISOString().slice(0, 10)}.csv`,
+        `﻿${[head, ...rows].map((r) => r.map(cell).join(";")).join("\r\n")}\r\n`, "text/csv;charset=utf-8");
+    }
+
+    // The page Lists: a new one to make, then every list with its figures, export, change, delete
+    _listsPage() {
+      const t = this._t;
+      const state = this._libraryState();
+      if (state) return state;
+      const entries = this._loadedEntries();
+      const lists = this._lists.all;
+      const busy = this._listBusy;
+      const full = entries.every((e) => (e.lists || []).length >= LISTS_MAX);
+      const err = this._listError && !this._listsFor && !this._listEdit ? this._errHtml(this._listError) : "";
+      const known = new Set(this._library.tonies.map((f) => f.id));
+      const rows = lists.map((l) => {
+        if (this._listDel === l.id) {
+          return `<div class="clear-ask"><ha-alert alert-type="warning">${esc(fill(t.listDelAsk, { t: l.name }))}</ha-alert>` +
+            `<div class="bar-row">${this._btn("listkeep", t.listKeep, "check", { look: "filled", disabled: busy })}` +
+            `${this._btn(`listdelyes:${l.id}`, t.remove, "remove", { look: "danger", disabled: busy })}</div></div>`;
+        }
+        const n = l.tonies.filter((x) => known.has(x)).length;
+        const count = n === 0 ? t.listFiguresNone : n === 1 ? t.listFigures1 : fill(t.listFigures, { n: this._fmt(n) });
+        const off = busy ? " disabled" : "";
+        return `<div class="item"><div class="main" role="button" tabindex="0" data-act="listshow:${esc(l.id)}" title="${esc(t.listShow)}">` +
+          `<span class="list-ic big">${this._listIcon(l)}</span><div class="text"><span class="headline">${esc(l.name)}</span>` +
+          `<span class="supporting">${esc(count)}</span></div></div><span class="ch-tools">` +
+          iconButton("download", `${t.listExport}: ${l.name}`, `data-act="listcsv:${esc(l.id)}"${n ? "" : " disabled"}`) +
+          iconButton("pencil", `${t.listEdit}: ${l.name}`, `data-act="listedit:${esc(l.id)}"${off}`) +
+          iconButton("remove", `${t.remove}: ${l.name}`, `class="danger" data-act="listdel:${esc(l.id)}"${off}`) + `</span></div>`;
+      }).join("") || `<div class="item muted">${esc(t.listNone)}</div>`;
+      const used = entries.length === 1 ? `<span class="muted small list-used">${esc(fill(t.listUsed, { n: this._fmt(lists.length), m: this._fmt(LISTS_MAX) }))}</span>` : "";
+      return err + this._section(t.pgLists, rows, { cls: "list", help: t.listsHelp,
+        actions: used + this._btn("listnewopen", t.listNew, "plus", { look: "filled", disabled: busy || full }) });
+    }
+
     _favouritesPage() {
       const t = this._t;
       const state = this._libraryState();
@@ -3198,13 +3670,14 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // The data of the suggestion action for the filters chosen, in YAML lines below "data:"
-    _suggestData({ genres, age, languages }, indent) {
+    _suggestData({ genres, age, languages, lists }, indent) {
       const q = (v) => JSON.stringify(v);
       const pad = " ".repeat(indent);
       const lines = [];
       if (genres?.size || genres?.length) lines.push(`${pad}genre: [${[...genres].map(q).join(", ")}]`);
       if (Number.isFinite(age)) lines.push(`${pad}age: ${age}`);
       if (languages?.size || languages?.length) lines.push(`${pad}language: [${[...languages].map(q).join(", ")}]`);
+      if (lists?.size || lists?.length) lines.push(`${pad}list: [${[...lists].map(q).join(", ")}]`);
       return lines.length ? `${" ".repeat(indent - 2)}data:\n${lines.join("\n")}\n` : "";
     }
 
@@ -3309,12 +3782,7 @@ if (!customElements.get("storybox-plus-panel")) {
     async _downloadLog() {
       try {
         const all = await this._hass.callWS({ type: "storybox_plus/log" });
-        const blob = new Blob([`${this._logText([...all.lines].reverse())}\n`], { type: "text/plain" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `storybox_plus-${new Date().toISOString().slice(0, 10)}.log`;
-        a.click();
-        window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        this._saveFile(`storybox_plus-${new Date().toISOString().slice(0, 10)}.log`, `${this._logText([...all.lines].reverse())}\n`, "text/plain");
       } catch (err) {
         this._note = this._error(err);
         this._render();

@@ -95,6 +95,7 @@ async def test_overview(
                 "fetch_max_mb": 200,
                 "favourites_mode": "first",
             },
+            "lists": [],
             "speech_auto": None,
             "cloud": {
                 "version": BACKEND_VERSION,

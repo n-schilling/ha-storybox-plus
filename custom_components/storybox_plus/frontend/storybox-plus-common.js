@@ -57,6 +57,10 @@ export const MDI = {
   // mdi:information-outline, the (i)
   info: "M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z",
   save: "M15,9H5V5H15M12,19A3,3 0 0,1 9,16A3,3 0 0,1 12,13A3,3 0 0,1 15,16A3,3 0 0,1 12,19M17,3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V7L17,3Z",
+  tag: "M5.5,7A1.5,1.5 0 0,1 4,5.5A1.5,1.5 0 0,1 5.5,4A1.5,1.5 0 0,1 7,5.5A1.5,1.5 0 0,1 5.5,7M21.41,11.58L12.41,2.58C12.05,2.22 11.55,2 11,2H4C2.89,2 2,2.89 2,4V11C2,11.55 2.22,12.05 2.59,12.41L11.58,21.41C11.95,21.77 12.45,22 13,22C13.55,22 14.05,21.77 14.41,21.41L21.41,14.41C21.78,14.05 22,13.55 22,13C22,12.44 21.77,11.94 21.41,11.58Z",
+  tagOutline: "M21.41 11.58L12.41 2.58A2 2 0 0 0 11 2H4A2 2 0 0 0 2 4V11A2 2 0 0 0 2.59 12.42L11.59 21.42A2 2 0 0 0 13 22A2 2 0 0 0 14.41 21.41L21.41 14.41A2 2 0 0 0 22 13A2 2 0 0 0 21.41 11.58M13 20L4 11V4H11L20 13M6.5 4A2.5 2.5 0 1 1 4 6.5A2.5 2.5 0 0 1 6.5 4Z",
+  checkboxOn: "M10,17L5,12L6.41,10.58L10,14.17L17.59,6.58L19,8M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3Z",
+  checkboxOff: "M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M19,5V19H5V5H19Z",
   chevronRight: "M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z",
 };
 
@@ -351,6 +355,15 @@ export const TEXTS = {
     cloudIssueHelp: "Opens a new issue with what the test found. It names requests, fields and versions, nothing of your account.",
    
     openFigure: "Open the figure",
+    pgLists: "Lists", sggList: "Lists", listFilter: "List", listsOpen: "Lists of this figure", listsNone: "In no list", listsIn: "In {n} lists", listsIn1: "In 1 list",
+    listsEmpty: "No list yet. Name one below; the figure goes into it at once.", listNew: "New list", listName: "Name", listIcon: "Icon (optional)", listCreate: "Create",
+    listCreateFig: "Create and add", listFigures: "{n} figures", listFigures1: "1 figure", listFiguresNone: "No figure yet", listMore: "+{n}", listShow: "Show its figures",
+    listExport: "Export as CSV", listEdit: "Edit", listDelAsk: "Delete the list “{t}”? The figures stay as they are.", listKeep: "Keep", listNone: "No list yet. Make one for a season, for Christmas or carnival, for birthdays, for figures you borrowed, or simply to keep a large collection in order.",
+    listsHelp: "Lists are yours: name them, give them an icon if you like, and put figures into as many as fit. A figure gets its lists in the player's tag or on its own page; the dice and automations can use them. They live in Home Assistant and belong to this account's figures, on every box.",
+    listNameHint: "At most {n} characters", listAccount: "Account", listNoIcon: "No icon", listUsed: "{n} of {m} lists",
+    csvName: "Name", csvSeries: "Series", csvKind: "Kind", csvGenre: "Genre", csvAge: "From age", csvLanguage: "Language", csvChapters: "Chapters", csvLength: "Length", csvHousehold: "Household",
+    e_name_empty: "A list needs a name.", e_name_too_long: "That name is too long for a list.", e_name_taken: "Another list already has this name.", e_too_many_lists: "No more lists fit. Delete one you no longer need.",
+    e_invalid_icon: "This is no icon of Home Assistant.", e_other_account: "The figure belongs to another account than the list.",
   },
   de: {
     cardName: "Toniebox", cardDescription: "Was auf den Tonieboxen 2 läuft, mit ihren Knöpfen.", cardEntity: "Toniebox 2 (keine: alle)",
@@ -634,6 +647,15 @@ export const TEXTS = {
     cloudIssueHelp: "Öffnet ein neues Issue mit dem, was der Test gefunden hat. Es nennt Abfragen, Felder und Versionen, nichts aus deinem Konto.",
    
     openFigure: "Figur öffnen",
+    pgLists: "Listen", sggList: "Listen", listFilter: "Liste", listsOpen: "Listen dieser Figur", listsNone: "In keiner Liste", listsIn: "In {n} Listen", listsIn1: "In 1 Liste",
+    listsEmpty: "Noch keine Liste. Leg unten eine an; die Figur kommt gleich hinein.", listNew: "Neue Liste", listName: "Name", listIcon: "Icon (optional)", listCreate: "Anlegen",
+    listCreateFig: "Anlegen und zuordnen", listFigures: "{n} Figuren", listFigures1: "1 Figur", listFiguresNone: "Noch keine Figur", listMore: "+{n}", listShow: "Figuren zeigen",
+    listExport: "Als CSV exportieren", listEdit: "Bearbeiten", listDelAsk: "Liste „{t}“ löschen? Die Figuren bleiben, wie sie sind.", listKeep: "Behalten", listNone: "Noch keine Liste. Leg eine an: für eine Jahreszeit, für Weihnachten oder Karneval, für Geburtstage, für geliehene Tonies oder einfach für den Überblick in einer großen Sammlung.",
+    listsHelp: "Listen gehören dir: Gib ihnen einen Namen, auf Wunsch ein Icon, und sortiere Figuren in so viele ein, wie passen. Zugeordnet wird im Player über das Etikett oder auf der Seite der Figur; Würfel und Automationen können sie nutzen. Sie liegen in Home Assistant und gelten für die Figuren dieses Kontos, auf jeder Box.",
+    listNameHint: "Höchstens {n} Zeichen", listAccount: "Konto", listNoIcon: "Kein Icon", listUsed: "{n} von {m} Listen",
+    csvName: "Name", csvSeries: "Serie", csvKind: "Art", csvGenre: "Genre", csvAge: "Ab Alter", csvLanguage: "Sprache", csvChapters: "Kapitel", csvLength: "Länge", csvHousehold: "Haushalt",
+    e_name_empty: "Eine Liste braucht einen Namen.", e_name_too_long: "Der Name ist zu lang für eine Liste.", e_name_taken: "Eine andere Liste heißt schon so.", e_too_many_lists: "Es passen keine weiteren Listen. Lösch eine, die du nicht mehr brauchst.",
+    e_invalid_icon: "Das ist kein Icon von Home Assistant.", e_other_account: "Die Figur gehört zu einem anderen Konto als die Liste.",
   },
 };
 
@@ -730,7 +752,7 @@ export const numOrNull = (v) => {
 };
 
 // Error codes that read like a more general one
-const SAME_ERROR = { unknown_entry: "not_loaded", unknown_box: "not_found", unknown_figure: "not_found" };
+const SAME_ERROR = { unknown_entry: "not_loaded", unknown_box: "not_found", unknown_figure: "not_found", unknown_list: "not_found", no_account: "not_loaded" };
 
 // What the page and the card share of their look: the base, a box's card, the
 // badges; in the colours and sizes of the active theme
@@ -1198,7 +1220,7 @@ export const BoxView = (Base) => class extends Base {
     // come with the answer, from the figures of the accounts themselves
     _suggestOpen(preset = {}) {
       this._sgg = { genres: new Set(preset.genres || []), age: preset.age ?? null, languages: new Set(preset.languages || []),
-        choices: null, figure: undefined, matches: null, busy: false, error: null };
+        lists: new Set(preset.lists || []), choices: null, figure: undefined, matches: null, busy: false, error: null };
       this._suggestAsk();
     }
 
@@ -1210,6 +1232,7 @@ export const BoxView = (Base) => class extends Base {
       const flip = (set) => (set.has(value) ? set.delete(value) : set.add(value));
       if (what === "genre") flip(s.genres);
       else if (what === "lang") flip(s.languages);
+      else if (what === "list") flip(s.lists);
       else if (what === "age") s.age = s.age === Number(value) ? null : Number(value);
       else if (what !== "again") return;
       this._suggestAsk();
@@ -1221,7 +1244,7 @@ export const BoxView = (Base) => class extends Base {
       s.busy = true;
       s.error = null;
       this._renderSuggest();
-      const data = { genre: [...s.genres], language: [...s.languages] };
+      const data = { genre: [...s.genres], language: [...s.languages], list: [...s.lists] };
       if (s.age !== null) data.age = s.age;
       try {
         // The page and the card each call the action their own way (the card from its list)
@@ -1291,6 +1314,8 @@ export const BoxView = (Base) => class extends Base {
         html += group(t.sggGenre, c.genres.map((g) => chip(`genre:${g.key}`, g.title, s.genres.has(g.key))).join("")) +
           group(t.sggAge, c.ages.map((a) => chip(`age:${a.age}`, fill(a.age === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(a.age) }), s.age === a.age)).join("")) +
           group(t.sggLanguage, c.languages.map((l) => chip(`lang:${l.language}`, this._langName(l.language), s.languages.has(l.language))).join("")) +
+          // The user's lists with bought figures in them, by name
+          group(t.sggList, (c.lists || []).map((l) => chip(`list:${l.name}`, l.name, s.lists.has(l.name))).join("")) +
           `<div class="muted small">${esc(t.sggHint)}</div>`;
         // The page (for administrators) turns the choice into an automation; the card has none
         if (this._isPage) html += `<div><ha-button appearance="plain" data-act="sgg:copy">` +
@@ -1521,7 +1546,9 @@ export const BoxView = (Base) => class extends Base {
       const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(t.openFigure)}">${this._pic(p.image_url)}</span>` : this._pic(p.image_url);
       let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(p.tonie_name || t.unknownFigure)}</span>` +
         `${chapter ? `<span class="supporting">${chapter}</span>` : ""}` +
-        `<span class="supporting state ${kind}">${ic ? icon(ic) : ""}${esc(state)}${steering ? ` · ${esc(steering)}` : ""}</span></div>${starHtml}</div>`;
+        `<span class="supporting state ${kind}">${ic ? icon(ic) : ""}${esc(state)}${steering ? ` · ${esc(steering)}` : ""}</span></div>${starHtml}` +
+        // On the page a figure of the account carries its tools (its lists); the card has none
+        `${figure ? this._figureTools(figure) : ""}</div>`;
       // The bar is filled by _tick(): while playing, the position moves on locally
       if (Number.isFinite(p.duration) && p.duration > 0) {
         const at = time(p.received_at);
@@ -1529,6 +1556,11 @@ export const BoxView = (Base) => class extends Base {
           `<div class="bar"><div></div></div><div class="times"><span class="pos"></span><span>${esc(mmss(p.duration))}</span></div></div>`;
       }
       return html;
+    }
+
+    // What the page puts beside a figure of the account in the player; nothing on the card
+    _figureTools(_tonieId) {
+      return "";
     }
 
     _tick() {

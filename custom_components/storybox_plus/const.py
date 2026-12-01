@@ -36,6 +36,7 @@ ANALYTICS_KEEP_DAYS = 730
 EVENT_FIGURE_PLACED = "placed"
 EVENT_FIGURE_REMOVED = "removed"
 ATTR_TONIE_ID = "tonie_id"
+ATTR_LISTS = "lists"
 ATTR_TONIE = "tonie"
 EVENT_NOTICE = "notification"
 ATTR_KIND = "kind"

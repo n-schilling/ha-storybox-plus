@@ -113,6 +113,7 @@ SUGGEST_FIGURE_SCHEMA = vol.Schema(
         vol.Optional("genre", default=[]): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional("age"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
         vol.Optional("language", default=[]): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("list", default=[]): vol.All(cv.ensure_list, [cv.string]),
     }
 )
 
@@ -378,12 +379,20 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
             if tonie.id not in owners:
                 owners[tonie.id] = coordinator
                 tonies.append(tonie)
+    # The lists named, by ID or name, in any account: the figures of any of them
+    names = [n for n in call.data["list"] if n.strip()]
+    among: set[str] | None = None
+    if names:
+        among = set()
+        for coordinator in _coordinators(call.hass):
+            among |= coordinator.config_entry.runtime_data.lists.members(names)
     figure, matches = suggest(
         tonies,
         lambda t: owners[t.id].figure_free(t.id, on_boxes),
         call.data["genre"],
         call.data.get("age"),
         call.data["language"],
+        among=among,
     )
     return {
         "figure": (
@@ -401,8 +410,23 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
             else None
         ),
         "matches": matches,
-        "choices": choices(tonies),
+        "choices": {**choices(tonies), "lists": _list_choices(call.hass, tonies)},
     }
+
+
+def _list_choices(hass: HomeAssistant, tonies: list[Tonie]) -> list[Any]:
+    """The lists with bought figures in them, by name, with how many each; one per name."""
+    bought = {t.id for t in tonies if t.kind is TonieKind.CONTENT}
+    found: dict[str, dict[str, Any]] = {}
+    for coordinator in _coordinators(hass):
+        for item in coordinator.config_entry.runtime_data.lists.describe(bought):
+            if item["tonies"] and item["name"].casefold() not in found:
+                found[item["name"].casefold()] = {
+                    "name": item["name"],
+                    "icon": item["icon"],
+                    "count": len(item["tonies"]),
+                }
+    return sorted(found.values(), key=lambda x: str(x["name"]).casefold())
 
 
 def async_setup_services(hass: HomeAssistant) -> None:

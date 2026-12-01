@@ -189,6 +189,8 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             # The figure on the box: its ID, as the media IDs of its chapters carry it
             # (chapter:<figure>:<index from 0>), and every chapter by name, length and star
             "tonie_id": tonie.id if tonie else None,
+            # The names of the user's lists the figure is in; None without a figure of the account
+            "lists": self.coordinator.figure_lists(tonie.id) if tonie else None,
             # The button "keep awake" (mode, on, active); None while the box's settings have none
             "keep_awake": self.coordinator.keep_awake(self._box_id),
             # Why the figure is paused whenever it plays (blocked, figure, box), and from

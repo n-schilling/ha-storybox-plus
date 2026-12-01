@@ -12,6 +12,7 @@ What it is for, for example:
 - a wake-up light as in the app, also some minutes from now right from the player, and a sensor that says when the alarm rings;
 - favourite chapters: a figure starts with the chapters everybody loves, or plays only those;
 - a figure suggested at random by genre, age and language, on the page, the dashboard card and for automations; the figure list filters by them too;
+- lists of your own for the figures, such as Christmas, summer or borrowed, ticked right from the player, exported as CSV, and usable by the dice and automations;
 - figures blocked, and listening limits per figure and per Toniebox 2 (per day or per 7 days): the box is paused once one is used up;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
 - a library of your own audio files in Home Assistant that go onto any creative figure as chapters, filled from the page, a dashboard card for every user, or other devices of the home network;
@@ -44,7 +45,7 @@ More pictures of the page are in [The page and the dashboard card](docs/page-and
 
 | Document | What it holds |
 |---|---|
-| [What it does](docs/features.md) | How the integration is built, and each topic in turn: boxes, figures and chapters, favourites, repeat, bedtimes, the alarm and the wake-up light, the night mode, listening times, sign-in and privacy. |
+| [What it does](docs/features.md) | How the integration is built, and each topic in turn: boxes, figures and chapters, favourites, lists, repeat, bedtimes, the alarm and the wake-up light, the night mode, listening times, sign-in and privacy. |
 | [The page and the dashboard card](docs/page-and-card.md) | The page in the sidebar with its areas, the languages, and the dashboard card with its options and sizes. |
 | [Automations and interface](docs/automations.md) | Example automations, and what automations, dashboards and scripts may build on: entities, actions, WebSocket commands, stores. |
 | [Development](docs/development.md) | Setting up, the checks, the screenshots and how a release is made. |

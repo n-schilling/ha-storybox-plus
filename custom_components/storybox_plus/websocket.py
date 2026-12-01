@@ -7,8 +7,9 @@ the listening statistics, and changes the chapters of creative figures.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Coroutine
+from collections.abc import Awaitable, Callable, Coroutine
 from datetime import timedelta
+import functools
 import logging
 import mimetypes
 from pathlib import Path
@@ -62,6 +63,7 @@ from .favourites import MODES as FAVOURITE_MODES
 from .fetcher import FetchCancelled, FetcherError, FetcherUnavailable
 from .ids import box_unique_id
 from .limits import MAX_MINUTES, PERIODS, Limit, valid_limit
+from .lists import NAME_MAX, ListError
 from .log import LEVELS, MAX_CAPTURE_HOURS, MAX_DAYS, async_get_log
 from .night import NightMode
 from .preferences import (
@@ -146,6 +148,10 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_clear_wake_up_light)
     async_register_command(hass, websocket_box_settings)
     async_register_command(hass, websocket_night_mode)
+    async_register_command(hass, websocket_list_create)
+    async_register_command(hass, websocket_list_update)
+    async_register_command(hass, websocket_list_delete)
+    async_register_command(hass, websocket_list_assign)
 
 
 def _loaded_entries(hass: HomeAssistant) -> list[StoryboxConfigEntry]:
@@ -547,6 +553,11 @@ def _member_dict(member: Member) -> dict[str, Any]:
     }
 
 
+def _lists_of(entry: StoryboxConfigEntry) -> list[dict[str, Any]]:
+    """The lists of an account with the figures it has; one that left shows no more."""
+    return entry.runtime_data.lists.describe(entry.runtime_data.coordinator.data.tonies.keys())
+
+
 def _entry_extras(entry: StoryboxConfigEntry) -> dict[str, Any]:
     """The page's settings of an account and the version its cloud runs."""
     coordinator = entry.runtime_data.coordinator
@@ -564,6 +575,8 @@ def _entry_extras(entry: StoryboxConfigEntry) -> dict[str, Any]:
             for h in coordinator.data.households.values()
         ],
         "preferences": entry.runtime_data.preferences.as_dict(),
+        # The user's lists, each with the figures of the account in it
+        "lists": _lists_of(entry),
         # The voice that speaks texts while none is chosen: Piper, if it is set up
         "speech_auto": speech.find_piper(coordinator.hass),
         "cloud": {
@@ -2341,3 +2354,145 @@ def websocket_analytics(
             ],
         },
     )
+
+
+# ---------------------------------------------------------------- lists
+
+_LIST_MESSAGES = {
+    "name_empty": "A list needs a name",
+    "name_too_long": f"A list's name has at most {NAME_MAX} characters",
+    "name_taken": "Another list has this name",
+    "too_many_lists": "No more lists fit",
+    "invalid_icon": "The icon is no icon of Home Assistant (mdi:…)",
+    "unknown_list": "The list is not there any more",
+    "unknown_figure": _CHAPTER_MESSAGES["unknown_figure"],
+    "no_account": "No account is loaded",
+    "other_account": "The figure belongs to another account than the list",
+}
+
+type _ListHandler = Callable[[HomeAssistant, dict[str, Any]], Awaitable[StoryboxConfigEntry]]
+
+
+def _list_command(
+    handler: _ListHandler,
+) -> Callable[[HomeAssistant, ActiveConnection, dict[str, Any]], Coroutine[Any, Any, None]]:
+    """Run a change of the lists; answer with the account's lists, or with why it was refused.
+
+    The player's attribute follows the change.
+    """
+
+    @functools.wraps(handler)
+    async def run(hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> None:
+        try:
+            entry = await handler(hass, msg)
+        except ListError as err:
+            connection.send_error(msg["id"], err.code, _LIST_MESSAGES.get(err.code, err.code))
+            return
+        entry.runtime_data.coordinator.async_update_listeners()
+        answer = {"entry_id": entry.entry_id, "lists": _lists_of(entry)}
+        if "list_id" in msg:
+            answer["list_id"] = msg["list_id"]
+        connection.send_result(msg["id"], answer)
+
+    return run
+
+
+def _entry_for_list(hass: HomeAssistant, list_id: str) -> StoryboxConfigEntry:
+    """Return the account that keeps the list."""
+    entry = next((e for e in _loaded_entries(hass) if e.runtime_data.lists.has(list_id)), None)
+    if entry is None:
+        raise ListError("unknown_list")
+    return entry
+
+
+def _figure_of(hass: HomeAssistant, entry: StoryboxConfigEntry | None, tonie_id: str) -> None:
+    """Refuse a figure that is not one of the account's (of any account, of another one)."""
+    if entry is not None and tonie_id in entry.runtime_data.coordinator.data.tonies:
+        return
+    raise ListError(
+        "unknown_figure" if _entry_for_tonie(hass, tonie_id) is None else "other_account"
+    )
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/lists/create",
+        probatio.Optional("entry_id"): str,
+        probatio.Required("name"): str,
+        probatio.Optional("icon"): probatio.Any(None, str),
+        # A figure to put into the new list at once
+        probatio.Optional("tonie_id"): str,
+    }
+)
+@async_response
+@_list_command
+async def websocket_list_create(hass: HomeAssistant, msg: dict[str, Any]) -> StoryboxConfigEntry:
+    """Make a list in an account: the figure's, the one named, or the only one loaded."""
+    entries = _loaded_entries(hass)
+    tonie_id: str | None = msg.get("tonie_id")
+    if "entry_id" in msg:
+        entry = next((e for e in entries if e.entry_id == msg["entry_id"]), None)
+    elif tonie_id is not None:
+        entry = _entry_for_tonie(hass, tonie_id)
+    else:
+        entry = entries[0] if len(entries) == 1 else None
+    if tonie_id is not None:
+        _figure_of(hass, entry, tonie_id)
+    if entry is None:
+        raise ListError("no_account")
+    msg["list_id"] = await entry.runtime_data.lists.async_create(
+        msg["name"], msg.get("icon"), tonie_id
+    )
+    return entry
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/lists/update",
+        probatio.Required("list_id"): str,
+        probatio.Required("name"): str,
+        probatio.Optional("icon"): probatio.Any(None, str),
+    }
+)
+@async_response
+@_list_command
+async def websocket_list_update(hass: HomeAssistant, msg: dict[str, Any]) -> StoryboxConfigEntry:
+    """Rename a list and set its icon (none: no icon)."""
+    entry = _entry_for_list(hass, msg["list_id"])
+    await entry.runtime_data.lists.async_update(msg["list_id"], msg["name"], msg.get("icon"))
+    return entry
+
+
+@require_admin
+@websocket_command(
+    {probatio.Required("type"): f"{DOMAIN}/lists/delete", probatio.Required("list_id"): str}
+)
+@async_response
+@_list_command
+async def websocket_list_delete(hass: HomeAssistant, msg: dict[str, Any]) -> StoryboxConfigEntry:
+    """Delete a list; the figures in it stay as they are."""
+    entry = _entry_for_list(hass, msg["list_id"])
+    await entry.runtime_data.lists.async_remove(msg["list_id"])
+    return entry
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/lists/assign",
+        probatio.Required("list_id"): str,
+        probatio.Required("tonie_id"): str,
+        probatio.Required("member"): bool,
+    }
+)
+@async_response
+@_list_command
+async def websocket_list_assign(hass: HomeAssistant, msg: dict[str, Any]) -> StoryboxConfigEntry:
+    """Put a figure of the account into one of its lists, or take it out (any figure)."""
+    entry = _entry_for_list(hass, msg["list_id"])
+    if msg["member"]:
+        _figure_of(hass, entry, msg["tonie_id"])
+    await entry.runtime_data.lists.async_assign(msg["list_id"], msg["tonie_id"], msg["member"])
+    return entry

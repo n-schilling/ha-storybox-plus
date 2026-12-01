@@ -1344,6 +1344,185 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
 
     await checks.run("the favourites of all figures on one page", favourites_page)
 
+    async def lists() -> None:
+        # Lists of the user's own: made on their page, ticked in the player's dialog, a chip
+        # per list in the figure's row, a filter, the dice, a CSV file, and deleted again
+        async def lists_now() -> dict[str, list[str]]:
+            return {x["name"]: x["tonies"] for x in (await _entry(api, instance))["lists"]}
+
+        await _goto(page, instance, "figures/lists", ".item")
+        sheet = page.locator(f"{PANEL} #sheet")
+        expect("No list yet" in await sheet.inner_text(), "no hint without lists")
+        # A new list is made in an overlay: name and icon, saved with its button
+        form = page.locator(f"{PANEL} #listnew ha-dialog")
+        await page.locator(f"{PANEL} ha-button[data-act=listnewopen]").click()
+        await form.get_by_role("textbox", name="Name").fill("Christmas")
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "ui-list-form.png"))
+            # The icon's small field opens Home Assistant's icon search below it
+            await form.locator(".icon-pick").click()
+            await form.locator(".icon-panel [role=button]").first.wait_for()
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(shots / "ui-list-form-icon.png"))
+            await form.locator(".icon-pick").click()
+        # The icon: one small field, a click shows the icons to choose from
+        await form.locator(".icon-pick").click()
+        await form.locator(".icon-panel [role=button][data-icon='mdi:pine-tree']").click()
+        await _until(
+            lambda: form.locator(".icon-panel").evaluate("el => el.hidden"), "the icons folded away"
+        )
+        await form.locator("ha-button[data-act=listsave]").click()
+        await _until(lambda: _is_set(lambda: lists_now()), "the list in the integration")
+        expect(await lists_now() == {"Christmas": []}, str(await lists_now()))
+        icons = [x["icon"] for x in (await _entry(api, instance))["lists"]]
+        expect(icons == ["mdi:pine-tree"], str(icons))
+        await _until(lambda: _gone(form), "the overlay closed")
+        await _until(lambda: _has_text(sheet, "No figure yet"), "the new list on the page")
+        # A name taken already is refused in one line in the overlay, which stays open
+        await page.locator(f"{PANEL} ha-button[data-act=listnewopen]").click()
+        await form.get_by_role("textbox", name="Name").fill("christmas")
+        await form.locator("ha-button[data-act=listsave]").click()
+        await _until(lambda: _has_text(form, "Another list already has this name"), "the refusal")
+        await form.locator("ha-button[data-act=listformclose]").click()
+        await _until(lambda: _gone(form), "the overlay closed")
+
+        # The player: the tag of the figure on the box opens its lists
+        await _goto(page, instance, "boxes/overview", ".now")
+        tag = page.locator(f"{PANEL} .now ha-icon-button.lists-open").first
+        await tag.wait_for()
+        expect(not await tag.evaluate("el => el.classList.contains('on')"), "tag on too early")
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.locator(f"{PANEL} ha-card").first.screenshot(
+                path=str(shots / "ui-player-tag-empty.png")
+            )
+        await tag.click()
+        dialog = page.locator(f"{PANEL} #lists ha-dialog")
+        await dialog.locator("li[role=checkbox]").first.wait_for()
+        await dialog.locator("li[role=checkbox]", has_text="Christmas").click()
+        await _until(
+            lambda: _is_set(lambda: _member(lists_now, "Christmas", "fig-fox")),
+            "the fox in the list",
+        )
+        # A new list is made in the same overlay as on the page Lists; the lists give way to it
+        # and come back with the new list ticked
+        await dialog.locator("ha-button[data-act='listnewopen:fig']").click()
+        new = page.locator(f"{PANEL} #listnew ha-dialog")
+        await new.get_by_role("textbox", name="Name").fill("Borrowed from Anna")
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "ui-list-new.png"))
+        await new.get_by_role("textbox", name="Name").press("Enter")
+        await _until(
+            lambda: _is_set(lambda: _member(lists_now, "Borrowed from Anna", "fig-fox")),
+            "a new list with the fox in it",
+        )
+        await _until(lambda: _count_is(dialog.locator("li[aria-checked=true]"), 2), "both ticked")
+        await _until(lambda: _gone(new), "the overlay closed")
+        await _until(
+            lambda: dialog.locator("li[role=checkbox]").first.is_visible(), "the lists back"
+        )
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "lists-dialog.png"))
+        await page.keyboard.press("Escape")
+        await _until(lambda: _gone(dialog), "the dialog closed")
+        await _until(lambda: tag.evaluate("el => el.classList.contains('on')"), "the tag filled")
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(400)
+            await page.locator(f"{PANEL} ha-card").first.screenshot(
+                path=str(shots / "ui-player-tag-filled.png")
+            )
+
+        # The figure's row: a chip per list; the list's own button shows its figures only
+        await _goto(page, instance, "figures/list", ".item")
+        row = await page.locator(f"{PANEL} .item[data-key='fig-fox']").inner_text()
+        expect("Christmas" in row and "Borrowed from Anna" in row, row)
+        await _until(
+            lambda: _count_is(page.locator(f"{PANEL} .filters.more .haform"), 4),
+            "the filter by list beside genre, age and language",
+        )
+        if shots is not None:
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(shots / "ui-figures-chips.png"))
+        await _goto(page, instance, "figures/lists", ".item")
+        if shots is not None:
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "lists.png"))
+        await page.locator(f"{PANEL} .item .main[data-act^='listshow']").first.click()
+        await page.wait_for_url("**/figures/list")
+        count = page.locator(f"{PANEL} .count")
+        await _until(lambda: _has_text(count, "1 of"), "only the list's figure")
+        if shots is not None:
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(shots / "ui-figures-filtered.png"))
+
+        # The dice takes the list as well
+        await page.locator(f"{PANEL} ha-button[data-act='sgg:open']").click()
+        suggest = page.locator(f"{PANEL} #suggest")
+        chip = suggest.locator("ha-filter-chip[label='Christmas']")
+        await chip.wait_for()
+        expect(await chip.evaluate("el => el.selected"), "the list's chip not chosen")
+        # The fox stands on the box, so the list has no free figure
+        await suggest.locator(".sgg-none").wait_for()
+        if shots is not None:
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "ui-dice-lists.png"))
+        await page.keyboard.press("Escape")
+        await _until(lambda: _gone(suggest.locator("ha-dialog")), "the dice closed")
+        if shots is not None:
+            # The tag in the head of the figure's own page
+            await _goto(page, instance, "figures/list?key=fig-fox", ".head-fig")
+            await page.wait_for_timeout(500)
+            await page.locator(f"{PANEL} .head-fig").screenshot(
+                path=str(shots / "ui-figure-head.png")
+            )
+            # The dialog at phone width
+            await page.set_viewport_size({"width": 390, "height": 844})
+            await page.locator(f"{PANEL} .head-fig ha-icon-button.lists-open").click()
+            await page.locator(f"{PANEL} #lists li[role=checkbox]").first.wait_for()
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(shots / "ui-dialog-phone.png"))
+            await page.keyboard.press("Escape")
+            await _until(lambda: _gone(page.locator(f"{PANEL} #lists ha-dialog")), "closed")
+            await page.set_viewport_size({"width": 1200, "height": 820})
+
+        # One list as CSV
+        await _goto(page, instance, "figures/lists", ".item")
+        async with page.expect_download() as info:
+            await page.locator(f"{PANEL} ha-icon-button[data-act^='listcsv']").first.click()
+        download = await info.value
+        expect(
+            download.suggested_filename.startswith("storybox-christmas-"),
+            download.suggested_filename,
+        )
+        saved = await download.path()
+        text = (await asyncio.to_thread(saved.read_bytes)).decode("utf-8-sig")
+        lines = text.strip().split("\r\n")
+        expect(lines[0].startswith("Name;Series;Kind;Genre"), lines[0])
+        expect(len(lines) == 2 and lines[1].startswith("The Clever Fox;"), str(lines))
+
+        # Renamed with an icon, then deleted; the figures stay as they are
+        await page.locator(f"{PANEL} ha-icon-button[data-act^='listedit']").first.click()
+        await form.get_by_role("textbox", name="Name").fill("Advent")
+        await form.locator("ha-button[data-act=listsave]").click()
+        await _until(lambda: _is_set(lambda: _member(lists_now, "Advent", "fig-fox")), "renamed")
+        for _ in range(2):
+            await page.locator(f"{PANEL} ha-icon-button[data-act^='listdel']").first.click()
+            await page.locator(f"{PANEL} ha-button[data-act^='listdelyes']").click()
+            await page.locator(f"{PANEL} ha-button[data-act^='listdelyes']").wait_for(
+                state="detached"
+            )
+        await _until(lambda: _negate(lambda: _is_set(lambda: lists_now())), "all deleted")
+        await _until(lambda: _has_text(sheet, "No list yet"), "the hint again")
+
+    await checks.run("lists: made, ticked in the player, filtered, exported, deleted", lists)
+
     async def creative_settings() -> None:
         await _goto(page, instance, "figures/list?key=fig-grandma&view=settings", "ha-settings-row")
         name = page.get_by_role("textbox", name="Name of the figure")
@@ -2965,6 +3144,12 @@ async def _is_set(read: Callable[[], Awaitable[Any]]) -> bool:
 
 async def _has_text(locator: Any, text: str) -> bool:
     return text in await locator.inner_text()
+
+
+async def _member(
+    read: Callable[[], Awaitable[dict[str, list[str]]]], name: str, tonie: str
+) -> bool:
+    return tonie in (await read()).get(name, [])
 
 
 async def _wake_up_light(api: Api, instance: Instance) -> dict[str, Any] | None:

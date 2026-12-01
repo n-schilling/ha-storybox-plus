@@ -139,6 +139,9 @@
           },
           "tonie_id": {
             "name": "ID de la figura"
+          },
+          "lists": {
+            "name": "Listas"
           }
         }
       },
@@ -477,7 +480,7 @@
     },
     "suggest_figure": {
       "name": "Sugerir una figura",
-      "description": "Elige al azar una figura comprada que encaje con el género, la edad y el idioma indicados, sin las figuras que están en una caja, las bloqueadas ni las que agotaron su límite de escucha. Responde también con los géneros, edades e idiomas de la colección.",
+      "description": "Elige al azar una figura comprada que encaje con el género, la edad, el idioma y las listas indicados, sin las figuras que están en una caja, las bloqueadas ni las que agotaron su límite de escucha. Responde también con los géneros, edades, idiomas y listas de la colección.",
       "fields": {
         "genre": {
           "name": "Géneros",
@@ -490,6 +493,10 @@
         "language": {
           "name": "Idiomas",
           "description": "Códigos de idioma tal como los nombran las opciones de la respuesta (de-DE, en-GB …); vacío: todos."
+        },
+        "list": {
+          "name": "Listas",
+          "description": "Nombres o ID de tus listas de la página; vale una figura de cualquiera de ellas; ninguna: todas."
         }
       }
     }

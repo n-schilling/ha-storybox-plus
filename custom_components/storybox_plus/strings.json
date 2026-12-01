@@ -139,6 +139,9 @@
           },
           "tonie_id": {
             "name": "Figure ID"
+          },
+          "lists": {
+            "name": "Lists"
           }
         }
       },
@@ -477,7 +480,7 @@
     },
     "suggest_figure": {
       "name": "Suggest a figure",
-      "description": "Picks one bought figure at random that fits the genre, age and language given, leaving out figures on a box, blocked ones and those whose listening limit is used up. Answers also with the genres, ages and languages the collection has.",
+      "description": "Picks one bought figure at random that fits the genre, age, language and lists given, leaving out figures on a box, blocked ones and those whose listening limit is used up. Answers also with the genres, ages, languages and lists the collection has.",
       "fields": {
         "genre": {
           "name": "Genres",
@@ -490,6 +493,10 @@
         "language": {
           "name": "Languages",
           "description": "Language codes as the answer's choices name them (de-DE, en-GB …); none: any."
+        },
+        "list": {
+          "name": "Lists",
+          "description": "Names or IDs of your lists from the page; a figure in any of them fits; none: any."
         }
       }
     }

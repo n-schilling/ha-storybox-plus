@@ -33,6 +33,7 @@ from .frontend import (
 )
 from .ids import account_identifier, box_of
 from .limits import Limits
+from .lists import FigureLists
 from .log import DATA_LOG, async_get_log, async_remove_log
 from .night import NightModes
 from .notices import CloudNotices
@@ -105,6 +106,11 @@ def shuffle_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 def limits_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store of the blocked figures and the listening limits."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.limits")
+
+
+def lists_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store of the user's lists of figures."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.lists")
 
 
 def night_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
@@ -184,6 +190,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
     await shuffles.async_load()
     limits = Limits(limits_store(hass, entry.entry_id))
     await limits.async_load()
+    lists = FigureLists(lists_store(hass, entry.entry_id))
+    await lists.async_load()
     coordinator = StoryboxCoordinator(
         hass,
         entry,
@@ -216,6 +224,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
         preferences=preferences,
         shuffles=shuffles,
         limits=limits,
+        lists=lists,
     )
 
     @callback
@@ -263,7 +272,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> None:
-    """Forget the listening sums, the learned chapters and the favourites of a removed account.
+    """Forget the sums, the learned chapters, the favourites and lists of a removed account.
 
     The log's settings and files go with the last account.
     """
@@ -282,6 +291,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     await preferences_store(hass, entry.entry_id).async_remove()
     await shuffle_store(hass, entry.entry_id).async_remove()
     await limits_store(hass, entry.entry_id).async_remove()
+    await lists_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(

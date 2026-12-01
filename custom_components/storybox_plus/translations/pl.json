@@ -139,6 +139,9 @@
           },
           "tonie_id": {
             "name": "ID figurki"
+          },
+          "lists": {
+            "name": "Listy"
           }
         }
       },
@@ -477,7 +480,7 @@
     },
     "suggest_figure": {
       "name": "Zaproponuj figurkę",
-      "description": "Losuje kupioną figurkę pasującą do gatunku, wieku i języka, pomijając figurki na boxie, zablokowane i te z wyczerpanym limitem. Odpowiada też gatunkami, wiekiem i językami kolekcji.",
+      "description": "Losuje kupioną figurkę pasującą do gatunku, wieku, języka i list, pomijając figurki na boxie, zablokowane i te z wyczerpanym limitem. Odpowiada też gatunkami, wiekiem, językami i listami kolekcji.",
       "fields": {
         "genre": {
           "name": "Gatunki",
@@ -490,6 +493,10 @@
         "language": {
           "name": "Języki",
           "description": "Kody języków tak, jak nazywa je wybór w odpowiedzi (de-DE, en-GB …); puste: wszystkie."
+        },
+        "list": {
+          "name": "Listy",
+          "description": "Nazwy lub ID twoich list ze strony; pasuje figurka z dowolnej z nich; brak: wszystkie."
         }
       }
     }
