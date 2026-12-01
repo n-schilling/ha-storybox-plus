@@ -700,7 +700,9 @@ if (!customElements.get("storybox-plus-panel")) {
       if (sub === "box") return this._boxView === "night" ? [`night:${this._key}`] : this._boxView === "settings" ? [`box:${this._key}`] : [];
       if (sub === "fig") return this._figView === "settings" ? [`fig:${this._key}`] : [];
       if (this._area === "setup" && this._page === "household") return this._households().map((h) => `home:${h.id}`);
-      if (this._area === "setup" && this._page === "preferences") return [...this._loadedEntries().map((e) => `pref:${e.entry_id}`), "upload:all"];
+      if (this._area === "setup" && this._page === "preferences") {
+        return [...this._loadedEntries().map((e) => `pref:${e.entry_id}`), "upload:all", ...(this._overview?.fetcher_setting ? ["fetcher:all"] : [])];
+      }
       if (this._area === "setup" && this._page === "log") return this._log ? ["log:all"] : [];
       return [];
     }

@@ -612,6 +612,10 @@ async def _gone(locator: Any) -> bool:
     return bool(await locator.count() == 0)
 
 
+async def _is(value: Awaitable[Any], want: Any) -> bool:
+    return await value == want
+
+
 async def _count_is(locator: Any, count: int) -> bool:
     return bool(await locator.count() == count)
 
@@ -2507,6 +2511,30 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await page.wait_for_timeout(5000)
 
     await checks.run("counting switched off and on again with the save button", counting)
+
+    async def fetcher_address() -> None:
+        # Without the Supervisor the preferences take the Media Fetcher app's address and token
+        async def setting() -> dict[str, Any] | None:
+            reply = await api.ws(instance.token, {"type": "storybox_plus/overview"})
+            return reply["result"]["fetcher_setting"]
+
+        await _goto(page, instance, "setup/preferences", "ha-settings-row")
+        await page.get_by_text("Media Fetcher app", exact=True).wait_for()
+        await page.get_by_label("Address", exact=True).fill("http://media-fetcher")
+        await page.get_by_label("Token", exact=True).fill("made-up-token")
+        await _save(page)
+        want = {"url": "http://media-fetcher:8099", "token": True}
+        await _until(lambda: _is(setting(), want), "address and token saved")
+        # The token never comes back: its field stays empty and says one is kept
+        await _goto(page, instance, "setup/preferences", "ha-settings-row")
+        expect(await page.get_by_label("Token", exact=True).input_value() == "", "token shown")
+        await page.get_by_label("Address", exact=True).fill("")
+        await _save(page)
+        await _until(lambda: _is(setting(), {"url": None, "token": False}), "address forgotten")
+
+    await checks.run(
+        "the Media Fetcher app's address set and forgotten without the Supervisor", fetcher_address
+    )
 
     async def no_page_for_users() -> None:
         token = await api.login(*USER)
