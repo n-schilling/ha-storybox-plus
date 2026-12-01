@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-02
+
 ### Added
 
 - Tunes in the list of figures, as a kind of their own: with their genre, age and language from the cloud they take the search, the filters, lists, favourites and the CSV export like Tonies, and the dice suggests them too (one laid on no figure says so). A Tune opens as a page of its own with its chapters (read from the cloud, each with its star) and Lay on, where it lies and the figures it fits. Refresh from Tonies sits below the list of figures.
