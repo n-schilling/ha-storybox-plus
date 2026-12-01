@@ -222,7 +222,11 @@ export const TEXTS = {
     favAllOff: "Every chapter plays until the figure is taken off. Follow the favourites again",
     prefFavourites: "Favourites", prefFavMode: "How favourites play",
     prefFavModeHint: "On a Toniebox 2, for every figure with a star that has no setting of its own. Favourites first: placed on the box, a figure starts with its favourites and plays the other chapters after them. Random favourite first: the same, with another favourite at the front each time. Only the favourites: every other chapter is skipped and the box pauses after the last favourite. Only the favourites at bedtime: favourites first by day, only the favourites within a bedtime of the box. The same figure placed again within two minutes plays on where it was.",
-    pgFavourites: "Favourites", favListNone: "No chapter has a star yet. Open a figure and mark its best chapters, or tap the star of the chapter that plays.",
+    pgFavourites: "Favourites", favListNone: "No favourite yet. Open a figure and mark it or its best chapters, or tap a star in the player.",
+    favFigures: "Favourite Tonies", favFiguresHelp: "Tonies that are a favourite as a whole: marked with the star in the head of their page, or in the player, whose star offers the chapter or the whole Tonie. It steers nothing; the chapters with a star follow below.",
+    favWhat: "Favourite", tunesRefresh: "Refresh from Tonies", tunesReading: "Reading…", favChapterN: "Chapter {n}", favWholeTonie: "Whole Tonie", favNoChapter: "No chapter is playing",
+    favFigOn: "Mark the Tonie as a favourite", favFigOff: "Favourite Tonie: take the mark off", favFigChip: "Favourite",
+    favFilter: "Favourites", favFilter_tonies: "Tonies", favFilter_chapters: "Chapters", favFilter_both: "Both", csvFavourite: "Favourite",
     favListHelp: "Every chapter with a star. A chapter of a figure that stands on a Toniebox 2 plays with a tap.",
     favPlay: "Play on {box}", favOnBox: "on {box}",
     statFav: "Favourites", statFavShare: "of the listening time went to favourite chapters",
@@ -361,7 +365,7 @@ export const TEXTS = {
     listExport: "Export as CSV", listEdit: "Edit", listDelAsk: "Delete the list “{t}”? The figures stay as they are.", listKeep: "Keep", listNone: "No list yet. Make one for a season, for Christmas or carnival, for birthdays, for figures you borrowed, or simply to keep a large collection in order.",
     listsHelp: "Lists are yours: name them, give them an icon if you like, and put figures into as many as fit. A figure gets its lists in the player's tag or on its own page; the dice and automations can use them. They live in Home Assistant and belong to this account's figures, on every box.",
     listNameHint: "At most {n} characters", listAccount: "Account", listNoIcon: "No icon", listUsed: "{n} of {m} lists",
-    csvName: "Name", csvSeries: "Series", csvKind: "Kind", csvGenre: "Genre", csvAge: "From age", csvLanguage: "Language", csvChapters: "Chapters", csvLength: "Length", csvHousehold: "Household",
+    csvName: "Name", csvSeries: "Series", csvKind: "Kind", csvGenre: "Genre", csvAge: "From age", csvLanguage: "Language", csvChapters: "Chapters", csvLength: "Length", csvHousehold: "Household", csvLists: "Lists",
     e_name_empty: "A list needs a name.", e_name_too_long: "That name is too long for a list.", e_name_taken: "Another list already has this name.", e_too_many_lists: "No more lists fit. Delete one you no longer need.",
     e_invalid_icon: "This is no icon of Home Assistant.", e_other_account: "The figure belongs to another account than the list.",
   },
@@ -514,7 +518,11 @@ export const TEXTS = {
     favAllOff: "Alle Kapitel spielen, bis die Figur abgenommen wird. Wieder nach den Favoriten spielen",
     prefFavourites: "Favoriten", prefFavMode: "So spielen Favoriten",
     prefFavModeHint: "Auf einer Toniebox 2, für jede Figur mit Stern, die keine eigene Einstellung hat. Favoriten zuerst: Aufgesetzt beginnt eine Figur mit ihren Favoriten und spielt danach die übrigen Kapitel. Zufälliger Favorit zuerst: dasselbe, jedes Mal mit einem anderen Favoriten vorn. Nur Favoriten: Alle anderen Kapitel werden übersprungen, nach dem letzten Favoriten hält die Box an. Nur Favoriten zur Schlafenszeit: tagsüber Favoriten zuerst, innerhalb einer Schlafenszeit der Box nur die Favoriten. Dieselbe Figur, innerhalb von zwei Minuten wieder aufgesetzt, spielt dort weiter, wo sie war.",
-    pgFavourites: "Favoriten", favListNone: "Noch hat kein Kapitel einen Stern. Öffne eine Figur und markiere ihre besten Kapitel, oder tippe auf den Stern des Kapitels, das gerade läuft.",
+    pgFavourites: "Favoriten", favListNone: "Noch kein Favorit. Öffne eine Figur und markiere sie oder ihre besten Kapitel, oder tippe im Player auf einen Stern.",
+    favFigures: "Lieblings-Tonies", favFiguresHelp: "Tonies, die als Ganzes Favorit sind: markiert mit dem Stern im Kopf ihrer Seite oder im Player, dessen Stern Kapitel oder ganzen Tonie anbietet. Er steuert nichts; darunter folgen die Kapitel mit Stern.",
+    favWhat: "Favorit", tunesRefresh: "Von Tonies aktualisieren", tunesReading: "Wird gelesen…", favChapterN: "Kapitel {n}", favWholeTonie: "Ganzer Tonie", favNoChapter: "Gerade läuft kein Kapitel",
+    favFigOn: "Tonie als Liebling markieren", favFigOff: "Lieblings-Tonie: Markierung entfernen", favFigChip: "Liebling",
+    favFilter: "Lieblinge", favFilter_tonies: "Tonies", favFilter_chapters: "Kapitel", favFilter_both: "Beide", csvFavourite: "Liebling",
     favListHelp: "Alle Kapitel mit Stern. Ein Kapitel einer Figur, die auf einer Toniebox 2 steht, spielt mit einem Tipp.",
     favPlay: "Auf {box} spielen", favOnBox: "auf {box}",
     statFav: "Favoriten", statFavShare: "der Hörzeit entfielen auf Favoriten",
@@ -653,7 +661,7 @@ export const TEXTS = {
     listExport: "Als CSV exportieren", listEdit: "Bearbeiten", listDelAsk: "Liste „{t}“ löschen? Die Figuren bleiben, wie sie sind.", listKeep: "Behalten", listNone: "Noch keine Liste. Leg eine an: für eine Jahreszeit, für Weihnachten oder Karneval, für Geburtstage, für geliehene Tonies oder einfach für den Überblick in einer großen Sammlung.",
     listsHelp: "Listen gehören dir: Gib ihnen einen Namen, auf Wunsch ein Icon, und sortiere Figuren in so viele ein, wie passen. Zugeordnet wird im Player über das Etikett oder auf der Seite der Figur; Würfel und Automationen können sie nutzen. Sie liegen in Home Assistant und gelten für die Figuren dieses Kontos, auf jeder Box.",
     listNameHint: "Höchstens {n} Zeichen", listAccount: "Konto", listNoIcon: "Kein Icon", listUsed: "{n} von {m} Listen",
-    csvName: "Name", csvSeries: "Serie", csvKind: "Art", csvGenre: "Genre", csvAge: "Ab Alter", csvLanguage: "Sprache", csvChapters: "Kapitel", csvLength: "Länge", csvHousehold: "Haushalt",
+    csvName: "Name", csvSeries: "Serie", csvKind: "Art", csvGenre: "Genre", csvAge: "Ab Alter", csvLanguage: "Sprache", csvChapters: "Kapitel", csvLength: "Länge", csvHousehold: "Haushalt", csvLists: "Listen",
     e_name_empty: "Eine Liste braucht einen Namen.", e_name_too_long: "Der Name ist zu lang für eine Liste.", e_name_taken: "Eine andere Liste heißt schon so.", e_too_many_lists: "Es passen keine weiteren Listen. Lösch eine, die du nicht mehr brauchst.",
     e_invalid_icon: "Das ist kein Icon von Home Assistant.", e_other_account: "Die Figur gehört zu einem anderen Konto als die Liste.",
   },
@@ -1220,7 +1228,7 @@ export const BoxView = (Base) => class extends Base {
     // come with the answer, from the figures of the accounts themselves
     _suggestOpen(preset = {}) {
       this._sgg = { genres: new Set(preset.genres || []), age: preset.age ?? null, languages: new Set(preset.languages || []),
-        lists: new Set(preset.lists || []), choices: null, figure: undefined, matches: null, busy: false, error: null };
+        lists: new Set(preset.lists || []), favourite: !!preset.favourite, choices: null, figure: undefined, matches: null, busy: false, error: null };
       this._suggestAsk();
     }
 
@@ -1233,6 +1241,7 @@ export const BoxView = (Base) => class extends Base {
       if (what === "genre") flip(s.genres);
       else if (what === "lang") flip(s.languages);
       else if (what === "list") flip(s.lists);
+      else if (what === "fav") s.favourite = !s.favourite;
       else if (what === "age") s.age = s.age === Number(value) ? null : Number(value);
       else if (what !== "again") return;
       this._suggestAsk();
@@ -1244,7 +1253,7 @@ export const BoxView = (Base) => class extends Base {
       s.busy = true;
       s.error = null;
       this._renderSuggest();
-      const data = { genre: [...s.genres], language: [...s.languages], list: [...s.lists] };
+      const data = { genre: [...s.genres], language: [...s.languages], list: [...s.lists], favourite: s.favourite };
       if (s.age !== null) data.age = s.age;
       try {
         // The page and the card each call the action their own way (the card from its list)
@@ -1316,6 +1325,8 @@ export const BoxView = (Base) => class extends Base {
           group(t.sggLanguage, c.languages.map((l) => chip(`lang:${l.language}`, this._langName(l.language), s.languages.has(l.language))).join("")) +
           // The user's lists with bought figures in them, by name
           group(t.sggList, (c.lists || []).map((l) => chip(`list:${l.name}`, l.name, s.lists.has(l.name))).join("")) +
+          // The favourite Tonies, once there is one (or the filter is on)
+          group(t.favFilter, c.favourites || s.favourite ? chip("fav", t.favFigures, s.favourite) : "") +
           `<div class="muted small">${esc(t.sggHint)}</div>`;
         // The page (for administrators) turns the choice into an automation; the card has none
         if (this._isPage) html += `<div><ha-button appearance="plain" data-act="sgg:copy">` +
@@ -1536,8 +1547,14 @@ export const BoxView = (Base) => class extends Base {
       const fav = p.chapter == null ? null
         : typeof p.favourite === "boolean" ? p.favourite
           : typeof p.chapter_list?.[p.chapter]?.favourite === "boolean" ? p.chapter_list[p.chapter].favourite : null;
-      const starHtml = fav === null ? ""
-        : star ? iconButton(fav ? "star" : "starOff", fav ? t.favOff : t.favOn, `class="star now-star${fav ? " on" : ""}" data-act="${esc(star)}" data-i="${p.chapter}" aria-pressed="${fav}"`)
+      // On the page the one star stands for the chapter and the whole Tonie: filled while either
+      // is a favourite, it opens a choice of the two; the dashboard card knows the chapter only
+      const whole = this._isPage && typeof p.favourite_figure === "boolean" ? p.favourite_figure : null;
+      const on = fav === true || whole === true;
+      const starHtml = fav === null && whole === null ? ""
+        : star ? iconButton(on ? "star" : "starOff", whole !== null ? t.favWhat : fav ? t.favOff : t.favOn,
+          `class="star now-star${on ? " on" : ""}" data-act="${esc(star)}"${p.chapter != null ? ` data-i="${p.chapter}"` : ""} aria-pressed="${on}"` +
+          (whole !== null ? ' aria-haspopup="dialog"' : ""))
           : fav ? `<span class="now-star on" role="img" aria-label="${esc(t.favIs)}" title="${esc(t.favIs)}">${icon("star")}</span>` : "";
       // How the favourites steer the figure right now (the page knows it)
       const steering = p.favourites?.suspended ? t.favNowAll : p.favourites?.mode ? t[`favNow_${p.favourites.mode}`] : "";

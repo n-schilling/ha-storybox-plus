@@ -142,6 +142,9 @@
           },
           "lists": {
             "name": "Listes"
+          },
+          "favourite_tonie": {
+            "name": "Figurine favorite"
           }
         }
       },
@@ -497,6 +500,10 @@
         "list": {
           "name": "Listes",
           "description": "Noms ou ID de vos listes de la page ; une figurine de l'une d'elles convient ; aucune : toutes."
+        },
+        "favourite": {
+          "name": "Figurines favorites seulement",
+          "description": "Seulement les figurines marquées entières comme favorites."
         }
       }
     }

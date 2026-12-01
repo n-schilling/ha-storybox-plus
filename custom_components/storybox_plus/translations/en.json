@@ -142,6 +142,9 @@
           },
           "lists": {
             "name": "Lists"
+          },
+          "favourite_tonie": {
+            "name": "Favourite Tonie"
           }
         }
       },
@@ -497,6 +500,10 @@
         "list": {
           "name": "Lists",
           "description": "Names or IDs of your lists from the page; a figure in any of them fits; none: any."
+        },
+        "favourite": {
+          "name": "Favourite Tonies only",
+          "description": "Only figures marked as a favourite as a whole."
         }
       }
     }

@@ -142,6 +142,9 @@
           },
           "lists": {
             "name": "Listy"
+          },
+          "favourite_tonie": {
+            "name": "Ulubiona figurka"
           }
         }
       },
@@ -497,6 +500,10 @@
         "list": {
           "name": "Listy",
           "description": "Nazwy lub ID twoich list ze strony; pasuje figurka z dowolnej z nich; brak: wszystkie."
+        },
+        "favourite": {
+          "name": "Tylko ulubione figurki",
+          "description": "Tylko figurki oznaczone w całości jako ulubione."
         }
       }
     }

@@ -265,3 +265,8 @@ suggest_figure:
       selector:
         text:
           multiple: true
+    favourite:
+      required: false
+      example: true
+      selector:
+        boolean:

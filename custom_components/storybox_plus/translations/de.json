@@ -142,6 +142,9 @@
           },
           "lists": {
             "name": "Listen"
+          },
+          "favourite_tonie": {
+            "name": "Lieblings-Tonie"
           }
         }
       },
@@ -497,6 +500,10 @@
         "list": {
           "name": "Listen",
           "description": "Namen oder IDs deiner Listen von der Seite; ein Tonie aus einer davon passt; keine: alle."
+        },
+        "favourite": {
+          "name": "Nur Lieblings-Tonies",
+          "description": "Nur Tonies, die als Ganzes als Favorit markiert sind."
         }
       }
     }

@@ -114,6 +114,7 @@ SUGGEST_FIGURE_SCHEMA = vol.Schema(
         vol.Optional("age"): vol.All(vol.Coerce(int), vol.Range(min=0, max=99)),
         vol.Optional("language", default=[]): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional("list", default=[]): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("favourite", default=False): cv.boolean,
     }
 )
 
@@ -386,6 +387,10 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
         among = set()
         for coordinator in _coordinators(call.hass):
             among |= coordinator.config_entry.runtime_data.lists.members(names)
+    # Only figures marked as a favourite as a whole
+    if call.data["favourite"]:
+        favourites = {t.id for t in tonies if owners[t.id].favourite_figure(t.id)}
+        among = favourites if among is None else among & favourites
     figure, matches = suggest(
         tonies,
         lambda t: owners[t.id].figure_free(t.id, on_boxes),
@@ -410,7 +415,16 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
             else None
         ),
         "matches": matches,
-        "choices": {**choices(tonies), "lists": _list_choices(call.hass, tonies)},
+        "choices": {
+            **choices(tonies),
+            "lists": _list_choices(call.hass, tonies),
+            # How many bought figures are favourites as a whole
+            "favourites": sum(
+                1
+                for t in tonies
+                if t.kind is TonieKind.CONTENT and owners[t.id].favourite_figure(t.id)
+            ),
+        },
     }
 
 

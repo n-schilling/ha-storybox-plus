@@ -209,7 +209,18 @@ if (!customElements.get("storybox-plus-panel")) {
     .list-new-dlg .err:empty { display: none; }
     .card-actions .list-used { margin-inline-end: auto; align-self: center; }
     .list-new-dlg .btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
-    ha-icon-button.lists-open { flex: none; color: var(--secondary-text-color); }
+    ha-icon-button.lists-open, ha-icon-button.fig-fav { flex: none; color: var(--secondary-text-color); }
+    ha-icon-button.fig-fav.on { color: var(--state-active-color, var(--amber-color, #ffc107)); }
+    .fav-choices { display: flex; flex-direction: column; gap: 8px; padding: 4px 0 8px; }
+    .fav-choice { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 8px 16px; border-radius: 12px; cursor: pointer; outline: none;
+      border: 1px solid var(--divider-color); --mdc-icon-size: 28px; }
+    .fav-choice:hover, .fav-choice:focus-visible { background: color-mix(in srgb, var(--primary-text-color) 5%, transparent); }
+    .fav-choice ha-svg-icon { flex: none; color: var(--secondary-text-color); }
+    .fav-choice.on { border-color: color-mix(in srgb, #ffc107 60%, transparent); background: color-mix(in srgb, #ffc107 10%, transparent); }
+    .fav-choice.on ha-svg-icon { color: #ffc107; }
+    .fav-choice[disabled] { opacity: 0.5; pointer-events: none; }
+    .fav-choice .text { display: flex; flex-direction: column; min-width: 0; }
+    .list-export { display: flex; justify-content: flex-end; }
     ha-icon-button.lists-open.on { color: var(--primary-color); }
     .top.fav-share { margin-top: 12px; }
     .top ha-icon-button { flex: none; margin: -4px -8px -4px 0; }
@@ -296,6 +307,8 @@ if (!customElements.get("storybox-plus-panel")) {
       this._fLanguages = [];
       // The list the figures are filtered by (its ID); null: any
       this._fList = null;
+      // The favourites the figures are filtered by: "tonies", "chapters", "both"; null: any
+      this._fFav = null;
       // The figure whose lists are open in the dialog; a list being made, changed or deleted
       // on the page Lists: { edit (ID, "new"), name, icon, entry, del, busy }
       this._listsFor = null;
@@ -907,7 +920,8 @@ if (!customElements.get("storybox-plus-panel")) {
           // The dice above the figures opens the suggestion with the list's filters
           if (arg === "open") {
             const list = this._fList ? this._listById(this._fList)?.name : null;
-            this._suggestOpen({ genres: this._fGenres, age: this._fAge, languages: this._fLanguages, lists: list ? [list] : [] });
+            this._suggestOpen({ genres: this._fGenres, age: this._fAge, languages: this._fLanguages, lists: list ? [list] : [],
+              favourite: this._fFav === "tonies" });
           }
           else if (arg.startsWith("fig:")) {
             // The figure suggested opens on its own page; the dialog closes
@@ -1013,6 +1027,15 @@ if (!customElements.get("storybox-plus-panel")) {
         case "listcsv":
           this._listCsv(arg);
           return;
+        case "figcsv":
+          this._figuresCsv();
+          return;
+        case "tunesrefresh":
+          this._refreshTunes();
+          return;
+        case "figfav":
+          this._setFavouriteFigure(arg, el.getAttribute("aria-pressed") !== "true");
+          return;
         case "ctl": {
           const [boxId, command, value] = arg.split(":");
           // A time chosen in the sleep timer's dialog closes it
@@ -1070,13 +1093,21 @@ if (!customElements.get("storybox-plus-panel")) {
           this._command(boxId, "chapter", index);
           return;
         }
-        case "star": {
-          // The star beside the chapter that plays on a box: the chapter it was drawn for
-          // and the state it does not show yet, so a chapter that changed meanwhile is not hit
-          const p = this._boxById(arg)?.playback;
-          if (p?.tonie_id && el.dataset.i !== undefined) this._star(p.tonie_id, Number(el.dataset.i), el.getAttribute("aria-pressed") !== "true");
+        case "star":
+          // The star beside what plays on a box: a small choice of the chapter or the whole Tonie,
+          // for the chapter it was drawn for, so a chapter that changed meanwhile is not hit
+          this._favFor = { box: arg, chapter: el.dataset.i !== undefined ? Number(el.dataset.i) : null };
+          this._update();
+          return;
+        case "favch": {
+          const p = this._boxById(this._favFor?.box)?.playback;
+          const c = this._favFor?.chapter;
+          if (p?.tonie_id && c != null) this._star(p.tonie_id, c, !p.chapter_list?.[c]?.favourite);
           return;
         }
+        case "favfig":
+          this._setFavouriteFigure(arg, el.getAttribute("aria-pressed") !== "true");
+          return;
         case "starch": {
           // The star of one chapter: of a figure in a list, or of what is on a box (starch:<box>:<index>)
           const wanted = el.getAttribute("aria-pressed") !== "true";
@@ -1367,6 +1398,7 @@ if (!customElements.get("storybox-plus-panel")) {
         <div id="light"></div>
         <div id="suggest"></div>
         <div id="lists"></div>
+        <div id="favchoice"></div>
         <div id="listnew"></div>
         <input type="file" id="upload" accept="${AUDIO_TYPES}" multiple hidden>`;
       const frame = this.shadowRoot.getElementById("frame");
@@ -1392,6 +1424,7 @@ if (!customElements.get("storybox-plus-panel")) {
       // The suggestion stays open while the page draws itself anew
       if (this._sgg && !this.shadowRoot.querySelector("#suggest ha-dialog")) this._renderSuggest();
       this._renderLists();
+      this._renderFavChoice();
       this._renderListForm();
     }
 
@@ -2096,6 +2129,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const t = this._t;
       // What the account's figures carry, worked out by the integration as for the dice
       const c = this._library?.choices || { genres: [], ages: [], languages: [] };
+      // The dice, and the figures shown as a CSV file
       const dice = this._btn("sgg:open", t.sggOpen, "dice");
       const lists = this._lists.all;
       // A list deleted meanwhile filters no more
@@ -2111,14 +2145,16 @@ if (!customElements.get("storybox-plus-panel")) {
           select("language", t.sggLanguage, c.languages.map(({ language }) => ({ value: language, label: this._langName(language) }))));
       }
       if (lists.length) fields.push(select("list", t.listFilter, lists.map((l) => ({ value: l.id, label: l.name }))));
-      if (!fields.length) return `<div class="filters more">${dice}</div>`;
+      // Favourite Tonies, figures with favourite chapters, or either
+      fields.push(select("fav", t.favFilter, ["tonies", "chapters", "both"].map((v) => ({ value: v, label: t[`favFilter_${v}`] }))));
       const values = { genre: this._fGenres[0] || "any", age: this._fAge === null ? "any" : String(this._fAge), language: this._fLanguages[0] || "any",
-        list: this._fList || "any" };
+        list: this._fList || "any", fav: this._fFav || "any" };
       const take = {
         genre: (v) => { this._fGenres = v && v !== "any" ? [v] : []; },
         age: (v) => { this._fAge = v && v !== "any" ? Number(v) : null; },
         language: (v) => { this._fLanguages = v && v !== "any" ? [v] : []; },
         list: (v) => { this._fList = v && v !== "any" ? v : null; },
+        fav: (v) => { this._fFav = v && v !== "any" ? v : null; },
       };
       // One field each, so they sit side by side
       const forms = fields.map((field) => this._formSlot(`figfilter-${field.name}`, [field], { [field.name]: values[field.name] },
@@ -2129,20 +2165,27 @@ if (!customElements.get("storybox-plus-panel")) {
       return `<div class="filters more">${forms}${dice}</div>`;
     }
 
-    _figureList() {
-      const t = this._t;
-      const lib = this._library;
-      if (!lib.tonies.length) return this._section("", `<div class="muted">${esc(t.noFigures)}</div>`);
+    // The figures the search and the filters let through
+    _shownFigures() {
       const q = this._query.trim().toLowerCase();
       const genres = new Set(this._fGenres);
       const languages = new Set(this._fLanguages);
       const inList = this._fList ? new Set(this._listById(this._fList)?.tonies || []) : null;
-      const hit = (f) => (!inList || inList.has(f.id)) && (this._kind === "all" || f.kind === this._kind) &&
+      const chapters = (f) => !!f.favourites?.chapters?.length;
+      const fav = { tonies: (f) => !!f.favourite_figure, chapters, both: (f) => !!f.favourite_figure || chapters(f) }[this._fFav];
+      const hit = (f) => (!inList || inList.has(f.id)) && (!fav || fav(f)) && (this._kind === "all" || f.kind === this._kind) &&
         (!genres.size || genres.has(f.genre?.key)) &&
         (this._fAge === null || (Number.isFinite(f.min_age) && f.min_age <= this._fAge)) &&
         (!languages.size || languages.has(f.language)) &&
         (!q || [f.name, f.series, ...f.chapters.map((c) => c.title)].some((s) => s && String(s).toLowerCase().includes(q)));
-      const list = lib.tonies.filter(hit);
+      return this._library.tonies.filter(hit);
+    }
+
+    _figureList() {
+      const t = this._t;
+      const lib = this._library;
+      if (!lib.tonies.length) return this._section("", `<div class="muted">${esc(t.noFigures)}</div>`);
+      const list = this._shownFigures();
       const all = list.length === lib.tonies.length;
       const count = `<div class="muted small count">${esc(all
         ? (list.length === 1 ? t.figure1 : fill(t.figuresAll, { n: this._fmt(list.length) }))
@@ -2150,7 +2193,8 @@ if (!customElements.get("storybox-plus-panel")) {
       if (!list.length) return count + this._section("", `<div class="muted">${esc(t.noMatch)}</div>`);
       const boxes = new Map((this._overview?.boxes || []).map((b) => [b.id, b.name]));
       const households = new Map(lib.households.length > 1 ? lib.households.map((h) => [h.id, h.name]) : []);
-      return count + `<ha-card class="list"><div class="card-content">${list.map((f) => this._figureRow(f, boxes, households)).join("")}</div></ha-card>`;
+      return count + `<ha-card class="list"><div class="card-content">${list.map((f) => this._figureRow(f, boxes, households)).join("")}</div></ha-card>` +
+        `<div class="list-export">${this._btn("figcsv", t.listExport, "download")}</div>`;
     }
 
     // What a figure is, in a line: series, language, kind, household
@@ -2163,6 +2207,7 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureBadges(f, boxes) {
       const t = this._t;
       return (f.on_box ? this._chip(fill(t.onBox, { box: boxes.get(f.on_box) || f.on_box }), "on") : "") +
+        (f.favourite_figure ? this._chip(t.favFigChip, "fav") : "") +
         this._listChips(f.id) +
         (f.transcoding ? this._chip(t.transcoding, "warn") : "") +
         (f.favourites?.chapters?.length
@@ -2224,7 +2269,7 @@ if (!customElements.get("storybox-plus-panel")) {
       return `<ha-card><div class="card-content bare head-fig">${this._pic(f.image_url)}<div class="text">` +
         `${sub ? `<span>${sub}</span>` : ""}<span class="facts-line">${esc(facts.join(" · "))}</span>` +
         `<span class="supporting">${esc(meta.join(" · "))}</span></div>` +
-        `<span class="badges">${this._figureBadges(f, boxes)}</span>${this._figureTools(f.id)}</div></ha-card>`;
+        `<span class="badges">${this._figureBadges(f, boxes)}</span>${this._figureStar(f.id)}${this._figureTools(f.id)}</div></ha-card>`;
     }
 
     _chaptersView(f) {
@@ -2766,6 +2811,85 @@ if (!customElements.get("storybox-plus-panel")) {
       return iconButton(n ? "tag" : "tagOutline", label, `class="lists-open${n ? " on" : ""}" data-act="listsfor:${esc(tonieId)}" aria-haspopup="dialog"`);
     }
 
+    // The star of a whole Tonie, where no chapter plays: in the head of its page
+    _figureStar(tonieId) {
+      const t = this._t;
+      const fav = this._favouriteFigure(tonieId);
+      return iconButton(fav ? "star" : "starOff", fav ? t.favFigOff : t.favFigOn,
+        `class="fig-fav${fav ? " on" : ""}" data-act="figfav:${esc(tonieId)}" aria-pressed="${fav}"`);
+    }
+
+    // The choice behind the player's star, in Home Assistant's dialog: the chapter that plays
+    // and the whole Tonie, each a button with its own star; it stays open for both
+    _renderFavChoice() {
+      const host = this.shadowRoot.getElementById("favchoice");
+      if (!host) return;
+      const t = this._t;
+      let dialog = host.firstElementChild;
+      const b = this._favFor ? this._boxById(this._favFor.box) : null;
+      const p = b?.playback;
+      if (!p?.tonie_id || this._area !== "boxes" || this._sub) {
+        this._favFor = null;
+        if (dialog) dialog.open = false;
+        return;
+      }
+      if (!dialog) {
+        dialog = document.createElement("ha-dialog");
+        this._favHtml = null;
+        dialog.addEventListener("closed", (e) => {
+          if (e.target !== dialog) return;
+          this._favFor = null;
+          dialog.remove();
+        });
+        host.append(dialog);
+      }
+      dialog.width = "small";
+      dialog.headerTitle = t.favWhat;
+      dialog.headerSubtitle = p.tonie_name || "";
+      const c = this._favFor.chapter;
+      const chapter = c != null ? p.chapter_list?.[c] : null;
+      const chOn = !!chapter?.favourite;
+      const figOn = !!p.favourite_figure;
+      const busy = !!this._starBusy || !!this._figFavBusy;
+      const choice = (act, on, label, sub, disabled, attrs = "") =>
+        `<div class="fav-choice${on ? " on" : ""}" role="button" tabindex="0" aria-pressed="${on}" data-act="${act}"${attrs}${disabled || busy ? ' aria-disabled="true" disabled' : ""}>` +
+        `${icon(on ? "star" : "starOff")}<span class="text"><span class="headline">${esc(label)}</span>${sub ? `<span class="supporting">${esc(sub)}</span>` : ""}</span></div>`;
+      const html = `<div class="fav-choices">` +
+        choice("favch", chOn, c != null ? fill(t.favChapterN, { n: this._fmt(c + 1) }) : t.chapter, chapter?.title || (c == null ? t.favNoChapter : ""), c == null) +
+        choice(`favfig:${esc(p.tonie_id)}`, figOn, t.favWholeTonie, p.tonie_name || "", false) + `</div>`;
+      if (html !== this._favHtml) {
+        this._favHtml = html;
+        dialog.innerHTML = html;
+      }
+      dialog.open = true;
+    }
+
+    // Whether a figure is a favourite as a whole: as the library or the box it stands on says
+    _favouriteFigure(tonieId) {
+      const f = this._figure(tonieId);
+      if (f) return !!f.favourite_figure;
+      return !!(this._overview?.boxes || []).find((b) => b.playback?.tonie_id === tonieId)?.playback?.favourite_figure;
+    }
+
+    // A whole figure marked as a favourite, or the mark taken off; the page follows at once
+    async _setFavouriteFigure(tonieId, favourite) {
+      if (!this._hass || this._figFavBusy) return;
+      this._figFavBusy = true;
+      this._note = null;
+      try {
+        const answer = await this._hass.callWS({ type: "storybox_plus/favourites/figure", tonie_id: tonieId, favourite });
+        const f = this._figure(tonieId);
+        if (f) f.favourite_figure = answer.favourite_figure;
+        for (const b of this._overview?.boxes || []) {
+          if (b.playback?.tonie_id === tonieId) b.playback.favourite_figure = answer.favourite_figure;
+        }
+      } catch (err) {
+        this._note = this._error(err);
+      }
+      this._figFavBusy = false;
+      this._render();
+    }
+
     // The lists of a figure in Home Assistant's dialog: each to tick, and a button to a new one
     _renderLists() {
       const host = this.shadowRoot.getElementById("lists");
@@ -3006,26 +3130,37 @@ if (!customElements.get("storybox-plus-panel")) {
       window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     }
 
-    // One list as a CSV file: what the figures are, a row each, as a spreadsheet opens it
+    // Figures as a CSV file: what they are and their lists, a row each, as a spreadsheet opens it
     // (semicolons, UTF-8 with its mark, so umlauts show; a leading = + - @ tab or return stays text)
-    _listCsv(listId) {
+    _csv(figures, title) {
       const t = this._t;
-      const l = this._listById(listId);
-      if (!l || !this._library) return;
       const households = new Map(this._library.households.map((h) => [h.id, h.name]));
-      const members = new Set(l.tonies);
       const cell = (v) => {
         // A cell a spreadsheet would read as a formula (also after a tab or line break) stays text
         const text = /^[=+\-@\t\r]/.test(String(v ?? "")) ? `'${v}` : String(v ?? "");
         return /[";\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
       };
-      const head = [t.csvName, t.csvSeries, t.csvKind, t.csvGenre, t.csvAge, t.csvLanguage, t.csvChapters, t.csvLength, t.csvHousehold];
-      const rows = this._library.tonies.filter((f) => members.has(f.id)).map((f) => [
+      const head = [t.csvName, t.csvSeries, t.csvKind, t.csvGenre, t.csvAge, t.csvLanguage, t.csvChapters, t.csvLength, t.csvHousehold, t.csvLists, t.csvFavourite];
+      const rows = figures.map((f) => [
         f.name, f.series, t[`kind1_${f.kind}`], f.genre?.title || f.genre?.key, Number.isFinite(f.min_age) ? f.min_age : "",
-        this._language(f.language), f.chapters.length, total(f), households.get(f.household_id)]);
-      const slug = l.name.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "list";
+        this._language(f.language), f.chapters.length, total(f), households.get(f.household_id),
+        this._listsOf(f.id).map((l) => l.name).join(", "), f.favourite_figure ? "★" : ""]);
+      const slug = title.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "list";
       this._saveFile(`storybox-${slug}-${new Date().toISOString().slice(0, 10)}.csv`,
-        `﻿${[head, ...rows].map((r) => r.map(cell).join(";")).join("\r\n")}\r\n`, "text/csv;charset=utf-8");
+        `\ufeff${[head, ...rows].map((r) => r.map(cell).join(";")).join("\r\n")}\r\n`, "text/csv;charset=utf-8");
+    }
+
+    // One list as a CSV file
+    _listCsv(listId) {
+      const l = this._listById(listId);
+      if (!l || !this._library) return;
+      const members = new Set(l.tonies);
+      this._csv(this._library.tonies.filter((f) => members.has(f.id)), l.name);
+    }
+
+    // The figures as the list shows them, with the search and the filters, as a CSV file
+    _figuresCsv() {
+      if (this._library) this._csv(this._shownFigures(), this._t.pgFigures);
     }
 
     // The page Lists: a new one to make, then every list with its figures, export, change, delete
@@ -3066,8 +3201,17 @@ if (!customElements.get("storybox-plus-panel")) {
       if (state) return state;
       const boxes = new Map((this._overview?.boxes || []).map((b) => [b.id, b]));
       const figures = this._library.tonies.filter((f) => f.favourites?.chapters?.length);
-      if (!figures.length) return this._section("", `<div class="muted">${esc(t.favListNone)}</div>`);
-      return figures.map((f, at) => {
+      const whole = this._library.tonies.filter((f) => f.favourite_figure);
+      if (!figures.length && !whole.length) return this._section("", `<div class="muted">${esc(t.favListNone)}</div>`);
+      // The favourite Tonies, each opening its page, its star taking the mark off
+      const tonies = whole.length ? this._section(t.favFigures, whole.map((f) => {
+        const box = boxes.get(f.on_box);
+        const sub = [f.series, box ? fill(t.favOnBox, { box: box.name || box.id }) : ""].filter(Boolean).map(esc).join(" · ");
+        return `<div class="item"><div class="main" role="button" tabindex="0" data-act="openfig" data-key="${esc(f.id)}" title="${esc(t.openFigure)}">` +
+          `${this._pic(f.image_url)}<div class="text"><span class="headline">${esc(f.name)}</span>${sub ? `<span class="supporting">${sub}</span>` : ""}</div></div>` +
+          iconButton("star", `${t.favFigOff}: ${f.name}`, `class="fig-fav on" data-act="figfav:${esc(f.id)}" aria-pressed="true"`) + `</div>`;
+      }).join(""), { cls: "list", help: t.favFiguresHelp }) : "";
+      return tonies + figures.map((f, at) => {
         const box = boxes.get(f.on_box);
         const live = box?.generation === "toniebox_2" && box.online === true;
         const where = box ? fill(live ? t.favPlay : t.favOnBox, { box: box.name || box.id }) : "";
@@ -3224,7 +3368,10 @@ if (!customElements.get("storybox-plus-panel")) {
             `${sub ? `<span class="supporting">${esc(sub)}</span>` : ""}</div>${on ? this._chip(t.tuneInUse, "on") : ""}</div>`;
         }).join("")
         : `<div class="item muted">${esc(t.noTunes)}</div>`;
-      let html = this._section(t.tunesTitle, rows, { cls: "list", help: t.tunesHelp });
+      // The Tunes come with the account's poll; a Tune just bought is read at once on request
+      const busy = !!this._tunesBusy;
+      let html = (this._tunesError ? this._errHtml(this._tunesError) : "") + this._section(t.tunesTitle, rows, { cls: "list", help: t.tunesHelp,
+        actions: this._btn("tunesrefresh", busy ? t.tunesReading : t.tunesRefresh, "refresh", { disabled: busy }) });
       // A voucher counts for an account
       const entries = this._loadedEntries();
       for (const e of entries) {
@@ -3247,6 +3394,21 @@ if (!customElements.get("storybox-plus-panel")) {
         html += this._section(t.fromCode, form, { help: t.codeHint, actions: this._btn("codeadd", t.add, "check", { look: "filled", disabled: c.busy }) });
       }
       return html;
+    }
+
+    // The bought Tunes read from the cloud now, not at the next poll
+    async _refreshTunes() {
+      if (!this._hass || this._tunesBusy || !this._library) return;
+      this._tunesBusy = true;
+      this._tunesError = null;
+      this._render();
+      try {
+        this._library.tunes = (await this._hass.callWS({ type: "storybox_plus/tunes/refresh" })).tunes;
+      } catch (err) {
+        this._tunesError = this._error(err);
+      }
+      this._tunesBusy = false;
+      this._render();
     }
 
     async _redeemVoucher(entryId) {
@@ -3671,7 +3833,7 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // The data of the suggestion action for the filters chosen, in YAML lines below "data:"
-    _suggestData({ genres, age, languages, lists }, indent) {
+    _suggestData({ genres, age, languages, lists, favourite }, indent) {
       const q = (v) => JSON.stringify(v);
       const pad = " ".repeat(indent);
       const lines = [];
@@ -3679,6 +3841,7 @@ if (!customElements.get("storybox-plus-panel")) {
       if (Number.isFinite(age)) lines.push(`${pad}age: ${age}`);
       if (languages?.size || languages?.length) lines.push(`${pad}language: [${[...languages].map(q).join(", ")}]`);
       if (lists?.size || lists?.length) lines.push(`${pad}list: [${[...lists].map(q).join(", ")}]`);
+      if (favourite) lines.push(`${pad}favourite: true`);
       return lines.length ? `${" ".repeat(indent - 2)}data:\n${lines.join("\n")}\n` : "";
     }
 

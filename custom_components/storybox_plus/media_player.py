@@ -191,6 +191,8 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             "tonie_id": tonie.id if tonie else None,
             # The names of the user's lists the figure is in; None without a figure of the account
             "lists": self.coordinator.figure_lists(tonie.id) if tonie else None,
+            # Whether the figure is a favourite as a whole; None without a figure of the account
+            "favourite_tonie": self.coordinator.favourite_figure(tonie.id) if tonie else None,
             # The button "keep awake" (mode, on, active); None while the box's settings have none
             "keep_awake": self.coordinator.keep_awake(self._box_id),
             # Why the figure is paused whenever it plays (blocked, figure, box), and from

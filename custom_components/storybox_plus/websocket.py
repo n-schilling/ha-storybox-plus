@@ -124,6 +124,8 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_refresh_figure)
     async_register_command(hass, websocket_set_favourites)
     async_register_command(hass, websocket_star)
+    async_register_command(hass, websocket_favourite_figure)
+    async_register_command(hass, websocket_tunes_refresh)
     async_register_command(hass, websocket_box_favourites)
     async_register_command(hass, websocket_cloud_check)
     async_register_command(hass, websocket_update_figure)
@@ -176,6 +178,7 @@ def _tonie_dict(
     on_box: str | None,
     favourites: dict[str, Any] | None = None,
     volume: int | None = None,
+    favourite_figure: bool = False,
 ) -> dict[str, Any]:
     return {
         "id": tonie.id,
@@ -198,6 +201,8 @@ def _tonie_dict(
         "live": tonie.live,
         "on_box": on_box,
         "favourites": favourites,
+        # The whole figure marked as a favourite
+        "favourite_figure": favourite_figure,
         "volume": volume,
         # Bought figures only: genre (key and title) and the age it is meant from
         "genre": (
@@ -230,6 +235,7 @@ def _figure_answer(coordinator: StoryboxCoordinator, tonie: Tonie) -> dict[str, 
             _on_box(coordinator.data, tonie.id),
             coordinator.stars(tonie.id).describe(tonie),
             coordinator.volumes.get(tonie.id),
+            coordinator.stars(tonie.id).figure(tonie.id),
         ),
         "shuffle_on_swap": coordinator.shuffles.enabled(tonie.id),
         **_figure_limits(coordinator, tonie.id),
@@ -326,6 +332,7 @@ def _box_dict(
             # For the page's chapter list: every chapter by name and length, and its star
             "chapter_list": _chapter_list(tonie, coordinator.playing_stars(tonie)),
             "favourites": _box_favourites(coordinator, box_state, tonie),
+            "favourite_figure": coordinator.stars(tonie.id).figure(tonie.id) if tonie else None,
             "playing": play.playing,
             "paused": play.paused,
             "ended": play.ended,
@@ -344,6 +351,7 @@ def _box_dict(
             "chapters": len(tonie.chapters) if tonie else None,
             "chapter_list": _chapter_list(tonie, coordinator.playing_stars(tonie)),
             "favourites": _box_favourites(coordinator, box_state, tonie),
+            "favourite_figure": coordinator.stars(tonie.id).figure(tonie.id) if tonie else None,
             "playing": False,
             "paused": None,
             "ended": None,
@@ -655,7 +663,13 @@ async def websocket_library(
         coordinator = entry.runtime_data.coordinator
         tonies.extend(
             {
-                **_tonie_dict(t, _on_box(data, t.id), favourites.describe(t), volumes.get(t.id)),
+                **_tonie_dict(
+                    t,
+                    _on_box(data, t.id),
+                    favourites.describe(t),
+                    volumes.get(t.id),
+                    favourites.figure(t.id),
+                ),
                 "shuffle_on_swap": shuffles.enabled(t.id),
                 **_figure_limits(coordinator, t.id),
             }
@@ -2496,3 +2510,52 @@ async def websocket_list_assign(hass: HomeAssistant, msg: dict[str, Any]) -> Sto
         _figure_of(hass, entry, msg["tonie_id"])
     await entry.runtime_data.lists.async_assign(msg["list_id"], msg["tonie_id"], msg["member"])
     return entry
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/favourites/figure",
+        probatio.Required("tonie_id"): str,
+        probatio.Required("favourite"): bool,
+    }
+)
+@async_response
+async def websocket_favourite_figure(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Mark a whole figure of an account as a favourite, or take the mark off."""
+    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
+        return
+    coordinator = entry.runtime_data.coordinator
+    stars = coordinator.stars(msg["tonie_id"])
+    await stars.async_set_figure(msg["tonie_id"], msg["favourite"])
+    # The player's attribute follows
+    coordinator.async_update_listeners()
+    connection.send_result(msg["id"], {"favourite_figure": stars.figure(msg["tonie_id"])})
+
+
+@require_admin
+@websocket_command({probatio.Required("type"): f"{DOMAIN}/tunes/refresh"})
+@async_response
+async def websocket_tunes_refresh(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Read the bought Tunes of every account from the cloud now, not at the next poll."""
+    entries = _loaded_entries(hass)
+    read = await asyncio.gather(*(e.runtime_data.coordinator.async_read_tunes() for e in entries))
+    if entries and not any(read):
+        connection.send_error(msg["id"], "cloud_error", "The cloud did not answer with the Tunes")
+        return
+    connection.send_result(
+        msg["id"],
+        {
+            "tunes": [
+                _tune_dict(t, e.runtime_data.coordinator)
+                for e in entries
+                for t in e.runtime_data.coordinator.tunes or ()
+            ]
+        },
+    )

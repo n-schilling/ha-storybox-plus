@@ -182,3 +182,23 @@ async def test_used_up_tune_fits_nothing(
         client, {"type": f"{DOMAIN}/figure/tune", "tonie_id": CREATIVE_ID, "tune_id": "my-tune-1"}
     )
     assert result["error"]["code"] == "unsuitable_tune"
+
+
+async def test_tunes_read_now(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    """A Tune bought meanwhile shows at once when the page asks; a failed read says so."""
+    await _setup(hass, cloud, config_entry)
+    client = await hass_ws_client(hass)
+    assert (await _call(client, {"type": f"{DOMAIN}/tunes/refresh"}))["result"] == {"tunes": []}
+    cloud.main.tunes = [tune()]
+    result = await _call(client, {"type": f"{DOMAIN}/tunes/refresh"})
+    assert [t["id"] for t in result["result"]["tunes"]] == ["my-tune-1"]
+    cloud.main.tunes_status = 500
+    failed = await _call(client, {"type": f"{DOMAIN}/tunes/refresh"})
+    assert failed["error"]["code"] == "cloud_error"
+    assert len(config_entry.runtime_data.coordinator.tunes or []) == 1

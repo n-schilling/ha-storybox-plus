@@ -475,14 +475,14 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._watch_midnight()
         await self._async_read_notices()
         await self._async_auto_lock(state)
-        await self._async_read_tunes()
+        await self.async_read_tunes()
         await self._async_read_cloud_info(state)
         self._follow_box_names(state)
         self._settle_presence(state)
         return state
 
-    async def _async_read_tunes(self) -> bool:
-        """Read the bought Tunes; a failed read keeps the last ones and answers False.
+    async def async_read_tunes(self) -> bool:
+        """Read the bought Tunes now; a failed read keeps the last ones and answers False.
 
         A Tune that came onto a figure or left one since the last read is
         logged, whoever laid it on or took it off.
@@ -528,7 +528,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
     async def async_redeem_voucher(self, code: str) -> int:
         """Redeem a Tunes voucher for the account; the Tunes are read anew."""
         count = await self.client.async_redeem_voucher(code)
-        await self._async_read_tunes()
+        await self.async_read_tunes()
         self.async_update_listeners()
         return count
 
@@ -576,7 +576,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         for attempt in range(TUNE_CONFIRM_TRIES):
             if attempt:
                 await asyncio.sleep(TUNE_CONFIRM_PAUSE)
-            if not await self._async_read_tunes():
+            if not await self.async_read_tunes():
                 continue
             on = self.tune_on(tonie_id)
             if (on.id if on else None) == tune_id:
@@ -1462,6 +1462,12 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         owner = tonie_owner(self.hass, tonie_id)
         runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
         return runtime.lists.of(tonie_id) if runtime is not None else None
+
+    def favourite_figure(self, tonie_id: str) -> bool | None:
+        """Return whether a figure is a favourite as a whole; None for one of no account."""
+        if tonie_owner(self.hass, tonie_id) is None:
+            return None
+        return self.stars(tonie_id).figure(tonie_id)
 
     def stars(self, tonie_id: str) -> FavouriteChapters:
         """Return who keeps the stars of a figure: one account, also where several have it."""
@@ -2513,7 +2519,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
 
     async def async_refuse_tune(self, tonie_id: str) -> None:
         """Refuse a change of chapters while a Tune lies on the figure, after reading the Tunes."""
-        await self._async_read_tunes()
+        await self.async_read_tunes()
         if (on := self.tune_on(tonie_id)) is not None:
             _LOGGER.info(
                 "%s carries Tune %r: no chapters added", self._figure_name(tonie_id), on.title

@@ -1154,6 +1154,7 @@ async def test_runs_are_written_and_removed_with_the_account(
                 "paused": None,
             }
         },
+        "figures": [],
         "firsts": {},
         "gone": {},
     }

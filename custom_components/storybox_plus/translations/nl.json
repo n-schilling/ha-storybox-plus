@@ -142,6 +142,9 @@
           },
           "lists": {
             "name": "Lijsten"
+          },
+          "favourite_tonie": {
+            "name": "Favoriete figuur"
           }
         }
       },
@@ -497,6 +500,10 @@
         "list": {
           "name": "Lijsten",
           "description": "Namen of ID's van je lijsten op de pagina; een figuur uit een ervan past; geen: alle."
+        },
+        "favourite": {
+          "name": "Alleen favoriete figuren",
+          "description": "Alleen figuren die als geheel als favoriet zijn gemarkeerd."
         }
       }
     }

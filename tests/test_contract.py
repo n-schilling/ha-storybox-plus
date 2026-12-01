@@ -101,6 +101,7 @@ async def test_attributes(
         "favourite",
         "tonie_id",
         "lists",
+        "favourite_tonie",
         "media_album_name",
         "media_title",
         "media_track",
@@ -145,12 +146,12 @@ async def test_events(
     push.last.removed()
     assert _event(hass, FIGURE) == (
         "removed",
-        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": []},
+        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": [], "favourite_tonie": False},
     )
     push.last.playback(tonie_id=TONIE_ID)
     assert _event(hass, FIGURE) == (
         "placed",
-        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": []},
+        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": [], "favourite_tonie": False},
     )
 
     cloud.main.notices = [{"id": "n1", "text": "Hello", "read": False, "ntype": "news"}]
@@ -197,6 +198,8 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/upload/allowed",
         f"{DOMAIN}/favourites/set",
         f"{DOMAIN}/favourites/star",
+        f"{DOMAIN}/favourites/figure",
+        f"{DOMAIN}/tunes/refresh",
         f"{DOMAIN}/box/favourites",
         f"{DOMAIN}/cloud/check",
         f"{DOMAIN}/figure/refresh",
@@ -260,7 +263,7 @@ async def test_stores(
     assert stores == {
         "analytics": (1, {"active", "chapters", "days", "hours", "placements", "seen"}),
         "battery": (1, {"cycles", "open"}),
-        "favourites": (1, {"firsts", "gone", "runs", "tonies"}),
+        "favourites": (1, {"figures", "firsts", "gone", "runs", "tonies"}),
         "notices": (1, {"seen"}),
         "settings": (
             1,

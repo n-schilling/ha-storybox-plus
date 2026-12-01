@@ -1179,8 +1179,8 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         # Genre, age and language from the figures themselves; the dice suggests a free one
         await _goto(page, instance, "figures/list", ".item")
         await _until(
-            lambda: _count_is(page.locator(f"{PANEL} .filters.more .haform"), 3),
-            "the filters by genre, age and language",
+            lambda: _count_is(page.locator(f"{PANEL} .filters.more .haform"), 4),
+            "the filters by genre, age, language and favourites",
         )
         if shots is not None:
             await page.wait_for_timeout(600)
@@ -1444,8 +1444,8 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         row = await page.locator(f"{PANEL} .item[data-key='fig-fox']").inner_text()
         expect("Christmas" in row and "Borrowed from Anna" in row, row)
         await _until(
-            lambda: _count_is(page.locator(f"{PANEL} .filters.more .haform"), 4),
-            "the filter by list beside genre, age and language",
+            lambda: _count_is(page.locator(f"{PANEL} .filters.more .haform"), 5),
+            "the filter by list beside genre, age, language and favourites",
         )
         if shots is not None:
             await page.wait_for_timeout(600)
@@ -1458,6 +1458,15 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await page.wait_for_url("**/figures/list")
         count = page.locator(f"{PANEL} .count")
         await _until(lambda: _has_text(count, "1 of"), "only the list's figure")
+        # The figures shown, with the list's filter, export the same way as a list, with their lists
+        async with page.expect_download() as info:
+            await page.locator(f"{PANEL} ha-button[data-act=figcsv]").click()
+        shown = await info.value
+        expect(shown.suggested_filename.startswith("storybox-figures-"), shown.suggested_filename)
+        saved = await shown.path()
+        rows = (await asyncio.to_thread(saved.read_bytes)).decode("utf-8-sig").strip().split("\r\n")
+        expect(rows[0].endswith(";Household;Lists;Favourite") and len(rows) == 2, str(rows))
+        expect(rows[1].startswith("The Clever Fox;") and "Christmas" in rows[1], rows[1])
         if shots is not None:
             await page.wait_for_timeout(600)
             await page.screenshot(path=str(shots / "ui-figures-filtered.png"))
@@ -1522,6 +1531,55 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await _until(lambda: _has_text(sheet, "No list yet"), "the hint again")
 
     await checks.run("lists: made, ticked in the player, filtered, exported, deleted", lists)
+
+    async def favourite_tonies() -> None:
+        # The player's one star offers the chapter or the whole Tonie
+        await _goto(page, instance, "boxes/overview", ".now")
+        await page.locator(f"{PANEL} .now ha-icon-button.now-star").first.click()
+        choice = page.locator(f"{PANEL} #favchoice ha-dialog")
+        await choice.locator(".fav-choice").first.wait_for()
+        expect(await choice.locator(".fav-choice").count() == 2, "two choices")
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "ui-fav-choice.png"))
+        await page.keyboard.press("Escape")
+        await _until(lambda: _gone(choice), "the choice closed")
+        # A whole Tonie marked with the star in the head of its page; the favourites list it first
+        await _goto(page, instance, "figures/list?key=fig-fox", ".head-fig")
+        star = page.locator(f"{PANEL} .head-fig ha-icon-button.fig-fav")
+        expect(await star.get_attribute("aria-pressed") == "false", "marked too early")
+        await star.click()
+
+        async def marked() -> bool:
+            return bool((await _library(api, instance))["fig-fox"]["favourite_figure"])
+
+        await _until(marked, "the favourite Tonie in the integration")
+        await _until(lambda: _attr(star, "aria-pressed", "true"), "the star filled")
+        head = await page.locator(f"{PANEL} .head-fig").inner_text()
+        expect("Favourite" in head, head)
+        await _goto(page, instance, "figures/favourites", ".fav-fig")
+        sheet = page.locator(f"{PANEL} #sheet")
+        await _until(lambda: _has_text(sheet, "Favourite Tonies"), "the section of the Tonies")
+        if shots is not None:
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "ui-favourites.png"))
+        # The dice offers the favourite Tonies
+        await _goto(page, instance, "figures/list", ".item")
+        await page.locator(f"{PANEL} ha-button[data-act='sgg:open']").click()
+        chip = page.locator(f"{PANEL} #suggest ha-filter-chip[label='Favourite Tonies']")
+        await chip.wait_for()
+        await page.keyboard.press("Escape")
+        await _until(lambda: _gone(page.locator(f"{PANEL} #suggest ha-dialog")), "dice closed")
+        # Taken off on the favourites page, the section goes
+        await _goto(page, instance, "figures/favourites", ".fav-fig")
+        await page.locator(f"{PANEL} ha-icon-button.fig-fav").first.click()
+        await _until(lambda: _negate(marked), "the mark taken off")
+        await _until(
+            lambda: _negate(lambda: _has_text(sheet, "Favourite Tonies")), "the section gone"
+        )
+
+    await checks.run("whole Tonies as favourites: star, section, dice", favourite_tonies)
 
     async def creative_settings() -> None:
         await _goto(page, instance, "figures/list?key=fig-grandma&view=settings", "ha-settings-row")
@@ -1832,6 +1890,18 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         # The page of the Tunes lists them
         await _goto(page, instance, "figures/tunes", ".item")
         expect("Bought Tunes" in await page.locator(f"{PANEL} #sheet").inner_text(), "no list")
+        # A Tune just bought is read from the cloud at once
+        button = page.locator(f"{PANEL} ha-button[data-act=tunesrefresh]")
+        await button.click()
+        await _until(lambda: _text_is(button, "Refresh from Tonies"), "the Tunes read again")
+        expect(
+            await page.locator(f"{PANEL} #sheet ha-alert[alert-type=error]").count() == 0, "error"
+        )
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.locator(f"{PANEL} ha-card").first.screenshot(
+                path=str(shots / "ui-tunes.png")
+            )
 
     await checks.run("Tunes: one laid on a creative figure and taken off again", tunes)
 

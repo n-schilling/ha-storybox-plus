@@ -142,6 +142,9 @@
           },
           "lists": {
             "name": "Liste"
+          },
+          "favourite_tonie": {
+            "name": "Personaggio preferito"
           }
         }
       },
@@ -497,6 +500,10 @@
         "list": {
           "name": "Liste",
           "description": "Nomi o ID delle tue liste della pagina; va bene una figura di una qualsiasi; nessuna: tutte."
+        },
+        "favourite": {
+          "name": "Solo personaggi preferiti",
+          "description": "Solo personaggi segnati interi come preferiti."
         }
       }
     }

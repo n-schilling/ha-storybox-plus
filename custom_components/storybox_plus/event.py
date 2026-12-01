@@ -14,6 +14,7 @@ from .const import (
     ATTR_CHAPTERS,
     ATTR_CHAPTERS_LEFT,
     ATTR_FAILED,
+    ATTR_FAVOURITE_TONIE,
     ATTR_KIND,
     ATTR_LISTS,
     ATTR_MINUTES_LEFT,
@@ -74,6 +75,7 @@ class FigureEvent(BoxEntity, EventEntity):
             ATTR_TONIE_ID: tonie_id,
             ATTR_TONIE: tonie.name if tonie else None,
             ATTR_LISTS: self.coordinator.figure_lists(tonie_id) if tonie else None,
+            ATTR_FAVOURITE_TONIE: self.coordinator.favourite_figure(tonie_id) if tonie else None,
         }
 
     @callback

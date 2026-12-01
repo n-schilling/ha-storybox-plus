@@ -32,6 +32,9 @@ so a restart of Home Assistant changes nothing for a figure that plays.
 The chapters of a bought figure are kept by their position, those of a
 creative figure by their ID, so a star stays with its chapter when the
 chapters are arranged anew.
+
+A whole figure can be a favourite as well: a mark of its own, kept beside
+the stars of its chapters and steering nothing.
 """
 
 from __future__ import annotations
@@ -205,6 +208,8 @@ class FavouriteChapters:
         self._store = store
         self._pick = pick
         self._tonies: dict[str, Favourites] = {}
+        # The figures that are favourites as a whole
+        self._figures: set[str] = set()
         self._runs: dict[str, Run] = {}
         # Per figure the favourite that was at the front last time ("random")
         self._firsts: dict[str, int] = {}
@@ -238,6 +243,9 @@ class FavouriteChapters:
             )
             if favourites.mode or favourites.chapters or favourites.ids:
                 self._tonies[str(tonie_id)] = favourites
+        figures = raw.get("figures")
+        if isinstance(figures, list):
+            self._figures = {f for f in figures if isinstance(f, str)}
         runs = raw.get("runs")
         for box_id, item in runs.items() if isinstance(runs, dict) else ():
             if (run := _run_from(item)) is not None:
@@ -250,6 +258,20 @@ class FavouriteChapters:
         for tonie_id, since in gone.items() if isinstance(gone, dict) else ():
             if isinstance(since, (int, float)) and not isinstance(since, bool):
                 self._gone[str(tonie_id)] = float(since)
+
+    def figure(self, tonie_id: str) -> bool:
+        """Return whether a figure is a favourite as a whole."""
+        return tonie_id in self._figures
+
+    async def async_set_figure(self, tonie_id: str, favourite: bool) -> None:
+        """Mark a whole figure as a favourite, or take the mark off."""
+        if favourite == (tonie_id in self._figures):
+            return
+        if favourite:
+            self._figures.add(tonie_id)
+        else:
+            self._figures.discard(tonie_id)
+        await self.async_save()
 
     def get(self, tonie_id: str) -> Favourites | None:
         """The favourites of a figure, if any were set."""
@@ -344,7 +366,7 @@ class FavouriteChapters:
                 del self._runs[box_id]
                 del self._missing[box_id]
                 changed = True
-        for tonie_id in {*self._tonies, *self._firsts, *self._gone}:
+        for tonie_id in {*self._tonies, *self._figures, *self._firsts, *self._gone}:
             if tonie_id in tonie_ids:
                 changed = self._gone.pop(tonie_id, None) is not None or changed
             elif tonie_id not in self._gone:
@@ -352,6 +374,7 @@ class FavouriteChapters:
                 changed = True
             elif now - self._gone[tonie_id] >= GONE_AFTER:
                 self._tonies.pop(tonie_id, None)
+                self._figures.discard(tonie_id)
                 self._firsts.pop(tonie_id, None)
                 del self._gone[tonie_id]
                 changed = True
@@ -373,6 +396,7 @@ class FavouriteChapters:
     def _data(self) -> dict[str, Any]:
         return {
             "tonies": {k: v.stored() for k, v in self._tonies.items()},
+            "figures": sorted(self._figures),
             "runs": {box_id: _run_data(run) for box_id, run in self._runs.items()},
             "firsts": dict(self._firsts),
             "gone": dict(self._gone),
