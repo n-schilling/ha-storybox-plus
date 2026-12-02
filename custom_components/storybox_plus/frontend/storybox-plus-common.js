@@ -1582,9 +1582,10 @@ export const BoxView = (Base) => class extends Base {
           : fav ? `<span class="now-star on" role="img" aria-label="${esc(t.favIs)}" title="${esc(t.favIs)}">${icon("star")}</span>` : "";
       // How the favourites steer the figure right now (the page knows it)
       const steering = p.favourites?.suspended ? t.favNowAll : p.favourites?.mode ? t[`favNow_${p.favourites.mode}`] : "";
-      // Picture and name are one way each to the figure's own page: for the mouse and the keyboard
-      const open = figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(figure)}" title="${esc(t.openFigure)}"` : "";
-      const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(t.openFigure)}">${this._pic(p.image_url)}</span>` : this._pic(p.image_url);
+      // Picture and name are one way each to the page of what plays: the figure, or the Tune on it
+      const opens = p.tune_title ? t.tuneOpen : t.openFigure;
+      const open = figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(p.content_id || figure)}" title="${esc(opens)}"` : "";
+      const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(opens)}">${this._pic(p.image_url)}</span>` : this._pic(p.image_url);
       const name = playName(p, t.unknownFigure);
       let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(name)}</span>` +
         `${chapter ? `<span class="supporting">${chapter}</span>` : ""}` +

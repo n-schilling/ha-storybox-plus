@@ -45,7 +45,8 @@ if (!customElements.get("storybox-plus-panel")) {
   // The total length of a figure: the library knows it for most bought figures even while
   // their chapters are untimed; without it such a figure says no length rather than 0:00
   const total = (f) => (f.seconds > 0 || !untimed(f) ? hm(f.seconds) : "");
-  const FIG_VIEWS = [["chapters", "vChapters"], ["place", "vPlace"], ["settings", "vSettings"], ["listening", "tabListening"], ["tune", "vTune"], ["add", "vAdd"], ["automations", "vAutomations"]];
+  // In this order on every kind: what it plays, how that changes, its settings, its listening, the snippets
+  const FIG_VIEWS = [["chapters", "vChapters"], ["place", "vPlace"], ["tune", "vTune"], ["add", "vAdd"], ["settings", "vSettings"], ["listening", "tabListening"], ["automations", "vAutomations"]];
   const KINDS = ["all", "content", "creative", "disc", "tune"];
   // The key of the library's uploads among those of the figures
   const COLLECTION = "@collection";
@@ -1335,7 +1336,9 @@ if (!customElements.get("storybox-plus-panel")) {
     get _figView() {
       const f = this._figure(this._key);
       const views = f ? this._figViews(f) : [];
-      return views.find(([v]) => v === this._view)?.[0] || views[0]?.[0] || null;
+      // A creative figure's Tune of before is in Add now; old addresses lead there
+      const want = this._view === "tune" && f?.kind === "creative" ? "add" : this._view;
+      return views.find(([v]) => v === want)?.[0] || views[0]?.[0] || null;
     }
 
     get _shownView() {
@@ -1351,7 +1354,8 @@ if (!customElements.get("storybox-plus-panel")) {
       // A Tune: its chapters, where it lies or may be laid on, its settings and listening time
       if (f.kind === "tune") return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "place" || v === "settings" || v === "listening");
       return FIG_VIEWS.filter(([v]) => ( v === "chapters" || v === "settings" || v === "listening" ||
-        (v === "tune" && (this._tuneOn(f.id) || this._tunesFor(f.id).length)) || (v === "add" && f.kind === "creative") ||
+        // A creative figure takes its Tune in Add, among the other ways to fill it
+        (v === "tune" && f.kind !== "creative" && (this._tuneOn(f.id) || this._tunesFor(f.id).length)) || (v === "add" && f.kind === "creative") ||
         (v === "automations" && (f.kind === "creative" || this._liveBoxes().length > 0))));
     }
 
@@ -2441,6 +2445,7 @@ if (!customElements.get("storybox-plus-panel")) {
       this._tuneBusy = id;
       this._note = null;
       this._render();
+      let toTop = false;
       try {
         const answer = await this._hass.callWS({ type: "storybox_plus/figure/tune", tonie_id: id, tune_id: tuneId });
         this._library.tunes = answer.tunes;
@@ -2448,11 +2453,14 @@ if (!customElements.get("storybox-plus-panel")) {
         if (answer.figure?.kind === "creative") this._replaceTonie(answer.figure);
         // The Tune stands among the figures too: where it lies is read anew with the library
         this._loadLibrary();
+        // Laid on from the end of Add, the Tune now stands at its top: show it there
+        toTop = !!tuneId && this._figView === "add";
       } catch (err) {
         this._note = this._error(err);
       }
       this._tuneBusy = null;
       this._render();
+      if (toTop) this.shadowRoot.getElementById("sheet")?.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
     // What a running upload, or a chapter fetched from a link, is doing right now
@@ -2479,6 +2487,10 @@ if (!customElements.get("storybox-plus-panel")) {
       const lib = this._library;
       const busy = !!this._uploads[f.id] && !this._uploads[f.id].error;
       let html = this._progressHtml(f);
+      // A Tune on the figure is what plays: first; one to lay on comes after the other ways
+      const tuneOn = this._tuneOn(f.id);
+      const tune = tuneOn || this._tunesFor(f.id).length ? this._tuneView(f) : "";
+      if (tuneOn) html += tune;
       html += this._section(t.upload, `<div class="muted">${esc(t.uploadLine)}</div>`,
         { help: t.uploadHint, actions: this._btn(`upload:${f.id}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
       // Links need the Media Fetcher app, a text a Piper voice
@@ -2506,7 +2518,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const code = this._formSlot(`code:${f.id}`, [{ name: "token", label: t.codePlaceholder, required: true, selector: { text: {} } }],
         { token: c.tonie === f.id ? c.token : "" }, (d) => { this._code = { ...this._code, tonie: f.id, token: d.token || "" }; }, { enter: `codeadd:${f.id}` });
       html += this._section(t.fromCode, code, { help: t.codeHint, actions: this._btn(`codeadd:${f.id}`, t.add, "check", { look: "filled", disabled: c.busy }) });
-      return html;
+      return tuneOn ? html : html + tune;
     }
 
     // Buttons of the figures: "verb:argument"

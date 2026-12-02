@@ -1879,6 +1879,15 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
     await checks.run("removing all chapters asks twice and waits for saving", clear_all)
 
     async def tunes() -> None:
+        # A creative figure's tabs: what it plays, how to fill it, settings, listening, snippets
+        await _goto(page, instance, "figures/list?key=fig-empty", "ha-card")
+        views = await page.locator(f"{PANEL} #views ha-tab-group-tab").all_inner_texts()
+        expect(
+            [v.strip() for v in views]
+            == ["Chapters", "Add", "Settings", "Listening", "Automations"],
+            str(views),
+        )
+        # Its Tune is laid on in Add; the old address of the tab Tune leads there
         await _goto(page, instance, "figures/list?key=fig-empty&view=tune", "ha-card")
         await page.locator(f"{PANEL} ha-button[data-act='tuneon:fig-empty']").click()
 
@@ -1888,6 +1897,13 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
 
         await _until(laid_on, "the Tune laid on")
         await page.get_by_text("Tune on it:").wait_for()
+        # Laid on, the Tune is what plays: it comes first in Add
+        headers = page.locator(f"{PANEL} #sheet ha-card h1.card-header")
+        sections = await headers.all_inner_texts()
+        expect(bool(sections) and sections[0].strip() == "Tune", str(sections))
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-creative-add-tune.png"))
         await page.locator(f"{PANEL} ha-button[data-act='tuneoff:fig-empty']").click()
         await _until(lambda: _negate(laid_on), "the Tune taken off")
         # A Tune just bought is read from the cloud at once, below the list of figures

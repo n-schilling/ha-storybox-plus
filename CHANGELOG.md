@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- A figure's tabs come in one order on every kind: what it plays, how that changes, its settings, its listening, the snippets. A creative figure lays its Tune on in Add, which shows a Tune on it first and one to lay on last; its tab Tune is gone, and old addresses of it lead to Add. A bought figure keeps its tab Tune, right after Chapters.
+- The figure that plays opens the Tune on it from the player, by its picture and name; laid on from the end of Add, the page goes back to the top, where the Tune now stands.
+
 ## [2.10.0] - 2026-12-02
 
 ### Added
