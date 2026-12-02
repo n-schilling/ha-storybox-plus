@@ -372,6 +372,7 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
     """Suggest a bought figure at random; answer also with the values to choose from."""
     owners: dict[str, StoryboxCoordinator] = {}
     tonies: list[Tonie] = []
+    carriers: dict[str, tuple[str, ...]] = {}
     on_boxes: set[str] = set()
     for coordinator in _coordinators(call.hass):
         on_boxes.update(b.tonie_id for b in coordinator.data.boxes.values() if b.tonie_id)
@@ -380,6 +381,13 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
             if tonie.id not in owners:
                 owners[tonie.id] = coordinator
                 tonies.append(tonie)
+        # The bought Tunes as well, laid on a figure or not; each with the figures it lies on
+        for tune in coordinator.tunes or ():
+            content = coordinator.tune_as_tonie(tune)
+            if content.id not in owners:
+                owners[content.id] = coordinator
+                tonies.append(content)
+                carriers[content.id] = tune.assigned
     # The lists named, by ID or name, in any account: the figures of any of them
     names = [n for n in call.data["list"] if n.strip()]
     among: set[str] | None = None
@@ -393,7 +401,8 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
         among = favourites if among is None else among & favourites
     figure, matches = suggest(
         tonies,
-        lambda t: owners[t.id].figure_free(t.id, on_boxes),
+        # A Tune is free while every figure it lies on is (on no box, not blocked)
+        lambda t: all(owners[t.id].figure_free(c, on_boxes) for c in carriers.get(t.id, (t.id,))),
         call.data["genre"],
         call.data.get("age"),
         call.data["language"],
@@ -410,6 +419,13 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
                 "min_age": figure.min_age,
                 "language": figure.language,
                 "image_url": figure.image_url,
+                # A Tune, and the figures it lies on (none: to be laid on one first)
+                "tune": figure.id in carriers,
+                "laid_on": [
+                    t.name
+                    for c in carriers.get(figure.id, ())
+                    if (t := owners[figure.id].tonie(c)) is not None
+                ],
             }
             if figure
             else None

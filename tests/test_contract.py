@@ -146,12 +146,26 @@ async def test_events(
     push.last.removed()
     assert _event(hass, FIGURE) == (
         "removed",
-        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": [], "favourite_tonie": False},
+        {
+            "tonie_id": TONIE_ID,
+            "tonie": TONIE_NAME,
+            "lists": [],
+            "favourite_tonie": False,
+            "tune": None,
+            "tune_id": None,
+        },
     )
     push.last.playback(tonie_id=TONIE_ID)
     assert _event(hass, FIGURE) == (
         "placed",
-        {"tonie_id": TONIE_ID, "tonie": TONIE_NAME, "lists": [], "favourite_tonie": False},
+        {
+            "tonie_id": TONIE_ID,
+            "tonie": TONIE_NAME,
+            "lists": [],
+            "favourite_tonie": False,
+            "tune": None,
+            "tune_id": None,
+        },
     )
 
     cloud.main.notices = [{"id": "n1", "text": "Hello", "read": False, "ntype": "news"}]
@@ -200,7 +214,7 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/favourites/set",
         f"{DOMAIN}/favourites/star",
         f"{DOMAIN}/favourites/figure",
-        f"{DOMAIN}/tunes/refresh",
+        f"{DOMAIN}/refresh",
         f"{DOMAIN}/box/favourites",
         f"{DOMAIN}/cloud/check",
         f"{DOMAIN}/figure/refresh",
@@ -221,7 +235,6 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/box/repeat",
         f"{DOMAIN}/box/keep_awake",
         f"{DOMAIN}/box/settings",
-        f"{DOMAIN}/voucher/redeem",
         f"{DOMAIN}/preferences/set",
         f"{DOMAIN}/log",
         f"{DOMAIN}/log/set",

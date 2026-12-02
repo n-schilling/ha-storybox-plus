@@ -461,7 +461,6 @@ WRITES = frozenset(
     {
         "async_rename_household",
         "async_assign_tune",
-        "async_redeem_voucher",
         "async_redeem_token",
         "async_remove_tune",
         "async_mark_notice_read",

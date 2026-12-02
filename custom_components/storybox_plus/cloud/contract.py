@@ -315,6 +315,8 @@ _TUNE: Spec = {
     "myTune.id": S,
     "myTune.assignCountRemaining": I + NULL,
     "myTune.assignedTonies": L,
+    "contentInfo": D,
+    "contentInfo.chapters": L,
 }
 
 

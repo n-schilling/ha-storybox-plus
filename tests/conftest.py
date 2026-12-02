@@ -216,6 +216,7 @@ def tune(
     suitable: tuple[str, ...] = (CREATIVE_ID,),
     assigned: tuple[str, ...] = (),
     remaining: int = 2,
+    chapters: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """Return a node of the GraphQL field tunesItems for a bought Tune."""
     return {
@@ -223,7 +224,13 @@ def tune(
         "title": title,
         "thumbnail": "https://img.example.com/tune.png",
         "series": {"name": "Bakabu"},
-        "contentInfo": {"seconds": 3138},
+        "contentInfo": {
+            "seconds": 3138,
+            "chapters": [
+                {"id": f"{tune_id}-c{i}", "title": t, "seconds": 60.0 + i}
+                for i, t in enumerate(chapters)
+            ],
+        },
         "allCreativeTonies": True,
         "myTune": {
             "id": tune_id,
@@ -416,8 +423,7 @@ class FakeCloud:
             {"bleColorId": 9, "thumbnail": "http://insecure.example.com/x.png"},
         ]
         self.version_calls = 0
-        # Vouchers redeemed (their codes) and content tokens put on figures (figure, payload)
-        self.vouchers: list[str] = []
+        # Content tokens put on figures (figure, payload)
         self.tokens: list[tuple[str, Any]] = []
         # Renamed households: (household, payload)
         self.household_patches: list[tuple[str, Any]] = []
@@ -551,13 +557,6 @@ class FakeCloud:
             self.household_patches.append((match[1], data))
             household.update(data)
             return _json(method, url, 200, household)
-        if match := re.fullmatch(r"/tunes-vouchers/(.+)", path):
-            self.vouchers.append(match[1])
-            if match[1] != "GOOD-CODE":
-                return _json(method, url, 404, {"errors": [{"code": "voucher_not_found"}]})
-            new = tune("my-tune-new", "New Tune", remaining=1)
-            account.tunes.append(new)
-            return _json(method, url, 200, {"tunes": [new["myTune"]]})
         if match := re.fullmatch(r"/households/([^/]+)/creativetonies/([^/]+)/redeem-token", path):
             self.tokens.append((match[2], data))
             if (data or {}).get("token") != "toniesong":

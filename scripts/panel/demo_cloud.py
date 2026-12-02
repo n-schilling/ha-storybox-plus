@@ -251,6 +251,16 @@ def install() -> None:
             seconds=2860.0,
             remaining=2,
             suitable=("fig-grandma", "fig-empty"),
+            chapters=tuple(
+                Chapter(f"ocean-{i}", title, seconds)
+                for i, (title, seconds) in enumerate(
+                    (
+                        ("The Whale's Song", 312.0),
+                        ("Waves at Night", 268.5),
+                        ("The Lighthouse", 401.2),
+                    )
+                )
+            ),
         ),
         "tune-stars": Tune(
             id="tune-stars",
@@ -461,22 +471,9 @@ def install() -> None:
             )
             return tonie
 
-        async def async_redeem_voucher(self, code: str) -> int:
-            if code != "DEMO-VOUCHER":
-                raise CloudResponseError(
-                    "POST /tunes-vouchers answered 404 (voucher_not_found)", 404
-                )
-            tunes["tune-moon"] = Tune(
-                id="tune-moon",
-                title="Moon Lullabies",
-                series="Night Sky",
-                seconds=1500.0,
-                remaining=1,
-                suitable=("fig-grandma", "fig-empty"),
-            )
-            return 1
-
         async def async_redeem_token(self, tonie: Tonie, token: str) -> None:
+            if token == "WRONG":
+                raise CloudResponseError("POST /redeem-token answered 404 (token_not_found)", 404)
             figure = creative[tonie.id]
             added = Chapter(id=f"token-{token}", title="Song from a card", seconds=95.0, file=token)
             creative[tonie.id] = replace(figure, chapters=(*figure.chapters, added))

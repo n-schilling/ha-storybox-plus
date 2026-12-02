@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "Die Figur auf der Box hat keine Favoriten."
     },
-    "tune_plays": {
-      "message": "Auf der Figur liegt ein Tune; die Box spielt den Tune, dessen Kapitel keine Sterne bekommen."
-    },
     "figure_unknown": {
       "message": "Keine Figur heißt „{figure}“. Nimm den Namen, wie ihn die Seite von Storybox Plus zeigt, oder die ID der Figur."
     },

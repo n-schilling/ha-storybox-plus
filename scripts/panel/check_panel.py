@@ -1164,18 +1164,21 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
     async def figures_filter() -> None:
         await _goto(page, instance, "figures/list", ".item")
         count = page.locator(f"{PANEL} .count")
-        expect((await count.inner_text()).strip() == "8 figures", await count.inner_text())
+        # The figures and the bought Tunes in one list
+        expect((await count.inner_text()).strip() == "10 Tonies or Tunes", await count.inner_text())
         await page.get_by_role("searchbox", name="Search figures and chapters").fill("dragon")
-        await _until(lambda: _text_is(count, "1 of 8 figures"), "the search to filter")
+        await _until(lambda: _text_is(count, "1 of 10 Tonies or Tunes"), "the search to filter")
         await page.get_by_role("searchbox", name="Search figures and chapters").fill("")
+        await page.locator(f"{PANEL} ha-filter-chip[data-key=tune]").click()
+        await _until(lambda: _text_is(count, "2 of 10 Tonies or Tunes"), "the Tunes")
         await page.locator(f"{PANEL} ha-filter-chip[data-key=creative]").click()
-        await _until(lambda: _text_is(count, "2 of 8 figures"), "the kind to filter")
+        await _until(lambda: _text_is(count, "2 of 10 Tonies or Tunes"), "the kind to filter")
         selected = await page.locator(f"{PANEL} ha-filter-chip[data-key=creative]").evaluate(
             "el => el.selected"
         )
         expect(selected, "the chip is not shown as chosen")
         await page.locator(f"{PANEL} ha-filter-chip[data-key=all]").click()
-        await _until(lambda: _text_is(count, "8 figures"), "all figures again")
+        await _until(lambda: _text_is(count, "10 Tonies or Tunes"), "all figures again")
 
     await checks.run("figures: search over chapters and the kind filter", figures_filter)
 
@@ -1546,7 +1549,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         if shots is not None:
             await page.mouse.move(0, 0)
             await page.wait_for_timeout(500)
-            await page.screenshot(path=str(shots / "ui-fav-choice.png"))
+            await page.screenshot(path=str(shots / "favourite-choice.png"))
         await page.keyboard.press("Escape")
         await _until(lambda: _gone(choice), "the choice closed")
         # A whole Tonie marked with the star in the head of its page; the favourites list it first
@@ -1571,7 +1574,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         # The dice offers the favourite Tonies
         await _goto(page, instance, "figures/list", ".item")
         await page.locator(f"{PANEL} ha-button[data-act='sgg:open']").click()
-        chip = page.locator(f"{PANEL} #suggest ha-filter-chip[label='Favourite Tonies']")
+        chip = page.locator(f"{PANEL} #suggest ha-filter-chip[label='Favourite Tonies and Tunes']")
         await chip.wait_for()
         await page.keyboard.press("Escape")
         await _until(lambda: _gone(page.locator(f"{PANEL} #suggest ha-dialog")), "dice closed")
@@ -1880,6 +1883,15 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
     await checks.run("removing all chapters asks twice and waits for saving", clear_all)
 
     async def tunes() -> None:
+        # A creative figure's tabs: what it plays, how to fill it, settings, listening, snippets
+        await _goto(page, instance, "figures/list?key=fig-empty", "ha-card")
+        views = await page.locator(f"{PANEL} #views ha-tab-group-tab").all_inner_texts()
+        expect(
+            [v.strip() for v in views]
+            == ["Chapters", "Add", "Settings", "Listening", "Automations"],
+            str(views),
+        )
+        # Its Tune is laid on in Add; the old address of the tab Tune leads there
         await _goto(page, instance, "figures/list?key=fig-empty&view=tune", "ha-card")
         await page.locator(f"{PANEL} ha-button[data-act='tuneon:fig-empty']").click()
 
@@ -1889,23 +1901,111 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
 
         await _until(laid_on, "the Tune laid on")
         await page.get_by_text("Tune on it:").wait_for()
+        # Laid on, the Tune is what plays: it comes first in Add
+        headers = page.locator(f"{PANEL} #sheet ha-card h1.card-header")
+        sections = await headers.all_inner_texts()
+        expect(bool(sections) and sections[0].strip() == "Tune", str(sections))
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-creative-add-tune.png"))
         await page.locator(f"{PANEL} ha-button[data-act='tuneoff:fig-empty']").click()
         await _until(lambda: _negate(laid_on), "the Tune taken off")
-        # The page of the Tunes lists them
-        await _goto(page, instance, "figures/tunes", ".item")
-        expect("Bought Tunes" in await page.locator(f"{PANEL} #sheet").inner_text(), "no list")
-        # A Tune just bought is read from the cloud at once
-        button = page.locator(f"{PANEL} ha-button[data-act=tunesrefresh]")
+        # A Tune just bought is read from the cloud at once, below the list of figures
+        await _goto(page, instance, "figures/list", ".item")
+        button = page.locator(f"{PANEL} ha-button[data-act=refreshall]")
         await button.click()
         await _until(lambda: _text_is(button, "Refresh from Tonies"), "the Tunes read again")
         expect(
             await page.locator(f"{PANEL} #sheet ha-alert[alert-type=error]").count() == 0, "error"
         )
+        # A Tune opens as a page of its own: its chapters, each with its star
+        await _goto(page, instance, "figures/list?key=tune:tune-ocean", "ol.chapters")
+        chapters = page.locator(f"{PANEL} ol.chapters li")
+        await _until(lambda: _count_is(chapters, 3), "the Tune's chapters")
+        await chapters.nth(1).locator("ha-icon-button.star").click()
+
+        async def tune_star() -> bool:
+            ocean = (await _library(api, instance))["tune:tune-ocean"]
+            return (ocean["favourites"] or {}).get("chapters") == [1]
+
+        await _until(tune_star, "the Tune's chapter starred")
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-tunes.png"))
+        # A Tune goes into the same lists as the figures: from the tag in its head
+        await page.locator(f"{PANEL} .head-fig ha-icon-button.lists-open").click()
+        dialog = page.locator(f"{PANEL} #lists ha-dialog")
+        await dialog.locator("ha-button[data-act='listnewopen:fig']").click()
+        form = page.locator(f"{PANEL} #listnew ha-dialog")
+        await form.get_by_role("textbox", name="Name").fill("Summer")
+        await form.get_by_role("textbox", name="Name").press("Enter")
+
+        async def summer() -> list[str]:
+            lists = (await _entry(api, instance))["lists"]
+            return next((x["tonies"] for x in lists if x["name"] == "Summer"), [])
+
+        await _until(lambda: _is_set(summer), "the Tune in a list")
+        expect(await summer() == ["tune:tune-ocean"], str(await summer()))
+        await _until(lambda: dialog.locator("li[role=checkbox]").first.is_visible(), "lists back")
+        await dialog.locator("li[role=checkbox]", has_text="Summer").wait_for()
+        await page.keyboard.press("Escape")
+        # A figure joins it from its own page; the list's filter shows both
+        await _goto(page, instance, "figures/list?key=fig-fox", ".head-fig")
+        await page.locator(f"{PANEL} .head-fig ha-icon-button.lists-open").click()
+        await dialog.locator("li[role=checkbox]", has_text="Summer").click()
+        await _until(lambda: _has_text_list(summer, "fig-fox"), "the fox in the list too")
+        await page.keyboard.press("Escape")
+        await _goto(page, instance, "figures/lists", ".item")
+        await page.locator(f"{PANEL} .item .main[data-act^='listshow']").first.click()
+        await page.wait_for_url("**/figures/list")
+        count = page.locator(f"{PANEL} .count")
+        await _until(lambda: _has_text(count, "2 of"), "a Tonie and a Tune in the list")
+        if shots is not None:
+            await page.wait_for_timeout(600)
+            await page.screenshot(path=str(shots / "ui-tune-list.png"))
+        for item in (await _entry(api, instance))["lists"]:
+            await api.ws(
+                instance.token, {"type": "storybox_plus/lists/delete", "list_id": item["id"]}
+            )
+        await _goto(page, instance, "figures/list?key=tune:tune-ocean", "ol.chapters")
+        # A Tune has a listening time of its own, as a Tonie
+        views = await page.locator(f"{PANEL} #views ha-tab-group-tab").all_inner_texts()
+        expect(
+            [v.strip() for v in views] == ["Chapters", "Lay on", "Settings", "Listening"],
+            str(views),
+        )
+        # Settings of its own, wherever it lies: volume, favourites, block and limit, no lock
+        await _goto(page, instance, "figures/list?key=tune:tune-ocean&view=settings", "ha-card")
+        await _until(
+            lambda: _has_text(page.locator(f"{PANEL} #sheet"), "These settings belong to the Tune"),
+            "the hint of the Tune's settings",
+        )
+        settings = await page.locator(f"{PANEL} #sheet").inner_text()
+        expect("Volume of this figure" in settings and "Blocked" in settings, settings[:300])
+        expect("Locked to the household" not in settings, "a lock for a Tune")
         if shots is not None:
             await page.wait_for_timeout(400)
-            await page.locator(f"{PANEL} ha-card").first.screenshot(
-                path=str(shots / "ui-tunes.png")
-            )
+            await page.screenshot(path=str(shots / "ui-tune-settings.png"))
+        # Laid on from the Tune's page as well
+        await _goto(page, instance, "figures/list?key=tune:tune-ocean&view=place", "ha-card")
+        await page.locator(f"{PANEL} ha-button[data-act='tuneplace:fig-empty']").click()
+        await _until(laid_on, "the Tune laid on from its page")
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "tune-place.png"))
+        await page.locator(f"{PANEL} ha-button[data-act='tuneoff:fig-empty']").click()
+        await _until(lambda: _negate(laid_on), "taken off from the Tune's page")
+        await _goto(page, instance, "figures/favourites", "ha-card")
+        sheet = page.locator(f"{PANEL} #sheet")
+        await _until(
+            lambda: _has_text(sheet, "Waves at Night"), "the Tune's chapter among the favourites"
+        )
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-fav-tunes.png"))
+        await page.locator(f"{PANEL} ha-icon-button.star[data-key='tune:tune-ocean']").first.click()
+        await _until(lambda: _negate(tune_star), "the star taken off again")
 
     await checks.run("Tunes: one laid on a creative figure and taken off again", tunes)
 
@@ -1972,29 +2072,21 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         "library: a file kept, renamed, added to a creative figure and deleted", library
     )
 
-    async def voucher_and_code() -> None:
-        await _goto(page, instance, "figures/tunes", ".item")
-        code = page.get_by_role("textbox", name="Voucher code")
+    async def code_content() -> None:
+        # Content from a code goes onto a creative figure in its view Add
+        await _goto(page, instance, "figures/list?key=fig-grandma&view=add", "ha-card")
+        code = page.get_by_role("textbox", name="Content code")
         await code.fill("WRONG")
-        await page.locator(f"{PANEL} ha-button[data-act^='voucher:']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='codeadd:fig-grandma']").click()
         # An error reads one line by its kind, what Home Assistant said behind its (i)
         alert = page.locator(f"{PANEL} ha-alert[alert-type=error]")
         await alert.wait_for()
         line = await alert.evaluate("el => el.firstChild.textContent")
         expect(line == "The Tonie cloud did not answer or refused it.", line)
         said = await alert.locator("ha-tooltip").evaluate("el => el.textContent")
-        expect(said.startswith("Message:") and "voucher_not_found" in said, said)
-        await code.fill("DEMO-VOUCHER")
-        await page.locator(f"{PANEL} ha-button[data-act^='voucher:']").click()
-        await page.locator(f"{PANEL} ha-alert[alert-type=success]").first.wait_for()
-
-        async def new_tune() -> bool:
-            lib = await api.ws(instance.token, {"type": "storybox_plus/library"})
-            return any(t["title"] == "Moon Lullabies" for t in lib["result"]["tunes"])
-
-        await _until(new_tune, "the voucher's Tune")
-        await page.get_by_role("textbox", name="Content code").fill("CARD-123")
-        await page.locator(f"{PANEL} ha-button[data-act=codeadd]").click()
+        expect(said.startswith("Message:") and "token_not_found" in said, said)
+        await code.fill("CARD-123")
+        await page.locator(f"{PANEL} ha-button[data-act='codeadd:fig-grandma']").click()
 
         async def from_card() -> bool:
             lib = await _library(api, instance)
@@ -2005,8 +2097,8 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await _until(from_card, "the content from the code")
 
     await checks.run(
-        "a wrong voucher reads one line with the message behind the (i); a voucher and a code",
-        voucher_and_code,
+        "content from a code on a creative figure; a wrong code reads one line with its (i)",
+        code_content,
     )
 
     async def listening() -> None:
@@ -3300,7 +3392,6 @@ MEASURE_FRAME = """() => {
 PAGES = (
     "boxes/overview",
     "figures/list",
-    "figures/tunes",
     "figures/collection",
     "listening/summary",
     "listening/times",
@@ -3337,6 +3428,10 @@ async def _member(
     read: Callable[[], Awaitable[dict[str, list[str]]]], name: str, tonie: str
 ) -> bool:
     return tonie in (await read()).get(name, [])
+
+
+async def _has_text_list(read: Callable[[], Awaitable[list[str]]], item: str) -> bool:
+    return item in await read()
 
 
 async def _wake_up_light(api: Api, instance: Instance) -> dict[str, Any] | None:

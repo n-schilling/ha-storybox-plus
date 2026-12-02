@@ -11,7 +11,6 @@ import logging
 import re
 import time
 from typing import Any
-from urllib.parse import quote
 
 import aiohttp
 
@@ -63,7 +62,8 @@ _CONTENT_TONIE_NODE_FIELDS = (
 )
 # The Tunes the account bought, as the web app's audio library asks for them
 _TUNE_FIELDS = (
-    "id title thumbnail series { name } contentInfo { seconds } allCreativeTonies "
+    "id title thumbnail series { name } contentInfo { seconds chapters { id title seconds } } "
+    "allCreativeTonies languageUnicode minAge genre { key title } "
     "compatibleTonies { id } "
     "myTune { id assignCountRemaining assignedTonies { id tonieType householdId } "
     "suitableTonies { id tonieType householdId } }"
@@ -343,12 +343,6 @@ class CloudClient:
         await self._request(
             "PUT", f"/households/{tonie.household_id}/tonie/{tonie.id}/tune/{tune_id}", {}
         )
-
-    async def async_redeem_voucher(self, code: str) -> int:
-        """Redeem a Tunes voucher; return how many Tunes it brought."""
-        data = await self._request("POST", f"/tunes-vouchers/{quote(code, safe='')}", {})
-        tunes = data.get("tunes") if isinstance(data, dict) else None
-        return len(tunes) if isinstance(tunes, list) else 0
 
     async def async_redeem_token(self, tonie: Tonie, token: str) -> None:
         """Put ready-made content (a content token) on a creative figure; the cloud converts it."""

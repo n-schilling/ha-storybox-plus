@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "Figurka na boxie nie ma ulubionych rozdziałów."
     },
-    "tune_plays": {
-      "message": "Na figurce leży Tune; box odtwarza Tune, a jego rozdziały nie dostają gwiazdek."
-    },
     "figure_unknown": {
       "message": "Żadna figurka nie nazywa się „{figure}”. Użyj nazwy takiej, jak pokazuje ją strona Storybox Plus, albo ID figurki."
     },

@@ -335,6 +335,13 @@ class Tune:
     suitable: tuple[str, ...] = ()
     compatible: tuple[str, ...] = ()
     all_creative: bool = False
+    # Its chapters, in the order the box plays them
+    chapters: tuple[Chapter, ...] = ()
+    # As for a bought figure: language, genre (key and title), the age it is meant from
+    language: str | None = None
+    genre_key: str | None = None
+    genre_title: str | None = None
+    min_age: int | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -862,6 +869,9 @@ def parse_tune(data: dict[str, Any]) -> Tune | None:
         return None
     series = data.get("series")
     info = data.get("contentInfo")
+    raw_genre = data.get("genre")
+    genre: dict[str, Any] = raw_genre if isinstance(raw_genre, dict) else {}
+    min_age = _integer(data.get("minAge"))
     return Tune(
         id=tune_id,
         title=_text(data, "title") or "Tune",
@@ -873,6 +883,11 @@ def parse_tune(data: dict[str, Any]) -> Tune | None:
         suitable=_tonie_ids(mine.get("suitableTonies")),
         compatible=_tonie_ids(data.get("compatibleTonies")),
         all_creative=data.get("allCreativeTonies") is True,
+        chapters=_chapters(info) if isinstance(info, dict) else (),
+        language=_text(data, "languageUnicode"),
+        genre_key=_text(genre, "key"),
+        genre_title=_text(genre, "title"),
+        min_age=min_age if min_age is not None and min_age >= 0 else None,
     )
 
 

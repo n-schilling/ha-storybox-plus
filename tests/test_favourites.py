@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 import random
 from typing import Any
@@ -235,6 +236,8 @@ class Box:
     def __init__(self, hass: HomeAssistant, plan: Plan | None, placed: bool = True) -> None:
         self.favourites = FavouriteChapters(_store(hass), random.Random(4))
         self.plan = plan
+        # What the figure plays: itself, or a Tune that lies on it
+        self.content = "t"
         self.now = START
         if placed:
             # The box is known and empty: the figure that comes is placed
@@ -244,10 +247,33 @@ class Box:
         self.now += timedelta(seconds=fields.pop("after", 1))
         fields.setdefault("paused", False)
         playback = Playback(figure, chapter, received_at=self.now, **fields)
-        return self.favourites.observe("box", playback, lambda _figure: self.plan)
+        return self.favourites.observe(
+            "box", playback, lambda _figure: self.plan, lambda _figure: self.content
+        )
 
     def play(self, *chapters: int) -> list[Any]:
         return [self.report(chapter) for chapter in chapters]
+
+
+async def test_other_content_on_the_figure_is_steered_anew(hass: HomeAssistant) -> None:
+    """A Tune laid on the figure on the box: its chapters are steered, not the old order."""
+    box = Box(hass, Plan("first", (1, 3), 5))
+    assert box.report(0) == ("jump", 1)
+    assert box.play(1, 2) == [None, ("jump", 3)]
+    # The Tune comes: what plays now counts as playing, nothing jumps in mid-play
+    box.content = "tune:x"
+    box.plan = Plan("only", (0, 2), 3)
+    assert box.report(1) is None
+    run = box.favourites._runs["box"]
+    assert (run.content, run.started, run.base) == ("tune:x", True, 1)
+    # Kept across a restart
+    await box.favourites.async_save()
+    after = FavouriteChapters(_store(hass))
+    await after.async_load()
+    assert after._runs["box"].content == "tune:x"
+    # The same content again changes nothing of the run
+    assert box.report(1) is None
+    assert box.favourites._runs["box"] is run
 
 
 async def test_first_the_favourites_then_the_rest(hass: HomeAssistant) -> None:
@@ -574,6 +600,11 @@ async def test_what_left_the_account_is_forgotten_after_a_while(hass: HomeAssist
     assert after.get("t") == Favourites(None, (1, 2))
     after.keep(set(), set(), now + 71 * 24 * 3600)
     assert after.get("t") is None
+    # Keys whose figures are not known yet (Tunes before their first read) are not judged
+    await after.async_set(replace(_tonie(), id="tune:x"), [0], None)
+    after.keep(set(), set(), now, unknown="tune:")
+    after.keep(set(), set(), now + 99 * 24 * 3600, unknown="tune:")
+    assert after.get("tune:x") == Favourites(None, (0,))
 
 
 async def test_the_pause_at_the_end_survives_a_restart(hass: HomeAssistant) -> None:
@@ -938,23 +969,23 @@ async def test_box_is_left_alone(
     channel.removed()
     await _settle(hass)
     assert channel.commands == []
-    # The box plays the Tune that lies on the figure, not the figure's chapters
+    # The box plays the Tune that lies on the figure: the figure's own stars do not steer it
     await favourites.async_set(coordinator.data.tonies[TONIE_ID], [1], "only")
     coordinator.tunes = (Tune("tune1", "Lied", assigned=(TONIE_ID,)),)
     channel.playback(chapter=0)
     await _settle(hass)
     assert channel.commands == []
     assert coordinator.favourite_plan(coordinator.data.boxes[BOX_ID], TONIE_ID) is None
-    # Nor do the stars show or change for what plays: the chapters are the Tune's
     player = entity_id(hass, "media_player", f"{BOX_ID}")
     state = hass.states.get(player)
     assert state is not None
-    assert state.attributes["favourite"] is None
-    assert {c["favourite"] for c in state.attributes["chapter_list"]} == {None}
-    for action in ("set_favourite", "play_favourite"):
-        with pytest.raises(ServiceValidationError) as refused:
-            await hass.services.async_call(DOMAIN, action, {"entity_id": player}, blocking=True)
-        assert refused.value.translation_key == "tune_plays"
+    assert state.attributes["favourite"] is False
+    assert state.attributes["chapter_list"] == []
+    with pytest.raises(ServiceValidationError) as refused:
+        await hass.services.async_call(
+            DOMAIN, "play_favourite", {"entity_id": player}, blocking=True
+        )
+    assert refused.value.translation_key == "no_favourites"
     assert favourites.indexes(coordinator.data.tonies[TONIE_ID]) == (1,)
     coordinator.tunes = ()
     # A figure whose chapters nobody knows has no order of all chapters; only the favourites do
@@ -1146,6 +1177,7 @@ async def test_runs_are_written_and_removed_with_the_account(
         "runs": {
             BOX_ID: {
                 "figure": TONIE_ID,
+                "content": TONIE_ID,
                 "first": 1,
                 "started": True,
                 "base": 1,
@@ -1188,12 +1220,15 @@ async def test_a_chapter_is_chosen_before_the_box_reports(
     command = {"type": f"{DOMAIN}/box/command", "box_id": BOX_ID, "command": "chapter", "value": 4}
     assert (await _ask(client, command))["success"]
     assert channel.commands == [_jump(3), _jump(4)]
-    # A chapter meant for one figure does not play another one's, nor a Tune's
+    # A chapter meant for one figure does not play another one's; with a Tune on it, the
+    # chapters are the Tune's
     assert (await _ask(client, {**command, "tonie_id": DISC_ID}))["error"]["code"] == "other_figure"
     assert (await _ask(client, {**command, "tonie_id": TONIE_ID}))["success"]
     coordinator = setup_entry.runtime_data.coordinator
     coordinator.tunes = (Tune("tune1", "Lied", assigned=(TONIE_ID,)),)
-    assert (await _ask(client, {**command, "tonie_id": TONIE_ID}))["error"]["code"] == "tune_plays"
+    assert (await _ask(client, {**command, "tonie_id": TONIE_ID}))["error"]["code"] == (
+        "unknown_chapter"
+    )
     coordinator.tunes = ()
     assert len(channel.commands) == 3
     # Taken off, there is no figure to play a chapter of

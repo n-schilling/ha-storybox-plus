@@ -10,9 +10,10 @@ What it is for, for example:
 - a sleep timer of 45 minutes as soon as the bedtime figure is placed;
 - bedtimes with an alarm that rings on the chosen days: Home Assistant sets it on the box every evening, which the app does only once;
 - a wake-up light as in the app, also some minutes from now right from the player, and a sensor that says when the alarm rings;
-- favourite chapters: a figure starts with the chapters everybody loves, or plays only those;
+- favourite chapters: a figure starts with the chapters everybody loves, or plays only those; whole Tonies and Tunes marked as favourites too;
 - a figure suggested at random by genre, age and language, on the page, the dashboard card and for automations; the figure list filters by them too;
-- lists of your own for the figures, such as Christmas, summer or borrowed, ticked right from the player, exported as CSV, and usable by the dice and automations;
+- lists of your own for the figures and Tunes, such as Christmas, summer or borrowed, ticked right from the player, exported as CSV, and usable by the dice and automations;
+- bought Tunes among the figures, with their chapters, stars, lists and listening time; laid on or taken off a figure on the page, and a creative figure with a Tune on it plays and counts as the Tune;
 - figures blocked, and listening limits per figure and per Toniebox 2 (per day or per 7 days): the box is paused once one is used up;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
 - a library of your own audio files in Home Assistant that go onto any creative figure as chapters, filled from the page, a dashboard card for every user, or other devices of the home network;
@@ -29,7 +30,7 @@ This project is not affiliated with or endorsed by tonies GmbH. "Toniebox" and "
 
 The boxes with their live state, made up for these pictures:
 
-<img src="docs/screenshots/boxes.png" alt="The area Boxes with the areas as tabs in the header, the stamp, refresh and the integration button: a Toniebox 2 with its volume and battery in the head, headphones and the next alarm below, set on the box, with its tone, volume and sunrise light, playing chapter 3 of 8 of a figure, and buttons for chapters, the chapter list, repeat, keep awake (switched on, the cup coloured) and volume; beside it a Toniebox 1 as a small card with its settings in a line, last seen two hours ago" width="700">
+<img src="docs/screenshots/boxes.png" alt="The area Boxes with the areas as tabs in the header, the stamp, refresh and the integration button: a Toniebox 2 with its volume and battery in the head, headphones and the next alarm below, set on the box, with its tone, volume and sunrise light, playing chapter 3 of 8 of a figure with its favourite star and the tag of its lists, and buttons for chapters, the chapter list, repeat, keep awake (switched on, the cup coloured) and volume; beside it a Toniebox 1 as a small card with its settings in a line, last seen two hours ago" width="700">
 
 The dashboard card of a Toniebox 2, here seen by a user without administrator rights:
 
@@ -37,7 +38,7 @@ The dashboard card of a Toniebox 2, here seen by a user without administrator ri
 
 A bought figure opened as its own page, with its favourite chapters:
 
-<img src="docs/screenshots/figures.png" alt="The page of a bought figure with its views as tabs and eight chapters, four of them starred" width="700">
+<img src="docs/screenshots/figures.png" alt="The page of a bought figure with its views as tabs, in its head the chips on Kids room and 4 favourites, the lock, the star for the whole Tonie and the tag of its lists, and eight chapters, four of them starred" width="700">
 
 More pictures of the page are in [The page and the dashboard card](docs/page-and-card.md).
 
@@ -45,7 +46,7 @@ More pictures of the page are in [The page and the dashboard card](docs/page-and
 
 | Document | What it holds |
 |---|---|
-| [What it does](docs/features.md) | How the integration is built, and each topic in turn: boxes, figures and chapters, favourites, lists, repeat, bedtimes, the alarm and the wake-up light, the night mode, listening times, sign-in and privacy. |
+| [What it does](docs/features.md) | How the integration is built, and each topic in turn: boxes, figures and chapters, Tunes, favourites, lists, repeat, bedtimes, the alarm and the wake-up light, the night mode, listening times, sign-in and privacy. |
 | [The page and the dashboard card](docs/page-and-card.md) | The page in the sidebar with its areas, the languages, and the dashboard card with its options and sizes. |
 | [Automations and interface](docs/automations.md) | Example automations, and what automations, dashboards and scripts may build on: entities, actions, WebSocket commands, stores. |
 | [Development](docs/development.md) | Setting up, the checks, the screenshots and how a release is made. |

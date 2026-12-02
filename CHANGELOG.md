@@ -12,6 +12,31 @@ All notable changes to this project are documented here. The format follows
 - Outside Home Assistant (Storybox Plus standalone) the page takes a sign-out address from its panel configuration (`logout_url`, a path of the same site) and shows a sign-out button in the header in place of the one for the integration's page. In Home Assistant nothing changes.
 - Outside Home Assistant the page also leaves out what only Home Assistant has, when its panel configuration says `standalone`: the view of ready-made automations of boxes and figures (an address that asks for it shows the first view) and a Toniebox 1's presence entity in the box's settings.
 
+## [2.10.1] - 2026-12-02
+
+### Changed
+
+- A figure's tabs come in one order on every kind: what it plays, how that changes, its settings, its listening, the snippets. A creative figure lays its Tune on in Add, which shows a Tune on it first and one to lay on last; its tab Tune is gone, and old addresses of it lead to Add. A bought figure keeps its tab Tune, right after Chapters.
+- The figure that plays opens the Tune on it from the player, by its picture and name; laid on from the end of Add, the page goes back to the top, where the Tune now stands.
+
+## [2.10.0] - 2026-12-02
+
+### Added
+
+- Tunes in the list of figures, as a kind of their own: with their genre, age and language from the cloud they take the search, the filters, lists, favourites and the CSV export like Tonies, and the dice suggests them too (one laid on no figure says so). A Tune opens as a page of its own with its chapters (read from the cloud, each with its star) and Lay on, where it lies and the figures it fits. Refresh from Tonies sits below the list of figures.
+- A creative figure with a Tune on it counts as the Tune, like a bought figure: the player names the Tune behind the figure and shows its chapters; stars, the whole Tune as a favourite and how the favourites play belong to the Tune and steer it as they steer a bought figure. The player's star offers the chapter and the whole Tune; the page Favourites lists favourite Tunes. The media player carries `tune`, its chapters are the Tune's, the figure's lists include the Tune's, and `favourite_tonie` of the media player and the figure event is the Tune's mark. The figure event names the Tune as `tune` and `tune_id` (`tune:<id>`).
+- A Tune has settings of its own, as a Tonie: its volume, how its favourites play, blocking and its listening limit. While it lies on a figure they count instead of the figure's, which count again for the figure's own chapters; the figure's settings say so. `storybox_plus/favourites/set`, `/figure/volume` and `/figure/limits` take `tune:<id>`. Listening time and placements are booked under the Tune, wherever it lies, and its page shows them; the creative figure counts only its own chapters (time booked before stays with it).
+
+### Changed
+
+- Refresh from Tonies reads everything from the cloud at once, not the Tunes only: figures, Creative-Tonies, discs and Tunes, without waiting for the next poll. `storybox_plus/refresh` replaces `storybox_plus/tunes/refresh`.
+- The page Tunes is gone; its Tunes are in the list of figures. Content from a code goes onto a creative figure in its view Add.
+- `storybox_plus/favourites/star`, `/favourites/figure` and the list commands take a Tune as `tune:<id>`; the library lists the Tunes among its figures as the kind `tune` (ID `tune:<id>`, with `tune_id`, `remaining`, `assigned` and `suitable`), the overview's playback carries `tune_title` and `content_id`, and `storybox_plus.suggest_figure` answers with `tune` and `laid_on`.
+
+### Removed
+
+- Redeeming Tunes vouchers; the Tonies app does that. The WebSocket command `storybox_plus/voucher/redeem` is gone.
+
 ## [2.9.0] - 2026-12-01
 
 ### Added

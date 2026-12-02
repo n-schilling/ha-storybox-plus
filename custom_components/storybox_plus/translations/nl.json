@@ -255,9 +255,6 @@
     "no_favourites": {
       "message": "De figuur op de box heeft geen favoriete hoofdstukken."
     },
-    "tune_plays": {
-      "message": "Er ligt een Tune op de figuur; de box speelt de Tune af, en de hoofdstukken daarvan krijgen geen sterren."
-    },
     "figure_unknown": {
       "message": "Geen enkele figuur heet \"{figure}\". Gebruik de naam zoals de Storybox Plus-pagina die toont, of het ID van de figuur."
     },
