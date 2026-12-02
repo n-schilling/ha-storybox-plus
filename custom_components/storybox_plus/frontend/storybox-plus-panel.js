@@ -2904,7 +2904,7 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureTools(tonieId, contentId = tonieId) {
       const t = this._t;
       const n = this._listsOf(contentId).length;
-      const label = `${t.listsOpen}: ${n === 0 ? t.listsNone : n === 1 ? t.listsIn1 : fill(t.listsIn, { n: this._fmt(n) })}`;
+      const label = `${this._figure(contentId)?.kind === "tune" ? t.listsOpenTune : t.listsOpen}: ${n === 0 ? t.listsNone : n === 1 ? t.listsIn1 : fill(t.listsIn, { n: this._fmt(n) })}`;
       return iconButton(n ? "tag" : "tagOutline", label, `class="lists-open${n ? " on" : ""}" data-act="listsfor:${esc(contentId)}" aria-haspopup="dialog"`);
     }
 
@@ -3025,7 +3025,8 @@ if (!customElements.get("storybox-plus-panel")) {
       const name = f?.name || playing?.tonie_name || "";
       dialog.width = "medium";
       dialog.headerSubtitle = name;
-      dialog.headerTitle = t.listsOpen;
+      // A Tune's lists say so: from the player while it plays, and from its own page
+      dialog.headerTitle = f?.kind === "tune" ? t.listsOpenTune : t.listsOpen;
       const busy = this._listBusy ? " disabled" : "";
       const lists = entry.lists || [];
       const rows = lists.map((l) => {

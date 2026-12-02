@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The manifest names the integration's category, Media & entertainment → Speakers & audio (`media_entertainment.speakers_audio`), for the integration catalog of Home Assistant.
+- The dialog of a Tune's lists, from the player while the Tune plays and from the Tune's own page, says "Lists of this Tune"; the tag's label too.
 
 ## [2.11.0] - 2026-12-02
 

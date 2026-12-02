@@ -1966,6 +1966,10 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         # A Tune goes into the same lists as the figures: from the tag in its head
         await page.locator(f"{PANEL} .head-fig ha-icon-button.lists-open").click()
         dialog = page.locator(f"{PANEL} #lists ha-dialog")
+        await dialog.locator("ha-button[data-act='listnewopen:fig']").wait_for()
+        # The dialog says whose lists these are: a Tune's
+        title = await dialog.evaluate("d => d.headerTitle")
+        expect(title == "Lists of this Tune", str(title))
         await dialog.locator("ha-button[data-act='listnewopen:fig']").click()
         form = page.locator(f"{PANEL} #listnew ha-dialog")
         await form.get_by_role("textbox", name="Name").fill("Summer")

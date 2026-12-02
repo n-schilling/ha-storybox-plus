@@ -698,6 +698,7 @@ export default {
   "pgLists": "Liste",
   "sggList": "Liste",
   "listFilter": "Lista",
+  "listsOpenTune": "Liste di questo Tune",
   "listsOpen": "Liste di questo personaggio",
   "listsNone": "In nessuna lista",
   "listsIn": "In {n} liste",

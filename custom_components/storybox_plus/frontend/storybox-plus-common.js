@@ -354,7 +354,7 @@ export const TEXTS = {
     cloudIssueHelp: "Opens a new issue with what the test found. It names requests, fields and versions, nothing of your account.",
    
     openFigure: "Open the figure",
-    pgLists: "Lists", sggList: "Lists", listFilter: "List", listsOpen: "Lists of this figure", listsNone: "In no list", listsIn: "In {n} lists", listsIn1: "In 1 list",
+    pgLists: "Lists", sggList: "Lists", listFilter: "List", listsOpen: "Lists of this figure", listsOpenTune: "Lists of this Tune", listsNone: "In no list", listsIn: "In {n} lists", listsIn1: "In 1 list",
     listsEmpty: "No list yet. Name one below; the figure goes into it at once.", listNew: "New list", listName: "Name", listIcon: "Icon (optional)", listCreate: "Create",
     listCreateFig: "Create and add", listFigures: "{n} figures", listFigures1: "1 figure", listFiguresNone: "No figure yet", listMore: "+{n}", listShow: "Show its figures",
     listExport: "Export as CSV", listEdit: "Edit", listDelAsk: "Delete the list “{t}”? The figures stay as they are.", listKeep: "Keep", listNone: "No list yet. Make one for a season, for Christmas or carnival, for birthdays, for figures you borrowed, or simply to keep a large collection in order.",
@@ -659,7 +659,7 @@ export const TEXTS = {
     cloudIssueHelp: "Öffnet ein neues Issue mit dem, was der Test gefunden hat. Es nennt Abfragen, Felder und Versionen, nichts aus deinem Konto.",
    
     openFigure: "Figur öffnen",
-    pgLists: "Listen", sggList: "Listen", listFilter: "Liste", listsOpen: "Listen dieser Figur", listsNone: "In keiner Liste", listsIn: "In {n} Listen", listsIn1: "In 1 Liste",
+    pgLists: "Listen", sggList: "Listen", listFilter: "Liste", listsOpen: "Listen dieser Figur", listsOpenTune: "Listen dieses Tunes", listsNone: "In keiner Liste", listsIn: "In {n} Listen", listsIn1: "In 1 Liste",
     listsEmpty: "Noch keine Liste. Leg unten eine an; die Figur kommt gleich hinein.", listNew: "Neue Liste", listName: "Name", listIcon: "Icon (optional)", listCreate: "Anlegen",
     listCreateFig: "Anlegen und zuordnen", listFigures: "{n} Figuren", listFigures1: "1 Figur", listFiguresNone: "Noch keine Figur", listMore: "+{n}", listShow: "Figuren zeigen",
     listExport: "Als CSV exportieren", listEdit: "Bearbeiten", listDelAsk: "Liste „{t}“ löschen? Die Figuren bleiben, wie sie sind.", listKeep: "Behalten", listNone: "Noch keine Liste. Leg eine an: für eine Jahreszeit, für Weihnachten oder Karneval, für Geburtstage, für geliehene Tonies oder einfach für den Überblick in einer großen Sammlung.",

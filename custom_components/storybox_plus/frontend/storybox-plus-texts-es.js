@@ -698,6 +698,7 @@ export default {
   "pgLists": "Listas",
   "sggList": "Listas",
   "listFilter": "Lista",
+  "listsOpenTune": "Listas de este Tune",
   "listsOpen": "Listas de esta figura",
   "listsNone": "En ninguna lista",
   "listsIn": "En {n} listas",
