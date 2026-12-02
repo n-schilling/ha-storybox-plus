@@ -2320,13 +2320,12 @@ if (!customElements.get("storybox-plus-panel")) {
     _chaptersView(f) {
       const t = this._t;
       let html = this._figureHead(f) + this._progressHtml(f);
-      // A creative figure with a Tune on it plays the Tune: its chapters with their stars
+      // A creative figure with a Tune on it has no chapters of its own meanwhile: the Tune plays,
+      // its chapters and stars are on its own page
       const tune = f.kind === "creative" ? this._tuneOn(f.id) : null;
       if (tune) {
-        const item = this._figure(tune.key);
-        return html + this._alertHelp("info", fill(t.tunePlays, { t: tune.title }), t.tunePlaysHelp) +
-          this._section(fill(t.tuneNamed, { t: tune.title }), this._chapterList(item?.chapters || [], false, { id: tune.key, set: new Set(item?.favourites.chapters || []) }),
-            { help: t.favHint, actions: `<ha-button appearance="plain" data-act="openfig" data-key="${esc(tune.key)}">${esc(t.tuneOpen)}</ha-button>` });
+        return html + this._section(t.vChapters, this._alertHelp("info", fill(t.tunePlays, { t: tune.title }), t.tunePlaysHelp),
+          { actions: `<ha-button appearance="plain" data-act="openfig" data-key="${esc(tune.key)}">${esc(t.tuneOpen)}</ha-button>` });
       }
       // Every chapter with its favourite star
       const fav = { id: f.id, set: new Set(f.favourites?.chapters || []) };
@@ -2900,12 +2899,13 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // Beside a figure of the account (in the player, in its head): the tag, filled while it is
-    // in a list; a click opens its lists. The player of the shared BoxView asks for it
-    _figureTools(tonieId) {
+    // in a list; a click opens its lists. The player of the shared BoxView asks for it, with
+    // what plays (contentId): while a Tune lies on the figure, the lists are the Tune's
+    _figureTools(tonieId, contentId = tonieId) {
       const t = this._t;
-      const n = this._listsOf(tonieId).length;
+      const n = this._listsOf(contentId).length;
       const label = `${t.listsOpen}: ${n === 0 ? t.listsNone : n === 1 ? t.listsIn1 : fill(t.listsIn, { n: this._fmt(n) })}`;
-      return iconButton(n ? "tag" : "tagOutline", label, `class="lists-open${n ? " on" : ""}" data-act="listsfor:${esc(tonieId)}" aria-haspopup="dialog"`);
+      return iconButton(n ? "tag" : "tagOutline", label, `class="lists-open${n ? " on" : ""}" data-act="listsfor:${esc(contentId)}" aria-haspopup="dialog"`);
     }
 
     // The star of a whole Tonie, where no chapter plays: in the head of its page

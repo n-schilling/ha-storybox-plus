@@ -193,6 +193,8 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             "chapters": len(played.chapters) if played else None,
             # The Tune that lies on the figure: its chapters play; None without one
             "tune": tune.title if tune else None,
+            # Its picture, a web address of the cloud: the card shows half of it beside the figure's
+            "tune_image": tune.image_url if tune else None,
             # Whether the chapter that plays is a favourite; None while no chapter is known
             "favourite": favourite,
             # The figure on the box: its ID, as the media IDs of its chapters carry it

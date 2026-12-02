@@ -1908,6 +1908,36 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         if shots is not None:
             await page.wait_for_timeout(400)
             await page.screenshot(path=str(shots / "ui-creative-add-tune.png"))
+        # Its chapters meanwhile: a hint that the Tune plays, with the way to it (the Tune
+        # has no stars yet, a state that once left the page empty)
+        await _goto(page, instance, "figures/list?key=fig-empty&view=chapters", "ha-card")
+        await page.get_by_text("lies on this figure: its chapters play").wait_for()
+        expect(
+            await page.locator(f"{PANEL} ha-button[data-act=openfig]").count() == 1,
+            "the button to the Tune",
+        )
+        # The player while the Tune plays on the figure: half of each picture, the tag to the
+        # Tune's lists, picture and name to the Tune
+        probe = await page.locator(PANEL).evaluate(
+            """el => {
+                const box = document.createElement("div");
+                box.id = "split-probe";
+                box.className = "play";
+                // Two pictures the demo has, as the figure's and the Tune's
+                const fig = el._figure("fig-fox")?.image_url;
+                const tune = el._figure("fig-moon")?.image_url;
+                box.innerHTML = el._splitPic(fig, tune) + el._figureTools("fig-empty", "tune:tune-ocean");
+                el.shadowRoot.getElementById("sheet").prepend(box);
+                const imgs = [...box.querySelectorAll(".pic.split img")].map((i) => i.className);
+                return [imgs, box.querySelector("ha-icon-button").dataset.act];
+            }"""
+        )
+        expect(probe == [["own", "tune"], "listsfor:tune:tune-ocean"], str(probe))
+        if shots is not None:
+            await page.locator(f"{PANEL} #split-probe").screenshot(
+                path=str(shots / "ui-split-pic.png")
+            )
+        await _goto(page, instance, "figures/list?key=fig-empty&view=add", "ha-card")
         await page.locator(f"{PANEL} ha-button[data-act='tuneoff:fig-empty']").click()
         await _until(lambda: _negate(laid_on), "the Tune taken off")
         # A Tune just bought is read from the cloud at once, below the list of figures

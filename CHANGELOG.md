@@ -12,6 +12,15 @@ All notable changes to this project are documented here. The format follows
 - Outside Home Assistant (Storybox Plus standalone) the page takes a sign-out address from its panel configuration (`logout_url`, a path of the same site) and shows a sign-out button in the header in place of the one for the integration's page. In Home Assistant nothing changes.
 - Outside Home Assistant the page also leaves out what only Home Assistant has, when its panel configuration says `standalone`: the view of ready-made automations of boxes and figures (an address that asks for it shows the first view) and a Toniebox 1's presence entity in the box's settings.
 
+### Changed
+
+- While a Tune lies on a creative figure, the player's picture is split: the left half of the figure's picture, the right half of the Tune's (on the page and the dashboard card; the media player carries `tune_image`, the overview's playback `tune_image_url`). The tag opens the Tune's lists, and `lists` of the media player and the figure event are the Tune's then, no longer the figure's and the Tune's together.
+- The view Chapters of a creative figure with a Tune on it says that the Tune plays, with a button to it, instead of repeating the Tune's chapters.
+
+### Fixed
+
+- The page of a creative figure stayed empty while a Tune without stars lay on it.
+
 ## [2.10.1] - 2026-12-02
 
 ### Changed

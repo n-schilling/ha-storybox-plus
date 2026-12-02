@@ -1521,7 +1521,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """Return the names of the lists a figure (or a Tune) is in, kept by its account.
 
         None for a figure of no account loaded (one borrowed from another household). Of a
-        figure that carries a Tune, the Tune's lists follow the figure's own.
+        figure that carries a Tune, the Tune's lists: the Tune is what plays (see played_id).
         """
         own: RuntimeData | None = getattr(self.config_entry, "runtime_data", None)
         if tonie_id.startswith(TUNE_PREFIX):
@@ -1530,10 +1530,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
         if runtime is None:
             return None
-        names = runtime.lists.of(tonie_id)
         if own is not None and (tune := self.tune_on(tonie_id)) is not None:
-            names += [n for n in own.lists.of(TUNE_PREFIX + tune.id) if n not in names]
-        return names
+            return own.lists.of(TUNE_PREFIX + tune.id)
+        return runtime.lists.of(tonie_id)
 
     def played_id(self, tonie_id: str) -> str:
         """Return what listening is counted under: the figure, or the Tune that lies on it.

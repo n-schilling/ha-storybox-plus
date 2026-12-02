@@ -58,6 +58,7 @@ async def test_the_tune_plays(
     player = entity_id(hass, MP_DOMAIN, BOX_ID)
     state = hass.states.get(player)
     assert state.attributes["tune"] == "Bakabu"
+    assert state.attributes["tune_image"].startswith("https://")
     assert state.attributes["chapters"] == 3
     assert [c["title"] for c in state.attributes["chapter_list"]] == ["Eins", "Zwei", "Drei"]
     assert state.attributes["media_title"] == "Zwei"
@@ -66,6 +67,7 @@ async def test_the_tune_plays(
     client = await hass_ws_client(hass)
     overview = await _ask(client, {"type": f"{DOMAIN}/overview"})
     playback = overview["result"]["boxes"][0]["playback"]
+    assert playback["tune_image_url"] == state.attributes["tune_image"]
     assert (playback["tune_title"], playback["content_id"], playback["chapter_title"]) == (
         "Bakabu",
         KEY,
@@ -147,7 +149,10 @@ async def test_tunes_in_lists_and_the_dice(
     made = await _ask(client, {"type": f"{DOMAIN}/lists/create", "name": "Lieder", "tonie_id": KEY})
     assert made["result"]["lists"][0]["tonies"] == [KEY]
     assert coordinator.figure_lists(KEY) == ["Lieder"]
-    # The figure the Tune lies on names the Tune's lists after its own
+    # The figure the Tune lies on names the Tune's lists only: the Tune is what plays
+    await _ask(
+        client, {"type": f"{DOMAIN}/lists/create", "name": "Eigene", "tonie_id": CREATIVE_ID}
+    )
     assert coordinator.figure_lists(CREATIVE_ID) == ["Lieder"]
     assert coordinator.figure_lists("tune:nope") is None
     library = await _ask(client, {"type": f"{DOMAIN}/library"})

@@ -368,6 +368,8 @@ def _playback_dict(
         "tune_title": tune.title if tune else None,
         "content_id": played.id if played else tonie_id,
         "image_url": tonie.image_url if tonie else None,
+        # The Tune's picture: the player shows half of each
+        "tune_image_url": tune.image_url if tune else None,
         "chapter": chapter,
         "chapter_title": (
             chapters[chapter].title

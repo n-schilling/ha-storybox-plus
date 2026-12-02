@@ -383,6 +383,8 @@ if (!customElements.get(CARD)) {
           tonie_id: figure || player,
           tonie_name: figure,
           image_url: a.entity_picture ? hass.hassUrl(a.entity_picture) : null,
+          // The Tune on the figure: the player shows half of each picture
+          tune_image_url: typeof a.tune_image === "string" ? a.tune_image : null,
           chapter: track === null ? null : track - 1,
           chapter_title: a.media_title && a.media_title !== figure ? a.media_title : null,
           chapters: number(a.chapters),

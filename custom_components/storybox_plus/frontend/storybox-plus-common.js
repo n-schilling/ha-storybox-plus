@@ -880,6 +880,9 @@ ha-icon-button.fav-all.on { color: var(--primary-color); }
 .pic ha-svg-icon { position: absolute; left: 50%; top: 50%; --mdc-icon-size: 28px; transform: translate(-50%, -50%); opacity: 0.6; }
 .pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--card-background-color); }
 .pic img.broken { display: none; }
+.pic.split img.own { clip-path: inset(0 50% 0 0); }
+.pic.split img.tune { clip-path: inset(0 0 0 50%); }
+.pic.split::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--divider-color); }
 .pic.small { width: 40px; height: 40px; border-radius: 6px; }
 .pic.small ha-svg-icon { --mdc-icon-size: 20px; }
 .text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
@@ -1028,6 +1031,12 @@ export const BoxView = (Base) => class extends Base {
     _pic(url, extra = "") {
       const src = safeUrl(url);
       return `<div class="pic${extra}">${icon("figures")}${src ? `<img src="${esc(src)}" alt="" loading="lazy">` : ""}</div>`;
+    }
+
+    // A figure with a Tune on it: the left half of the figure's picture, the right half of the Tune's
+    _splitPic(url, tuneUrl) {
+      const img = (u, side) => (safeUrl(u) ? `<img class="${side}" src="${esc(safeUrl(u))}" alt="" loading="lazy">` : "");
+      return `<div class="pic split">${icon("figures")}${img(url, "own")}${img(tuneUrl, "tune")}</div>`;
     }
 
     // Online or offline as a small dot, the word in its tooltip and for a screen reader
@@ -1586,13 +1595,15 @@ export const BoxView = (Base) => class extends Base {
       // Picture and name are one way each to the page of what plays: the figure, or the Tune on it
       const opens = p.tune_title ? t.tuneOpen : t.openFigure;
       const open = figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(p.content_id || figure)}" title="${esc(opens)}"` : "";
-      const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(opens)}">${this._pic(p.image_url)}</span>` : this._pic(p.image_url);
+      const picture = p.tune_image_url ? this._splitPic(p.image_url, p.tune_image_url) : this._pic(p.image_url);
+      const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(opens)}">${picture}</span>` : picture;
       const name = playName(p, t.unknownFigure);
       let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(name)}</span>` +
         `${chapter ? `<span class="supporting">${chapter}</span>` : ""}` +
         `<span class="supporting state ${kind}">${ic ? icon(ic) : ""}${esc(state)}${steering ? ` · ${esc(steering)}` : ""}</span></div>${starHtml}` +
-        // On the page a figure of the account carries its tools (its lists); the card has none
-        `${figure ? this._figureTools(figure) : ""}</div>`;
+        // On the page a figure of the account carries its tools (its lists); the card has none.
+        // With a Tune on it, what plays is the Tune: its lists beside the figure's
+        `${figure ? this._figureTools(figure, p.content_id) : ""}</div>`;
       // The bar is filled by _tick(): while playing, the position moves on locally
       if (Number.isFinite(p.duration) && p.duration > 0) {
         const at = time(p.received_at);
