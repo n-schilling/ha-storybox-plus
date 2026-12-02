@@ -412,8 +412,12 @@ if (!customElements.get("storybox-plus-panel")) {
       // address; the header then offers that in place of the integration's page
       const logout = panel?.config?.logout_url;
       const url = typeof logout === "string" && logout.startsWith("/") && !logout.startsWith("//") ? logout : null;
-      if (url === this._logoutUrl) return;
+      // Outside Home Assistant there are no automations and no entities of other integrations:
+      // the views of ready-made automations and a Toniebox 1's presence entity are left out
+      const standalone = panel?.config?.standalone === true;
+      if (url === this._logoutUrl && standalone === !!this._standalone) return;
       this._logoutUrl = url;
+      this._standalone = standalone;
       // The header is drawn already once hass came first
       if (this._hass) this._render();
     }
@@ -1372,7 +1376,8 @@ if (!customElements.get("storybox-plus-panel")) {
 
     _boxViews(b) {
       return BOX_VIEWS.filter(([v]) => (v === "settings" && b.settings) || (v === "night" && b.night) ||
-        ((v === "bedtimes" || v === "wakeup") && b.bedtime) || (v === "battery" && b.battery_stats) || (v === "automations" && b.entities?.player));
+        ((v === "bedtimes" || v === "wakeup") && b.bedtime) || (v === "battery" && b.battery_stats) ||
+        (v === "automations" && b.entities?.player && !this._standalone));
     }
 
     _figViews(f) {
@@ -1381,7 +1386,7 @@ if (!customElements.get("storybox-plus-panel")) {
       return FIG_VIEWS.filter(([v]) => ( v === "chapters" || v === "settings" || v === "listening" ||
         // A creative figure takes its Tune in Add, among the other ways to fill it
         (v === "tune" && f.kind !== "creative" && (this._tuneOn(f.id) || this._tunesFor(f.id).length)) || (v === "add" && f.kind === "creative") ||
-        (v === "automations" && (f.kind === "creative" || this._liveBoxes().length > 0))));
+        (v === "automations" && !this._standalone && (f.kind === "creative" || this._liveBoxes().length > 0))));
     }
 
     _render() {
@@ -1390,7 +1395,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const item = sub === "box" ? this._boxById(this._key) : sub === "fig" ? this._figure(this._key) : null;
       const name = sub ? item?.name || item?.id || "" : "";
       const views = item ? (sub === "box" ? this._boxViews(item) : this._figViews(item)) : [];
-      const key = [this._area, this._page, !!this._narrow, this._lang, this._logoutUrl, this._textsVersion, sub, this._key, name, views.map(([v]) => v).join(), this._shownView].join("|");
+      const key = [this._area, this._page, !!this._narrow, this._lang, this._logoutUrl, !!this._standalone, this._textsVersion, sub, this._key, name, views.map(([v]) => v).join(), this._shownView].join("|");
       if (key !== this._frameKey) {
         this._frameKey = key;
         this._frame(sub, name, views);
@@ -1699,7 +1704,7 @@ if (!customElements.get("storybox-plus-panel")) {
         if (i === 0 && b.firmware) rows.push(this._infoRow(t.firmware, t.h_firmware, b.firmware));
         if (rows.length) html += this._section(t[group], rows.join(""), { cls: "rows" });
       });
-      if ("presence_entity" in values) {
+      if ("presence_entity" in values && !this._standalone) {
         const filter = [{ domain: "device_tracker" }, { domain: "binary_sensor", device_class: "connectivity" }];
         html += this._section(t.grpPresence, this._row(scope, "presence_entity", t.s_presence_entity, t.h_presence_entity, { entity: { filter } }) +
           this._row(scope, "presence_lag", t.s_presence_lag, t.h_presence_lag, { text: { suffix: "min" } }, true),
