@@ -2470,6 +2470,69 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         sign_out_in_place_of_integration,
     )
 
+    async def standalone_leaves_out_home_assistant() -> None:
+        # Outside Home Assistant there are no automations and no other entities: the views of
+        # ready-made automations and a Toniebox 1's presence entity are left out
+        panel = page.locator(PANEL)
+
+        async def views() -> list[str]:
+            return [
+                v.strip() for v in await panel.locator("#views ha-tab-group-tab").all_inner_texts()
+            ]
+
+        async def standalone(on: bool) -> None:
+            config = "{ standalone: true }" if on else "{}"
+            await panel.evaluate(f"el => {{ el.panel = {{ config: {config} }}; }}")
+
+        await _goto(
+            page,
+            instance,
+            f"boxes/overview?key={demo_cloud.KIDS_BOX}&view=settings",
+            "ha-settings-row",
+        )
+        expect("Automations" in await views(), "no automations in Home Assistant")
+        await standalone(True)
+        await _until(
+            lambda: _is(
+                views(), ["Settings", "Night mode", "Wake-up light", "Bedtimes", "Battery"]
+            ),
+            "the box's views without automations",
+        )
+        await _goto(page, instance, "figures/list?key=fig-grandma&view=chapters", "ha-card")
+        await standalone(True)
+        await page.wait_for_timeout(500)
+        expect("Automations" not in await views(), f"automations of a figure: {await views()}")
+        # Asked for by its address, the view of automations falls back to the first one
+        await _goto(
+            page, instance, f"boxes/overview?key={demo_cloud.KIDS_BOX}&view=automations", "ha-card"
+        )
+        await standalone(True)
+        await page.wait_for_timeout(500)
+        expect(
+            "autonew" not in await panel.locator("#sheet").inner_html(), "automations by address"
+        )
+        await _goto(
+            page,
+            instance,
+            f"boxes/overview?key={demo_cloud.LIVING_BOX}&view=settings",
+            "ha-settings-row",
+        )
+        expect(
+            "In the network" in await panel.locator("#sheet").inner_text(),
+            "no presence in Home Assistant",
+        )
+        await standalone(True)
+        await page.wait_for_timeout(500)
+        expect(
+            "In the network" not in await panel.locator("#sheet").inner_text(), "presence outside"
+        )
+        await standalone(False)
+
+    await checks.run(
+        "outside Home Assistant: no automations, no presence entity",
+        standalone_leaves_out_home_assistant,
+    )
+
     async def no_page_for_users() -> None:
         token = await api.login(*USER)
         for message in (

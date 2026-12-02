@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - Chapters from links also without the Supervisor: with Home Assistant in a container, the Media Fetcher app runs as a container of its own, and Setup → Preferences takes its address and token (section Media Fetcher app, shown only without the Supervisor). The app counts as there while it answers its health check; the token never goes back to the page. WebSocket command `storybox_plus/fetcher/set`; the overview names `fetcher_setting`; the store `storybox_plus.fetcher` keeps it.
 - Outside Home Assistant (Storybox Plus standalone) the page takes a sign-out address from its panel configuration (`logout_url`, a path of the same site) and shows a sign-out button in the header in place of the one for the integration's page. In Home Assistant nothing changes.
+- Outside Home Assistant the page also leaves out what only Home Assistant has, when its panel configuration says `standalone`: the view of ready-made automations of boxes and figures (an address that asks for it shows the first view) and a Toniebox 1's presence entity in the box's settings.
 
 ## [2.9.0] - 2026-12-01
 
