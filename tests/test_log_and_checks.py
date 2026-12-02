@@ -166,7 +166,10 @@ async def test_the_live_channel_is_recorded_for_a_while(
         'app-control/stl {"state": "off"} · from the app or another client',
     ]
     assert all(line["level"] == "debug" for line in live)
-    assert not [r for r in caplog.records if r.name == f"{LOGGER_NAME}.live"]
+    # Home Assistant's log handlers sit on the root logger; the live logger does not
+    # pass its records on (caplog itself is attached to non-propagating loggers too)
+    live_logger = logging.getLogger(f"{LOGGER_NAME}.live")
+    assert not live_logger.propagate
 
     # It ends at its time, and the next start knows it ended; the clock has
     # reached that time when the timer runs, as it has in Home Assistant
