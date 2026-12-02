@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.11.1] - 2026-12-02
+
+### Changed
+
+- The manifest names the integration's category, Media & entertainment → Speakers & audio (`media_entertainment.speakers_audio`), for the integration catalog of Home Assistant.
+
 ## [2.11.0] - 2026-12-02
 
 ### Added

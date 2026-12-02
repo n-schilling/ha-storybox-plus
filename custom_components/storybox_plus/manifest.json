@@ -9,6 +9,9 @@
     "panel_custom",
     "tts"
   ],
+  "categories": [
+    "media_entertainment.speakers_audio"
+  ],
   "codeowners": [
     "@n-schilling"
   ],
@@ -25,5 +28,5 @@
   "requirements": [
     "aiomqtt==2.5.1"
   ],
-  "version": "2.11.0"
+  "version": "2.11.1"
 }
