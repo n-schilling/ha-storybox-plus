@@ -24,7 +24,7 @@ page and the dashboard card load without signing in.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from http import HTTPStatus
 import logging
 from pathlib import Path
@@ -42,6 +42,7 @@ from homeassistant.util.ulid import ulid_hex
 
 from . import collection
 from .const import ALBUM_PREFIX, DOMAIN
+from .lists import clean_name
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,8 +79,6 @@ _MESSAGES = {
     "not_image": "A picture must be a PNG, JPEG or WebP file",
     "image_too_large": "A picture may be at most 5 MB",
     "unknown_file": "The uploaded file is not there any more",
-    "empty_album": "The creative album has no files",
-    "missing_items": "Files of the creative album are no longer in the library",
 }
 
 
@@ -134,11 +133,12 @@ class Placement:
 
     album_id: str
     chapters: tuple[Placed, ...]
+    # The cloud's IDs of the chapters, in order: compared on every look at the figure
+    chapter_ids: tuple[str, ...] = field(init=False)
 
-    @property
-    def chapter_ids(self) -> tuple[str, ...]:
-        """The cloud's IDs of the chapters, in order."""
-        return tuple(c.chapter_id for c in self.chapters)
+    def __post_init__(self) -> None:
+        """Keep the chapters' IDs once."""
+        object.__setattr__(self, "chapter_ids", tuple(c.chapter_id for c in self.chapters))
 
 
 class CreativeAlbums:
@@ -187,10 +187,6 @@ class CreativeAlbums:
     def placed_on(self, album_id: str) -> list[str]:
         """The figures the album was put on (whether they still hold it or not)."""
         return sorted(t for t, p in self._placements.items() if p.album_id == album_id)
-
-    def using(self, item_id: str) -> list[Album]:
-        """The albums a library file is in."""
-        return [a for a in self.all() if item_id in a.items]
 
     # ------------------------------------------------------------ changing
 
@@ -376,7 +372,7 @@ def async_register_image_view(hass: HomeAssistant) -> None:
 
 
 def _check_name(name: Any) -> str:
-    cleaned = " ".join(str(name).split())[:NAME_MAX].rstrip()
+    cleaned = clean_name(name)[:NAME_MAX].rstrip()
     if not cleaned:
         raise AlbumError("invalid_name")
     return cleaned

@@ -11,7 +11,6 @@ from collections.abc import Awaitable, Callable, Coroutine
 from datetime import timedelta
 import functools
 import logging
-import mimetypes
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +62,7 @@ from .const import (
     AUDIO_TYPES,
     BUILD_FILE,
     DOMAIN,
+    OWN_KEYS,
     TESTED_BACKEND_RELEASE,
     TUNE_PREFIX,
 )
@@ -183,10 +183,6 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_list_update)
     async_register_command(hass, websocket_list_delete)
     async_register_command(hass, websocket_list_assign)
-
-
-# The keys of what plays like a bought figure of its own: a Tune, a creative album
-OWN_KEYS = (TUNE_PREFIX, ALBUM_PREFIX)
 
 
 def _loaded_entries(hass: HomeAssistant) -> list[StoryboxConfigEntry]:
@@ -442,10 +438,7 @@ def _playback_dict(
     tonie = coordinator.tonie(tonie_id)
     played = coordinator.content(tonie_id)
     tune = coordinator.tune_on(tonie_id)
-    # A creative album plays only while no Tune lies on the figure
-    album = coordinator.album_state(tonie_id) if tune is None else None
-    if album is not None and album[1] == "changed":
-        album = None
+    album = coordinator.album_playing(tonie_id)
     chapter = play.chapter if play else None
     chapters = played.chapters if played else ()
     return {
@@ -461,7 +454,7 @@ def _playback_dict(
         # half of its picture where it has one; "outdated": it changed since it was laid on
         "album_title": album[0].name if album else None,
         "album_image_url": album[0].image_url if album else None,
-        "album_outdated": album[1] == "outdated" if album else None,
+        "album_outdated": album[1] if album else None,
         "chapter": chapter,
         "chapter_title": (
             chapters[chapter].title
@@ -700,8 +693,7 @@ def _lists_of(entry: StoryboxConfigEntry) -> list[dict[str, Any]]:
     coordinator = entry.runtime_data.coordinator
     known = {
         *coordinator.data.tonies,
-        *(t.id for t in coordinator.tune_contents()),
-        *coordinator.albums.keys(),
+        *(t.id for t in coordinator.own_contents()),
     }
     return entry.runtime_data.lists.describe(known)
 
@@ -844,10 +836,7 @@ async def websocket_library(
                     *(
                         t
                         for e in _loaded_entries(hass)
-                        for t in (
-                            *e.runtime_data.coordinator.tune_contents(),
-                            *e.runtime_data.coordinator.album_contents(),
-                        )
+                        for t in e.runtime_data.coordinator.own_contents()
                     ),
                 ]
             ),
@@ -920,15 +909,6 @@ async def websocket_arrange_chapters(
     )
 
 
-def content_type(filename: str) -> str:
-    """Name the audio type of a file by its ending; unknown endings count as MP3."""
-    suffix = Path(filename).suffix.lower()
-    if suffix in AUDIO_TYPES:
-        return AUDIO_TYPES[suffix]
-    guessed = mimetypes.guess_type(filename)[0]
-    return guessed if guessed and guessed.startswith("audio/") else "audio/mpeg"
-
-
 def _read_upload(hass: HomeAssistant, file_id: str) -> tuple[bytes, str]:
     """Take the file the page uploaded to Home Assistant; it is deleted afterwards."""
     with process_uploaded_file(hass, file_id) as path:
@@ -965,7 +945,7 @@ async def websocket_add_chapter(
         connection.send_error(msg["id"], "not_audio", _CHAPTER_MESSAGES["not_audio"])
         return
     title = (msg.get("title") or "").strip() or Path(filename).stem or filename
-    audio_type = content_type(filename)
+    audio_type = collection.content_type(filename)
     coordinator = entry.runtime_data.coordinator
     await _answer_with_figure(
         connection,
@@ -1003,7 +983,7 @@ async def websocket_add_from_collection(
         msg,
         coordinator,
         coordinator.async_add_chapter(
-            msg["tonie_id"], item.title, data, item.original, content_type(item.file)
+            msg["tonie_id"], item.title, data, item.original, collection.content_type(item.file)
         ),
     )
 
@@ -2392,9 +2372,8 @@ def websocket_analytics(
         runtime = entry.runtime_data
         data = runtime.coordinator.data
         names.update({t.id: t for t in data.tonies.values()})
-        # The Tunes as well: their listening is counted under them (see content)
-        names.update({t.id: t for t in runtime.coordinator.tune_contents()})
-        names.update({t.id: t for t in runtime.coordinator.album_contents()})
+        # The Tunes and albums as well: their listening is counted under them (see content)
+        names.update({t.id: t for t in runtime.coordinator.own_contents()})
         box_names.update({b.box.id: b.box.name for b in data.boxes.values()})
         if runtime.analytics is None:
             continue
@@ -2448,11 +2427,7 @@ def websocket_analytics(
     starred: set[tuple[str, int]] = set()
     for entry in _loaded_entries(hass):
         coordinator = entry.runtime_data.coordinator
-        for tonie in [
-            *coordinator.data.tonies.values(),
-            *coordinator.tune_contents(),
-            *coordinator.album_contents(),
-        ]:
+        for tonie in [*coordinator.data.tonies.values(), *coordinator.own_contents()]:
             # The stars of a figure are kept by one account, also where several have it
             stars = coordinator.stars(tonie.id).indexes(tonie)
             starred.update((tonie.id, index) for index in stars)
@@ -2866,7 +2841,8 @@ async def websocket_album_update(
         return
     library = hass.data[collection.DATA_COLLECTION]
     changes = {k: msg[k] for k in ("name", "items", "genre", "min_age", "language") if k in msg}
-    known = [i.id for i in await library.async_items()] if "items" in changes else []
+    # The page offers only files it listed, so the entries as last read suffice
+    known = [i for i in changes.get("items", ()) if library.item(i) is not None]
     await _answer_with_album(
         hass,
         connection,

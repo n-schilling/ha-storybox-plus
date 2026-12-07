@@ -18,6 +18,7 @@ import asyncio
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 import logging
+import mimetypes
 from pathlib import Path
 import shutil
 from typing import Any
@@ -324,3 +325,12 @@ def item_dict(item: Item) -> dict[str, object]:
         "by": item.by,
         "media_id": media_id(item.file),
     }
+
+
+def content_type(filename: str) -> str:
+    """Name the audio type of a file by its ending; unknown endings count as MP3."""
+    suffix = Path(filename).suffix.lower()
+    if suffix in AUDIO_TYPES:
+        return AUDIO_TYPES[suffix]
+    guessed = mimetypes.guess_type(filename)[0]
+    return guessed if guessed and guessed.startswith("audio/") else "audio/mpeg"

@@ -79,10 +79,10 @@ from .cloud.models import (
 from .cloud.rest import CHAPTER_TITLE_MAX
 from .const import (
     ALBUM_PREFIX,
-    AUDIO_TYPES,
     CLASSIC_ONLINE_WINDOW,
     CLOUD_INFO_INTERVAL,
     DOMAIN,
+    OWN_KEYS,
     RETRY_INTERVAL,
     STALE_AFTER_POLLS,
     TESTED_BACKEND_RELEASE,
@@ -625,6 +625,18 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         have = [(c.item_id, c.title) for c in placement.chapters]
         return album, "current" if self._album_wanted(album, placement) == have else "outdated"
 
+    def album_playing(self, tonie_id: str) -> tuple[Album, bool] | None:
+        """Return the album a figure plays and whether it is outdated; None with a Tune or none.
+
+        A Tune on the figure wins; a figure changed elsewhere plays its own chapters.
+        """
+        if self.tune_on(tonie_id) is not None:
+            return None
+        state = self.album_state(tonie_id)
+        if state is None or state[1] == "changed":
+            return None
+        return state[0], state[1] == "outdated"
+
     def _album_wanted(
         self, album: Album, placement: Placement | None = None
     ) -> list[tuple[str, str]]:
@@ -722,7 +734,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if album is None and self.albums.placement(tonie_id) is None:
             raise ChapterError("no_album")
         if tonie_id in self._album_busy:
-            raise ChapterError("album_busy", "A creative album is being laid on the figure")
+            raise ChapterError("album_busy")
         await self.async_refuse_tune(tonie_id)
         self._album_busy.add(tonie_id)
         try:
@@ -744,11 +756,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         library = self.hass.data.get(collection.DATA_COLLECTION)
         if album is not None:
             if not album.items:
-                raise ChapterError("empty_album", "The creative album has no files")
+                raise ChapterError("empty_album")
             if library is None or any(library.item(i) is None for i in album.items):
-                raise ChapterError(
-                    "missing_items", "Files of the creative album are no longer in the library"
-                )
+                raise ChapterError("missing_items")
         name = self._figure_name(tonie.id)
         if album is None:
             _LOGGER.info("Taking the creative album off %s", name)
@@ -785,8 +795,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 tonie.id,
                 title,
                 data,
-                item.file,
-                AUDIO_TYPES.get(item.suffix, "application/octet-stream"),
+                item.original,
+                collection.content_type(item.file),
                 for_album=True,
             )
             new = [c for c in figure.chapters if c.id not in before]
@@ -1779,7 +1789,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         figure that carries a Tune, the Tune's lists: the Tune is what plays (see played_id).
         """
         own: RuntimeData | None = getattr(self.config_entry, "runtime_data", None)
-        if tonie_id.startswith((TUNE_PREFIX, ALBUM_PREFIX)):
+        if tonie_id.startswith(OWN_KEYS):
             return own.lists.of(tonie_id) if own is not None and self.content(tonie_id) else None
         owner = tonie_owner(self.hass, tonie_id)
         runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
@@ -1806,14 +1816,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """Return every bought Tune as what it plays like: a bought figure (see content)."""
         return [self.tune_as_tonie(t) for t in self.tunes or ()]
 
+    def own_contents(self) -> list[Tonie]:
+        """Return every Tune and creative album as what it plays like (see content)."""
+        return [*self.tune_contents(), *self.album_contents()]
+
     def favourite_figure(self, tonie_id: str) -> bool | None:
-        """Return whether a figure (or a Tune) is a favourite as a whole; None: unknown."""
-        if tonie_id.startswith(TUNE_PREFIX):
-            # A Tune's mark is kept by the account (stars resolves it so, as for its chapters)
-            known = self.tune(tonie_id.removeprefix(TUNE_PREFIX)) is not None
-            return self.stars(tonie_id).figure(tonie_id) if known else None
-        if tonie_id.startswith(ALBUM_PREFIX):
-            known = self.albums.get(tonie_id.removeprefix(ALBUM_PREFIX)) is not None
+        """Return whether a figure (or a Tune or album) is a favourite as a whole; None: unknown."""
+        if tonie_id.startswith(OWN_KEYS):
+            # Their mark is kept by the account (stars resolves it so, as for their chapters)
+            known = self.content(tonie_id) is not None
             return self.stars(tonie_id).figure(tonie_id) if known else None
         if tonie_owner(self.hass, tonie_id) is None:
             return None
@@ -2899,7 +2910,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         hold it. An album being laid on refuses as well.
         """
         if tonie_id in self._album_busy:
-            raise ChapterError("album_busy", "A creative album is being laid on the figure")
+            raise ChapterError("album_busy")
         if (album := self.album_on(tonie_id)) is not None:
             raise ChapterError(
                 "album_on",

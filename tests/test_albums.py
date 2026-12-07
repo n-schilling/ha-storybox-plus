@@ -422,6 +422,5 @@ async def test_store_reads_only_what_fits(hass: HomeAssistant, hass_storage: dic
     assert kept.placement("t1") == Placement("a1", (Placed("c1", "i1", "Eins"),))
     assert kept.placement("t2") is None
     assert kept.placement("t3") is None
-    assert kept.using("i1") == [album]
     with pytest.raises(albums.AlbumError):
         await kept.async_create("   ")

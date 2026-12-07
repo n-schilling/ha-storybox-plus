@@ -2647,6 +2647,7 @@ if (!customElements.get("storybox-plus-panel")) {
         this._section(t.albumFigures, rows || `<div class="item muted">${esc(t.tuneFitsNone)}</div>`, { cls: "list", help: t.albumFiguresHelp });
     }
 
+    // What laying an album on does now
     _progressText(up) {
       const t = this._t;
       return up.stage === "upload" ? fill(t.albumUploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) })
@@ -2700,8 +2701,10 @@ if (!customElements.get("storybox-plus-panel")) {
         (a.image_url ? this._btn(`album:imgrm:${a.id}`, t.albumPictureRemove, "remove", { disabled: busy }) : "");
       // The files in order, each with its tools
       const last = d.items.length - 1;
+      const library = this._library.collection || [];
+      const byId = new Map(library.map((i) => [i.id, i]));
       const files = d.items.length ? `<ol class="chapters editing">${d.items.map((id, i) => {
-        const item = this._collItem(id);
+        const item = byId.get(id);
         const title = item?.title || t.albumFileMissing;
         return `<li><span class="no">${i + 1}</span><span class="ch-title${item ? "" : " muted"}">${esc(title)}</span>` +
           `${item ? "" : this._chip(t.albumFileMissing, "warn")}<span class="ch-tools">` +
@@ -2710,9 +2713,10 @@ if (!customElements.get("storybox-plus-panel")) {
           iconButton("remove", `${t.remove}: ${title}`, `class="danger" data-act="album:rm:${i}" data-key="${esc(a.id)}"${busy ? " disabled" : ""}`) + `</span></li>`;
       }).join("")}</ol>` : `<div class="muted">${esc(t.albumNoFiles)}</div>`;
       // Files of the library not in the album yet
-      const free = (this._library.collection || []).filter((i) => !d.items.includes(i.id));
-      const picked = (this._albumAdd[a.id] || []).filter((id) => free.some((i) => i.id === id));
-      const add = !(this._library.collection || []).length ? `<div class="muted">${esc(t.collEmptyAdd)}</div>`
+      const inAlbum = new Set(d.items);
+      const free = library.filter((i) => !inAlbum.has(i.id));
+      const picked = (this._albumAdd[a.id] || []).filter((id) => byId.has(id) && !inAlbum.has(id));
+      const add = !library.length ? `<div class="muted">${esc(t.collEmptyAdd)}</div>`
         : !free.length ? `<div class="muted">${esc(t.albumAllIn)}</div>`
           : this._formSlot(`albumadd:${a.id}`, [{ name: "files", label: t.collPick, required: true,
             selector: { select: { multiple: true, mode: "list", options: free.map((i) => ({ value: i.id, label: i.title })) } } }],
@@ -2970,8 +2974,7 @@ if (!customElements.get("storybox-plus-panel")) {
           `<ha-button slot="action" appearance="plain" data-act="dismiss:${esc(f.id)}">${esc(t.dismiss)}</ha-button>`);
       }
       let text;
-      if (up.album) text = up.stage === "upload" ? fill(t.albumUploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) })
-        : up.stage === "clear" ? t.albumClear : up.stage === "arrange" ? t.albumArrange : t.albumStart;
+      if (up.album) text = this._progressText(up);
       else if (!up.link) text = fill(t.uploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) });
       else if (up.stage === "upload") text = fill(t.linkUpload, { name: up.name });
       else if (up.stage === "convert") text = fill(t.linkConvert, { name: up.name });

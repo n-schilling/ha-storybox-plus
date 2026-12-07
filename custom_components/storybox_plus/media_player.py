@@ -202,7 +202,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             "album": album[0].name if album else None,
             "album_image": album[0].image_url if album else None,
             # Whether the album changed since it was laid on (the figure plays it as it was)
-            "album_outdated": album[1] == "outdated" if album else None,
+            "album_outdated": album[1] if album else None,
             # Whether the chapter that plays is a favourite; None while no chapter is known
             "favourite": favourite,
             # The figure on the box: its ID, as the media IDs of its chapters carry it
@@ -237,13 +237,10 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         }
 
     @property
-    def _album(self) -> tuple[Album, str] | None:
-        """The creative album the figure holds and its state; None with a Tune or none."""
+    def _album(self) -> tuple[Album, bool] | None:
+        """The creative album the figure plays and whether it is outdated (see album_playing)."""
         tonie = self._tonie
-        if tonie is None or self.coordinator.tune_on(tonie.id) is not None:
-            return None
-        state = self.coordinator.album_state(tonie.id)
-        return state if state is not None and state[1] != "changed" else None
+        return self.coordinator.album_playing(tonie.id) if tonie is not None else None
 
     def _limit_attributes(self, tonie: Tonie | None) -> dict[str, Any]:
         box_state = self.box_state

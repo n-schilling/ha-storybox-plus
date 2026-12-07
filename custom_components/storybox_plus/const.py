@@ -48,6 +48,8 @@ ATTR_ALBUM = "album"
 ATTR_ALBUM_ID = "album_id"
 # What a creative album counts as where figures are meant, as a Tune does
 ALBUM_PREFIX = "album:"
+# The keys of what plays like a bought figure of its own: a Tune, a creative album
+OWN_KEYS = (TUNE_PREFIX, ALBUM_PREFIX)
 ATTR_TONIE = "tonie"
 EVENT_NOTICE = "notification"
 ATTR_KIND = "kind"

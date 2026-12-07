@@ -27,14 +27,13 @@ from homeassistant.helpers import config_validation as cv, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.service import async_extract_entity_ids, async_register_admin_service
 
-from . import speech
+from . import collection, speech
 from .cloud import Chapter, CloudError, Tonie, TonieKind
 from .cloud.models import SETTING_FIELDS
-from .const import DOMAIN, MEDIA_MAX_BYTES
+from .const import ALBUM_PREFIX, DOMAIN, MEDIA_MAX_BYTES, TUNE_PREFIX
 from .coordinator import BoxError, ChapterError, StoryboxCoordinator, setting_supported
 from .shuffle import MIN_CHAPTERS, new_order
 from .suggest import choices, suggest
-from .websocket import content_type
 
 SERVICE_ADD_CHAPTER = "add_chapter"
 SERVICE_REMOVE_CHAPTERS = "remove_chapters"
@@ -275,7 +274,7 @@ async def _async_add_chapter(call: ServiceCall) -> ServiceResponse:
                 title or Path(filename).stem or filename,
                 data,
                 filename,
-                content_type(filename),
+                collection.content_type(filename),
             )
         if call.data["replace"]:
             new = _new_chapter(tonie, figure)
@@ -373,7 +372,6 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
     owners: dict[str, StoryboxCoordinator] = {}
     tonies: list[Tonie] = []
     carriers: dict[str, tuple[str, ...]] = {}
-    albums: set[str] = set()
     on_boxes: set[str] = set()
     for coordinator in _coordinators(call.hass):
         on_boxes.update(b.tonie_id for b in coordinator.data.boxes.values() if b.tonie_id)
@@ -396,7 +394,6 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
                 owners[content.id] = coordinator
                 tonies.append(content)
                 carriers[content.id] = tuple(coordinator.album_figures(album.id))
-                albums.add(content.id)
     # The lists named, by ID or name, in any account: the figures of any of them
     names = [n for n in call.data["list"] if n.strip()]
     among: set[str] | None = None
@@ -428,10 +425,10 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
                 "min_age": figure.min_age,
                 "language": figure.language,
                 "image_url": figure.image_url,
-                # A Tune, and the figures it lies on (none: to be laid on one first)
-                "tune": figure.id in carriers and figure.id not in albums,
-                # A creative album, and the figures that hold it (none: to be laid on one first)
-                "album": figure.id in albums,
+                # A Tune or a creative album, and the figures it lies on (none: to be
+                # laid on one first)
+                "tune": figure.id.startswith(TUNE_PREFIX),
+                "album": figure.id.startswith(ALBUM_PREFIX),
                 "laid_on": [
                     t.name
                     for c in carriers.get(figure.id, ())

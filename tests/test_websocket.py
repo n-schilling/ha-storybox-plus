@@ -19,8 +19,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
 from custom_components.storybox_plus import fetcher
+from custom_components.storybox_plus.collection import content_type
 from custom_components.storybox_plus.const import DOMAIN, TESTED_BACKEND_RELEASE
-from custom_components.storybox_plus.websocket import content_type
 
 from .conftest import (
     BACKEND_VERSION,
