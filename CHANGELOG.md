@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-07
+
 ### Added
 
 - Creative albums: files of the library grouped in an order of their own, made and edited under Figures → Library, each with a page of its own like a Tune. An album has a name and, if wanted, a picture, a genre, the age it is meant from and a language (chosen from what the account's Tonies and Tunes carry). It is laid on a creative figure only as a whole, after asking when the figure has chapters of its own. The figure then counts as the album: the player shows the album's name, chapters and picture (split with the figure's like a Tune's, or the figure's own without one), and stars, the whole album as a favourite, lists and listening time belong to the album. The dice suggests albums as it does Tunes. An album changed after it was laid on leaves the figure as it was until **Update to the latest version of the creative album** on the figure; a figure changed elsewhere offers to restore the album or forget it. The media player carries `album`, `album_image` and `album_outdated`, the figure event `album` and `album_id`, `storybox_plus.suggest_figure` `album`. New WebSocket commands are `storybox_plus/album/create`, `/update`, `/image`, `/remove` and `storybox_plus/figure/album`; the library lists `albums`. The store `storybox_plus.<entry>.albums` keeps them.
