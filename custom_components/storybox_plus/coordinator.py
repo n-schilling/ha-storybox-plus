@@ -735,9 +735,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             raise ChapterError("no_album")
         if tonie_id in self._album_busy:
             raise ChapterError("album_busy")
-        await self.async_refuse_tune(tonie_id)
+        # Busy before the first await: a second request meanwhile is refused
         self._album_busy.add(tonie_id)
         try:
+            await self.async_refuse_tune(tonie_id)
             return await self._async_lay_album(tonie, album, progress or (lambda _p: None))
         finally:
             self._album_busy.discard(tonie_id)
@@ -810,13 +811,16 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 )
                 raise ChapterError("chapter_missing")
             placed[item_id] = Placed(new[0].id, item_id, title)
-            # What was uploaded so far is kept: a failure later leaves it on the figure
-            await self.albums.async_place(
-                tonie.id,
-                Placement(album.id, tuple(placed[i] for i in album.items if i in placed)),
-            )
-        # Order and titles follow the album, in one request where they differ
-        wanted = self._album_wanted(album)
+            # What was uploaded so far is kept, in the figure's order (new chapters come
+            # last): a failure later leaves the figure holding the album, outdated
+            if self.albums.get(album.id) is None:
+                raise ChapterError("unknown_album")
+            await self.albums.async_place(tonie.id, self._placement_of(album, figure, placed))
+        if self.albums.get(album.id) is None:
+            raise ChapterError("unknown_album")
+        # Order and titles follow the album, in one request where they differ; a file the
+        # library lost meanwhile keeps the title it was uploaded with
+        wanted = self._album_wanted(album, self._placement_of(album, figure, placed))
         by_id = {c.id: c for c in figure.chapters}
         if any(placed[i].chapter_id not in by_id for i, _title in wanted):
             _LOGGER.warning(
@@ -843,9 +847,18 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         )
         return figure
 
+    @staticmethod
+    def _placement_of(album: Album, figure: Tonie, placed: dict[str, Placed]) -> Placement:
+        """What the album put on the figure so far, in the figure's order."""
+        by_chapter = {p.chapter_id: p for p in placed.values()}
+        return Placement(
+            album.id, tuple(by_chapter[c.id] for c in figure.chapters if c.id in by_chapter)
+        )
+
     async def async_redeem_token(self, tonie_id: str, token: str) -> Tonie:
         """Put the content of a token on a creative figure and read the figure anew."""
         tonie = self._creative(tonie_id)
+        self._refuse_album(tonie_id)
         await self.client.async_redeem_token(tonie, token)
         return await self._async_take_creative(tonie, None)
 

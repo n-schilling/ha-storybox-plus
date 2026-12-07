@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 from typing import Any
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
@@ -15,7 +17,9 @@ from homeassistant.core import HomeAssistant
 
 from custom_components.storybox_plus import albums
 from custom_components.storybox_plus.albums import CreativeAlbums, Placed, Placement
+from custom_components.storybox_plus.cloud import CloudError
 from custom_components.storybox_plus.const import ALBUM_PREFIX, DOMAIN
+from custom_components.storybox_plus.coordinator import ChapterError
 
 from .conftest import BOX_ID, CREATIVE_ID, HOUSEHOLD_ID, FakeCloud, PushChannels, entity_id
 from .test_websocket import _upload
@@ -393,6 +397,87 @@ async def test_lay_refusals(
     assert (await _lay(client, CREATIVE_ID, album["id"]))[-1]["code"] == "missing_items"
     assert cloud.chapter_adds == []
     assert cloud.chapter_patches == []
+
+
+async def test_lay_guards(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    hass_client: ClientSessionGenerator,
+    media: Path,
+) -> None:
+    """Two layings at once, a failure halfway, a deleted album, a code on an album figure."""
+    client = await hass_ws_client(hass)
+    one, two, three = await _library_items(hass, client, hass_client, "Eins", "Zwei", "Drei")
+    album = (
+        await _ask(
+            client,
+            {"type": f"{DOMAIN}/album/create", "entry_id": setup_entry.entry_id, "name": "A"},
+        )
+    )["result"]["album"]
+    await _ask(client, {"type": f"{DOMAIN}/album/update", "album_id": album["id"], "items": [one]})
+    coordinator = setup_entry.runtime_data.coordinator
+
+    # A second laying while the first still reads the Tunes is refused, not run twice
+    gate = asyncio.Event()
+
+    async def slow_tunes() -> bool:
+        await gate.wait()
+        return True
+
+    with patch.object(coordinator, "async_read_tunes", slow_tunes):
+        first = hass.async_create_task(coordinator.async_set_album(CREATIVE_ID, album["id"]))
+        await asyncio.sleep(0)
+        with pytest.raises(ChapterError) as err:
+            # Refused at once, without waiting for the first (a hang here is the bug)
+            await asyncio.wait_for(coordinator.async_set_album(CREATIVE_ID, album["id"]), 1)
+        assert err.value.code == "album_busy"
+        gate.set()
+        await first
+    assert len(cloud.chapter_adds) == 1
+    assert coordinator.album_state(CREATIVE_ID)[1] == "current"
+
+    # A new file goes first, the cloud adds it last; the arranging fails: the figure
+    # still holds the album as it was laid on so far, outdated, not changed elsewhere
+    await _ask(
+        client, {"type": f"{DOMAIN}/album/update", "album_id": album["id"], "items": [two, one]}
+    )
+    with patch.object(
+        coordinator.client, "async_set_chapters", AsyncMock(side_effect=CloudError("down"))
+    ):
+        events = await _lay(client, CREATIVE_ID, album["id"])
+    assert events[-1]["code"] == "cloud_error"
+    assert [c["title"] for c in _figure(cloud)["chapters"]] == ["Eins", "Zwei"]
+    assert coordinator.album_state(CREATIVE_ID)[1] == "outdated"
+    assert (await _lay(client, CREATIVE_ID, album["id"]))[-1]["stage"] == "done"
+    assert [c["title"] for c in _figure(cloud)["chapters"]] == ["Zwei", "Eins"]
+
+    # A code on a figure that holds an album is refused: its chapters are the album's
+    refused = await _ask(
+        client,
+        {"type": f"{DOMAIN}/figure/redeem_token", "tonie_id": CREATIVE_ID, "token": "abc"},
+    )
+    assert refused["error"]["code"] == "album_on"
+
+    # Deleted while it is laid on, the album stops after the file uploading then
+    await _ask(
+        client,
+        {"type": f"{DOMAIN}/album/update", "album_id": album["id"], "items": [two, one, three]},
+    )
+    albums_store = setup_entry.runtime_data.albums
+
+    def remove(event: dict[str, Any]) -> None:
+        if event.get("stage") == "upload":
+            hass.async_create_task(albums_store.async_remove(hass, album["id"]))
+
+    adds = len(cloud.chapter_adds)
+    with pytest.raises(ChapterError) as err:
+        await coordinator.async_set_album(CREATIVE_ID, album["id"], remove)
+    assert err.value.code == "unknown_album"
+    assert len(cloud.chapter_adds) == adds + 1
+    assert albums_store.placement(CREATIVE_ID) is None
 
 
 async def test_store_reads_only_what_fits(hass: HomeAssistant, hass_storage: dict) -> None:
