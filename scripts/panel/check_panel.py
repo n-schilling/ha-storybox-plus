@@ -34,11 +34,13 @@ import random
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import time
 from typing import Any
+import zlib
 from zoneinfo import ZoneInfo
 
 import aiohttp
@@ -2156,6 +2158,18 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         used = page.locator(f"{PANEL} .item.in-album")
         await used.filter(has_text="in the creative album „Weather songs“").nth(1).wait_for()
         expect(await used.count() == 2, "files in the album not dimmed")
+        # A picture of its own shows on the album's page, served by Home Assistant itself
+        await _goto(page, instance, f"figures/list?key={album['key']}&view=album", "ha-card")
+        async with page.expect_file_chooser() as chooser:
+            await page.locator(f"{PANEL} ha-button[data-act='album:img:{album['id']}']").click()
+        await (await chooser.value).set_files(
+            {"name": "cover.png", "mimeType": "image/png", "buffer": _png(8, 8, (232, 122, 184))}
+        )
+        picture = page.locator(f"{PANEL} .album-pic img")
+        await picture.wait_for()
+        await page.wait_for_function(
+            "img => img.complete && img.naturalWidth === 8", arg=await picture.element_handle()
+        )
         # Laid on a creative figure with chapters of its own: asked first, then replaced
         await _goto(page, instance, f"figures/list?key={album['key']}&view=place", "ha-card")
         own = (await _library(api, instance))["fig-empty"]["chapters"]
@@ -3561,6 +3575,23 @@ async def _negate(check: Callable[[], Awaitable[bool]]) -> bool:
 
 async def _count_is(locator: Any, count: int) -> bool:
     return bool(await locator.count() == count)
+
+
+def _png(width: int, height: int, rgb: tuple[int, int, int]) -> bytes:
+    """A small one-coloured PNG, for a picture to upload."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+        )
+
+    row = b"\x00" + bytes(rgb) * width
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(row * height))
+        + chunk(b"IEND", b"")
+    )
 
 
 async def _is_set(read: Callable[[], Awaitable[Any]]) -> bool:

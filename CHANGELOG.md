@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.13.2] - 2026-12-07
+
+### Fixed
+
+- A creative album's own picture did not show: the page took only pictures from the web, not those Home Assistant serves itself.
+
 ## [2.13.1] - 2026-12-07
 
 ### Changed

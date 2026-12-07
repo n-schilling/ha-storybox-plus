@@ -884,7 +884,8 @@ export const iconButton = (name, label, attrs = "") =>
 export const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
 export const time = (iso) => (iso ? Date.parse(iso) : NaN);
 // Only web addresses go into an <img>
-export const safeUrl = (u) => (typeof u === "string" && /^https?:\/\//i.test(u) ? u : null);
+// A picture from the web, or one Home Assistant itself serves (a path of its own, never "//host")
+export const safeUrl = (u) => (typeof u === "string" && /^(https?:\/\/|\/(?![\/\\]))/i.test(u) ? u : null);
 export const pad = (n) => String(n).padStart(2, "0");
 // h:mm for lengths and listening time, m:ss for positions and chapters
 export const hm = (s) => {
