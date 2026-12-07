@@ -6,7 +6,8 @@ cloud names for them is what can be picked. An age means "suitable for a
 child of this age": every figure meant from that age or younger fits. Each
 of the three filters takes several values or none (none: any).
 
-Only bought figures carry a genre and an age, so only they are suggested.
+Only bought figures, Tunes and creative albums carry a genre and an age, so
+only they are suggested.
 Left out are figures that stand on a box now, blocked ones and those whose
 listening limit is used up: a suggestion is something to fetch from the
 shelf and play. The user's lists narrow it down as well: named lists take

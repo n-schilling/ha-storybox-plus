@@ -46,8 +46,10 @@ if (!customElements.get("storybox-plus-panel")) {
   // their chapters are untimed; without it such a figure says no length rather than 0:00
   const total = (f) => (f.seconds > 0 || !untimed(f) ? hm(f.seconds) : "");
   // In this order on every kind: what it plays, how that changes, its settings, its listening, the snippets
-  const FIG_VIEWS = [["chapters", "vChapters"], ["place", "vPlace"], ["tune", "vTune"], ["add", "vAdd"], ["settings", "vSettings"], ["listening", "tabListening"], ["automations", "vAutomations"]];
-  const KINDS = ["all", "content", "creative", "disc", "tune"];
+  const FIG_VIEWS = [["chapters", "vChapters"], ["place", "vPlace"], ["album", "vAlbum"], ["tune", "vTune"], ["add", "vAdd"], ["settings", "vSettings"], ["listening", "tabListening"], ["automations", "vAutomations"]];
+  const KINDS = ["all", "content", "creative", "disc", "tune", "album"];
+  // The pictures a creative album takes
+  const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
   // The key of the library's uploads among those of the figures
   const COLLECTION = "@collection";
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
@@ -295,6 +297,17 @@ if (!customElements.get("storybox-plus-panel")) {
       this._view = null;
       this._overview = null;
       this._library = null;
+      // Creative albums: changes typed but not saved, by album ({ name, items, genre, age,
+      // language }); files picked to add, by album; the album picked per creative figure; a
+      // question asked before laying on, taking off or deleting ({ kind, tonie, album }); the
+      // name of a new album while its form is open; the album whose picture is uploaded
+      this._albumDraft = {};
+      this._albumAdd = {};
+      this._albumPick = {};
+      this._albumAsk = null;
+      this._albumNew = null;
+      this._albumBusy = false;
+      this._imageTarget = null;
       this._stats = {};
       // Errors of the data the page shows, by the key of _fetch: { text, detail }
       this._errors = {};
@@ -901,6 +914,12 @@ if (!customElements.get("storybox-plus-panel")) {
           e.target.value = "";
           if (this._uploadTarget && files.length) this._uploadFiles(this._uploadTarget, files);
         }
+        // The picture of a creative album
+        if (e.target.id === "albumimage") {
+          const file = e.target.files[0];
+          e.target.value = "";
+          if (this._imageTarget && file) this._uploadAlbumImage(this._imageTarget, file);
+        }
       });
       // The period and the box of the heatmap: Home Assistant's segmented control
       root.addEventListener("value-changed", (e) => {
@@ -1178,6 +1197,9 @@ if (!customElements.get("storybox-plus-panel")) {
         case "tuneoff":
           this._setTune(arg, null);
           return;
+        case "album":
+          this._albumAction(arg, el);
+          return;
         case "upopen":
           window.open(this._uploadUrl(), "_blank", "noopener");
           return;
@@ -1383,6 +1405,8 @@ if (!customElements.get("storybox-plus-panel")) {
     _figViews(f) {
       // A Tune: its chapters, where it lies or may be laid on, its settings and listening time
       if (f.kind === "tune") return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "place" || v === "settings" || v === "listening");
+      // A creative album likewise, and what it is made of
+      if (f.kind === "album") return FIG_VIEWS.filter(([v]) => v === "chapters" || v === "place" || v === "album" || v === "settings" || v === "listening");
       return FIG_VIEWS.filter(([v]) => ( v === "chapters" || v === "settings" || v === "listening" ||
         // A creative figure takes its Tune in Add, among the other ways to fill it
         (v === "tune" && f.kind !== "creative" && (this._tuneOn(f.id) || this._tunesFor(f.id).length)) || (v === "add" && f.kind === "creative") ||
@@ -1437,7 +1461,8 @@ if (!customElements.get("storybox-plus-panel")) {
         <div id="lists"></div>
         <div id="favchoice"></div>
         <div id="listnew"></div>
-        <input type="file" id="upload" accept="${AUDIO_TYPES}" multiple hidden>`;
+        <input type="file" id="upload" accept="${AUDIO_TYPES}" multiple hidden>
+        <input type="file" id="albumimage" accept="${IMAGE_TYPES}" hidden>`;
       const frame = this.shadowRoot.getElementById("frame");
       frame.hass = this._hass;
       frame.narrow = !!this._narrow;
@@ -2244,9 +2269,14 @@ if (!customElements.get("storybox-plus-panel")) {
 
     _figureBadges(f, boxes) {
       const t = this._t;
-      const laid = f.kind === "tune"
-        ? (f.assigned.length ? this._chip(fill(t.tuneLaidOn, { f: f.assigned.map((id) => this._figure(id)?.name || id).join(", ") }), "on") : this._chip(t.tuneNotLaid))
+      const laid = f.kind === "tune" || f.kind === "album"
+        ? (f.assigned.length ? this._chip(fill(t.tuneLaidOn, { f: f.assigned.map((id) => this._figure(id)?.name || id).join(", ") }), "on")
+          : this._chip(f.kind === "album" ? t.albumNotLaid : t.tuneNotLaid))
         : "";
+      // A creative figure an album was put on: the album, and whether it is behind or was changed
+      const on = f.kind === "creative" && !this._tuneOn(f.id) ? this._albumOn(f.id) : null;
+      const album = !on ? "" : on.state === "changed" ? this._chip(t.albumState_changed, "warn")
+        : this._chip(t.kind1_album, "on") + (on.state === "outdated" ? this._chip(t.albumState_outdated, "warn") : "");
       return laid + (f.on_box ? this._chip(fill(t.onBox, { box: boxes.get(f.on_box) || f.on_box }), "on") : "") +
         (f.favourite_figure ? this._chip(t.favFigChip, "fav") : "") +
         this._listChips(f.id) +
@@ -2256,7 +2286,7 @@ if (!customElements.get("storybox-plus-panel")) {
         (f.volume ? this._chip(fill(t.figVolumeChip, { v: this._fmt(f.volume) })) : "") +
         (f.blocked ? this._chip(t.blockedChip, "warn") : "") +
         (!f.blocked && f.limit?.minutes && f.limit.listened >= f.limit.minutes * 60 ? this._chip(t.limitReachedChip, "warn") : "") +
-        (this._tuneOn(f.id) ? this._chip(t.tune, "on") : "") +
+        (this._tuneOn(f.id) ? this._chip(t.tune, "on") : "") + album +
         (f.live ? this._chip(t.liveChip) : "") +
         (f.locked ? `<span class="lock" role="img" aria-label="${esc(t.locked)}" title="${esc(t.locked)}">${icon("lock")}</span>` : "");
     }
@@ -2266,7 +2296,9 @@ if (!customElements.get("storybox-plus-panel")) {
       const t = this._t;
       const tune = f.kind !== "tune" ? this._tuneOn(f.id) : null;
       const chapters = tune ? tune.chapters || [] : f.chapters;
-      return [tune ? fill(t.tuneNamed, { t: tune.title }) : "", tune ? hm(tune.seconds) : total(f),
+      const on = !tune && f.kind === "creative" ? this._albumOn(f.id) : null;
+      const album = on && on.state !== "changed" ? fill(t.albumNamed, { t: on.album.name }) : "";
+      return [tune ? fill(t.tuneNamed, { t: tune.title }) : album, tune ? hm(tune.seconds) : total(f),
         fill(chapters.length === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(chapters.length) })].filter(Boolean);
     }
 
@@ -2287,7 +2319,8 @@ if (!customElements.get("storybox-plus-panel")) {
       switch (this._figView) {
         case "settings": return this._figureSettings(f);
         case "tune": return this._tuneView(f);
-        case "place": return this._placeView(f);
+        case "place": return f.kind === "album" ? this._albumPlaceView(f) : this._placeView(f);
+        case "album": return this._albumEditView(f);
         case "add": return this._addView(f);
         case "automations": return this._automationView(this._figureSnippets(f));
         case "listening": return this._figureListening(f);
@@ -2327,10 +2360,16 @@ if (!customElements.get("storybox-plus-panel")) {
         return html + this._section(t.vChapters, this._alertHelp("info", fill(t.tunePlays, { t: tune.title }), t.tunePlaysHelp),
           { actions: `<ha-button appearance="plain" data-act="openfig" data-key="${esc(tune.key)}">${esc(t.tuneOpen)}</ha-button>` });
       }
+      // Likewise a creative album; one whose chapters were changed elsewhere says so above them
+      const on = f.kind === "creative" ? this._albumOn(f.id) : null;
+      if (on && on.state !== "changed") return html + this._albumOnSection(f, on);
+      if (on) html += this._albumChangedAlert(f, on);
+      if (f.kind === "album" && f.missing?.length) html += this._alert(fill(t.albumMissing, { n: this._fmt(f.missing.length) }), "warning");
       // Every chapter with its favourite star
       const fav = { id: f.id, set: new Set(f.favourites?.chapters || []) };
       if (f.kind !== "creative") {
-        const body = (untimed(f) ? `<ha-alert alert-type="info" class="untimed">${esc(t.lengthsLater)}</ha-alert>` : "") +
+        const body = (untimed(f) && f.kind !== "album" ? `<ha-alert alert-type="info" class="untimed">${esc(t.lengthsLater)}</ha-alert>` : "") +
+          (f.kind === "album" && !f.chapters.length ? `<div class="muted">${esc(t.albumNoFiles)}</div>` : "") +
           this._chapterList(f.chapters, false, fav);
         return html + this._section(t.vChapters, body, { help: t.favHint });
       }
@@ -2415,8 +2454,11 @@ if (!customElements.get("storybox-plus-panel")) {
       const limits = [this._row(scope, "blocked", t.blockSwitch, t.blockHint, { boolean: {} }), ...this._limitRows(scope, f.limit, counts)];
       // Whose settings count: a Tune's wherever it lies, a figure's only while it plays its own
       const on = f.kind !== "tune" ? this._tuneOn(f.id) : null;
+      const album = !on && f.kind === "creative" ? this._albumOn(f.id) : null;
       const note = f.kind === "tune" ? this._alert(t.tuneSettings)
-        : on ? this._alert(fill(t.tuneSettingsOn, { t: on.title })) : "";
+        : f.kind === "album" ? this._alert(t.albumSettings)
+          : on ? this._alert(fill(t.tuneSettingsOn, { t: on.title }))
+            : album && album.state !== "changed" ? this._alert(fill(t.albumSettingsOn, { t: album.album.name })) : "";
       return note + this._section(t.vSettings, rows.join(""), { cls: "rows" }) +
         this._section(t.limitFigure, (counts ? "" : this._alertHelp("info", t.limitNoStats, t.limitNoStatsHelp)) + limits.join(""),
           { cls: "rows", help: t.limitFigureHint });
@@ -2494,6 +2536,430 @@ if (!customElements.get("storybox-plus-panel")) {
       if (toTop) this.shadowRoot.getElementById("sheet")?.scrollIntoView({ block: "start", behavior: "smooth" });
     }
 
+    // ------------------------------------------------------------ creative albums
+
+    _albums() {
+      return this._library?.albums || [];
+    }
+
+    _albumById(id) {
+      return this._albums().find((a) => a.id === id) || null;
+    }
+
+    // The album put on a creative figure and how the figure holds it ("current", "outdated",
+    // "changed"); null without one
+    _albumOn(tonieId) {
+      const album = this._albums().find((a) => a.placed?.[tonieId]);
+      return album ? { album, state: album.placed[tonieId] } : null;
+    }
+
+    // The albums of the figure's account that can be laid on: with files, none missing
+    _albumsFor(tonieId) {
+      const entry = this._figureEntry(tonieId)?.entry_id;
+      return this._albums().filter((a) => (!entry || a.entry_id === entry) && a.items.length && !a.missing.length);
+    }
+
+    _albumBusyOn(tonieId) {
+      const up = this._uploads[tonieId];
+      return !!up && !up.error;
+    }
+
+    // A question before laying on, taking off or deleting, with its two answers
+    _albumAskHtml(text, yesAct, yes, kind = "warning") {
+      return `<div class="clear-ask"><ha-alert alert-type="${kind}">${esc(text)}</ha-alert>` +
+        `<div class="bar-row">${this._btn("album:askno", this._t.cancel, "close", { look: "filled" })}${this._btn(yesAct, yes, "check", { look: "danger" })}</div></div>`;
+    }
+
+    // On the page of a creative figure that holds an album: what plays, and what can be done
+    _albumOnSection(f, on) {
+      const t = this._t;
+      const busy = this._albumBusyOn(f.id);
+      const ask = this._albumAsk;
+      let body = this._alertHelp("info", fill(t.albumPlays, { t: on.album.name }), t.albumPlaysHelp);
+      if (on.state === "outdated") body += this._alert(t.albumOutdated, "warning");
+      if (ask?.kind === "off" && ask.tonie === f.id) {
+        body += this._albumAskHtml(fill(t.albumRemoveAsk, { n: this._fmt(f.chapters.length), f: f.name }), `album:offyes:${f.id}`, t.albumRemove);
+      }
+      const actions = `<ha-button appearance="plain" data-act="openfig" data-key="${esc(on.album.key)}">${esc(t.albumOpen)}</ha-button>` +
+        this._btn(`album:off:${f.id}`, t.albumRemove, "close", { disabled: busy }) +
+        (on.state === "outdated" ? this._btn(`album:lay:${f.id}`, t.albumUpdate, "refresh", { look: "filled", disabled: busy, data: ` data-album="${esc(on.album.id)}"` }) : "");
+      return this._progressHtml(f) + this._section(t.kind1_album, body, { actions });
+    }
+
+    // Above the chapters of a figure whose album chapters were changed elsewhere
+    _albumChangedAlert(f, on) {
+      const t = this._t;
+      const busy = this._albumBusyOn(f.id);
+      const ask = this._albumAsk;
+      if (ask?.kind === "lay" && ask.tonie === f.id) {
+        return this._albumAskHtml(fill(t.albumLayAsk, { f: f.name, n: this._fmt(f.chapters.length) }), `album:layyes:${f.id}`, t.albumLayYes);
+      }
+      return this._alertHelp("warning", fill(t.albumChanged, { t: on.album.name }), "",
+        this._btn(`album:forget:${f.id}`, t.albumForget, "", { disabled: busy }) +
+        this._btn(`album:lay:${f.id}`, t.albumRestore, "", { disabled: busy, data: ` data-album="${esc(on.album.id)}"` }));
+    }
+
+    // In Add of a creative figure: an album to lay on
+    _albumLaySection(f) {
+      const t = this._t;
+      const fits = this._albumsFor(f.id);
+      if (!fits.length) return this._section(t.kind1_album, `<div class="muted">${esc(t.albumNoneFits)}</div>`, { help: t.albumLayHint });
+      const busy = this._albumBusyOn(f.id);
+      const pick = fits.some((a) => a.id === this._albumPick[f.id]) ? this._albumPick[f.id] : fits[0].id;
+      const ask = this._albumAsk;
+      const body = ask?.kind === "lay" && ask.tonie === f.id
+        ? this._albumAskHtml(fill(t.albumLayAsk, { f: f.name, n: this._fmt(f.chapters.length) }), `album:layyes:${f.id}`, t.albumLayYes)
+        : this._formSlot(`albumpick:${f.id}`, [{ name: "album", label: t.albumPick, required: true,
+          selector: { select: { mode: "dropdown", options: fits.map((a) => ({ value: a.id, label: a.name })) } } }],
+        { album: pick }, (v) => { this._albumPick[f.id] = v.album; });
+      return this._section(t.kind1_album, body, { help: t.albumLayHint,
+        actions: this._btn(`album:lay:${f.id}`, t.albumLay, "album", { look: "filled", disabled: busy || !!ask, data: ` data-album="${esc(pick)}"` }) });
+    }
+
+    // On the page of an album: where it lies, and the creative figures it can be laid on
+    _albumPlaceView(f) {
+      const t = this._t;
+      const a = this._albumById(f.album_id);
+      if (!a) return this._errHtml({ text: t.e_unknown_album, detail: "" });
+      const ask = this._albumAsk;
+      const figures = (this._library.tonies || []).filter((x) => x.kind === "creative" && this._figureEntry(x.id)?.entry_id === a.entry_id);
+      const ready = a.items.length && !a.missing.length;
+      const rows = figures.map((x) => {
+        const busy = this._albumBusyOn(x.id);
+        const state = a.placed?.[x.id];
+        const other = this._tuneOn(x.id)?.title || (!state ? this._albumOn(x.id)?.album.name : null);
+        const up = this._uploads[x.id];
+        const sub = [state ? t[`albumState_${state}`] : "", other ? fill(t.albumOther, { t: other }) : "",
+          up?.album && !up.error ? this._progressText(up) : ""].filter(Boolean).join(" · ");
+        let end;
+        if (state === "current") end = this._btn(`album:off:${x.id}`, t.albumRemove, "close", { disabled: busy || this._albumBusy });
+        else if (state) end = this._btn(`album:lay:${x.id}`, state === "outdated" ? t.albumUpdateShort : t.albumRestore, "refresh", { look: "filled", disabled: busy || !ready, data: ` data-album="${esc(a.id)}"` });
+        else end = this._btn(`album:lay:${x.id}`, t.albumLay, "album", { look: "filled", disabled: busy || !ready || !!this._tuneOn(x.id), data: ` data-album="${esc(a.id)}"` });
+        let html = `<div class="item"><div class="main" role="button" tabindex="0" data-act="openfig" data-key="${esc(x.id)}">` +
+          `${this._pic(x.image_url)}<div class="text"><span class="headline">${esc(x.name)}</span>${sub ? `<span class="supporting">${esc(sub)}</span>` : ""}</div></div>${end}</div>`;
+        if (ask?.tonie === x.id && ask.kind === "lay") html += this._albumAskHtml(fill(t.albumLayAsk, { f: x.name, n: this._fmt(x.chapters.length) }), `album:layyes:${x.id}`, t.albumLayYes);
+        if (ask?.tonie === x.id && ask.kind === "off") html += this._albumAskHtml(fill(t.albumRemoveAsk, { n: this._fmt(x.chapters.length), f: x.name }), `album:offyes:${x.id}`, t.albumRemove);
+        if (up?.album && up.error) html += this._progressHtml(x);
+        return html;
+      }).join("");
+      const missing = a.missing.length ? this._alert(fill(t.albumMissing, { n: this._fmt(a.missing.length) }), "warning") : "";
+      return this._figureHead(f) + missing +
+        this._section(t.albumFigures, rows || `<div class="item muted">${esc(t.tuneFitsNone)}</div>`, { cls: "list", help: t.albumFiguresHelp });
+    }
+
+    _progressText(up) {
+      const t = this._t;
+      return up.stage === "upload" ? fill(t.albumUploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) })
+        : up.stage === "clear" ? t.albumClear : up.stage === "arrange" ? t.albumArrange : t.albumStart;
+    }
+
+    // The album as it is being changed: saved values, or the changes typed
+    _albumDraftOf(a) {
+      return this._albumDraft[a.id] || { name: a.name, items: [...a.items], genre: a.genre?.key || "", age: a.min_age ?? "", language: a.language || "" };
+    }
+
+    _albumChanged(a) {
+      const d = this._albumDraft[a.id];
+      if (!d) return false;
+      return d.name.trim() !== a.name || d.items.join() !== a.items.join() || (d.genre || "") !== (a.genre?.key || "") ||
+        String(d.age ?? "") !== String(a.min_age ?? "") || (d.language || "") !== (a.language || "");
+    }
+
+    _setAlbumDraft(a, changes) {
+      this._albumDraft[a.id] = { ...this._albumDraftOf(a), ...changes };
+    }
+
+    // On the page of an album: its name, picture, genre, age and language, and its files
+    _albumEditView(f) {
+      const t = this._t;
+      const a = this._albumById(f.album_id);
+      if (!a) return this._errHtml({ text: t.e_unknown_album, detail: "" });
+      const d = this._albumDraftOf(a);
+      const busy = this._albumBusy;
+      const c = this._library.choices || { genres: [], ages: [], languages: [] };
+      // What the account's Tonies and Tunes carry, and the album's own value even if none does
+      const genres = c.genres.map((g) => ({ value: g.key, label: g.title }));
+      if (a.genre && !genres.some((g) => g.value === a.genre.key)) genres.push({ value: a.genre.key, label: a.genre.title || a.genre.key });
+      const ages = [...new Set([...c.ages.map((x) => x.age), ...(Number.isFinite(a.min_age) ? [a.min_age] : [])])].sort((x, y) => x - y)
+        .map((age) => ({ value: String(age), label: fill(age === 1 ? t.sggAge1 : t.sggAgeN, { n: this._fmt(age) }) }));
+      const languages = [...new Set([...c.languages.map((x) => x.language), ...(a.language ? [a.language] : [])])]
+        .map((l) => ({ value: l, label: this._langName(l) }));
+      // All three are optional: cleared, the album counts like a Tonie without them
+      const select = (name, label, options) => ({ name, label, required: false, selector: { select: { mode: "dropdown", options } } });
+      const details = this._formSlot(`albumdetails:${a.id}`, [
+        { name: "name", label: t.albumName, required: true, selector: { text: {} } },
+        select("genre", t.albumGenre, genres), select("age", t.albumAge, ages), select("language", t.albumLanguage, languages),
+      ], { name: d.name, genre: d.genre || undefined, age: d.age === "" || d.age === null ? undefined : String(d.age), language: d.language || undefined },
+      (v) => {
+        this._setAlbumDraft(a, { name: v.name ?? "", genre: v.genre || "", age: v.age ?? "", language: v.language || "" });
+        // The save buttons follow; the field being typed in keeps its focus (see _update)
+        this._update();
+      });
+      const picture = `<div class="album-pic">${a.image_url ? this._pic(a.image_url) : `<span class="muted">${esc(t.albumPictureNone)}</span>`}</div>`;
+      const picActions = this._btn(`album:img:${a.id}`, t.albumPictureUpload, "image", { disabled: busy }) +
+        (a.image_url ? this._btn(`album:imgrm:${a.id}`, t.albumPictureRemove, "remove", { disabled: busy }) : "");
+      // The files in order, each with its tools
+      const last = d.items.length - 1;
+      const files = d.items.length ? `<ol class="chapters editing">${d.items.map((id, i) => {
+        const item = this._collItem(id);
+        const title = item?.title || t.albumFileMissing;
+        return `<li><span class="no">${i + 1}</span><span class="ch-title${item ? "" : " muted"}">${esc(title)}</span>` +
+          `${item ? "" : this._chip(t.albumFileMissing, "warn")}<span class="ch-tools">` +
+          iconButton("up", `${t.moveUp}: ${title}`, `data-act="album:up:${i}" data-key="${esc(a.id)}"${i === 0 || busy ? " disabled" : ""}`) +
+          iconButton("down", `${t.moveDown}: ${title}`, `data-act="album:down:${i}" data-key="${esc(a.id)}"${i === last || busy ? " disabled" : ""}`) +
+          iconButton("remove", `${t.remove}: ${title}`, `class="danger" data-act="album:rm:${i}" data-key="${esc(a.id)}"${busy ? " disabled" : ""}`) + `</span></li>`;
+      }).join("")}</ol>` : `<div class="muted">${esc(t.albumNoFiles)}</div>`;
+      // Files of the library not in the album yet
+      const free = (this._library.collection || []).filter((i) => !d.items.includes(i.id));
+      const picked = (this._albumAdd[a.id] || []).filter((id) => free.some((i) => i.id === id));
+      const add = !(this._library.collection || []).length ? `<div class="muted">${esc(t.collEmptyAdd)}</div>`
+        : !free.length ? `<div class="muted">${esc(t.albumAllIn)}</div>`
+          : this._formSlot(`albumadd:${a.id}`, [{ name: "files", label: t.collPick, required: true,
+            selector: { select: { multiple: true, mode: "list", options: free.map((i) => ({ value: i.id, label: i.title })) } } }],
+          { files: picked }, (v) => { this._albumAdd[a.id] = v.files || []; });
+      const changed = this._albumChanged(a);
+      const save = this._btn(`album:cancel:${a.id}`, t.cancel, "close", { disabled: busy || !changed }) +
+        this._btn(`album:save:${a.id}`, t.save, "check", { look: "filled", disabled: busy || !changed || !d.name.trim() });
+      const ask = this._albumAsk;
+      const del = ask?.kind === "del" && ask.album === a.id
+        ? this._albumAskHtml(fill(t.albumDeleteAsk, { t: a.name }), `album:delyes:${a.id}`, t.albumDelete, "error")
+        : `<div class="bar-row">${this._btn(`album:del:${a.id}`, t.albumDelete, "remove", { look: "danger", disabled: busy })}</div>`;
+      return this._section(t.albumDetails, details, { help: t.albumDetailsHelp, actions: save }) +
+        this._section(t.albumPicture, picture, { help: t.albumPictureHelp, actions: picActions }) +
+        this._section(t.albumFilesTitle, files, { help: t.albumFilesHelp, actions: save }) +
+        this._section(t.albumAddFiles, add, { actions: free.length ? this._btn(`album:add:${a.id}`, t.add, "plus", { disabled: busy }) : "" }) +
+        del;
+    }
+
+    // In the library: the creative albums, and a new one
+    _albumsSection() {
+      const t = this._t;
+      const albums = this._albums();
+      const busy = this._albumBusy;
+      const rows = albums.map((a) => {
+        const f = this._figure(a.key);
+        const holds = Object.entries(a.placed || {}).filter(([, s]) => s !== "changed").map(([id]) => this._figure(id)?.name || id);
+        const sub = [fill(a.items.length === 1 ? t.albumFiles1 : t.albumFilesN, { n: this._fmt(a.items.length) }),
+          holds.length ? fill(t.albumLiesOn, { f: holds.join(", ") }) : t.albumNotLaid].map(esc).join(" · ");
+        return this._item("openfig", a.key, this._pic(f?.image_url || a.image_url), a.name, sub);
+      }).join("") || `<div class="item muted">${esc(t.albumsNone)}</div>`;
+      const form = this._albumNew !== null
+        ? `<div class="form-row">${this._formSlot("albumnew", [{ name: "name", label: t.albumName, required: true, selector: { text: {} } }],
+          { name: this._albumNew }, (v) => { this._albumNew = v.name || ""; }, { enter: "album:newok" })}` +
+          `${this._btn("album:newok", t.albumCreate, "check", { look: "filled", disabled: busy })}${this._btn("album:newno", t.cancel, "close", { disabled: busy })}</div>`
+        : "";
+      return this._section(t.albums, form + rows, { cls: "list", help: t.albumsHelp,
+        actions: this._btn("album:new", t.albumNew, "plus", { disabled: busy || this._albumNew !== null }) });
+    }
+
+    // Buttons of the creative albums: "album:verb:argument"
+    _albumAction(act, el) {
+      const [verb, arg = ""] = act.split(/:(.*)/s);
+      const albumOf = (id) => this._albumById(id);
+      switch (verb) {
+        case "new":
+          this._albumNew = "";
+          break;
+        case "newno":
+          this._albumNew = null;
+          break;
+        case "newok":
+          this._createAlbum();
+          return;
+        case "askno":
+          this._albumAsk = null;
+          break;
+        case "lay": {
+          // A figure with chapters that are not the album's own asks first
+          const album = el?.dataset?.album || this._albumPick[arg] || this._albumsFor(arg)[0]?.id;
+          const f = this._figure(arg);
+          if (!album || !f) return;
+          const own = this._albumOn(arg);
+          if (f.chapters.length && !(own && own.album.id === album && own.state !== "changed")) {
+            this._albumAsk = { kind: "lay", tonie: arg, album };
+            break;
+          }
+          this._setAlbum(arg, album);
+          return;
+        }
+        case "layyes": {
+          const ask = this._albumAsk;
+          this._albumAsk = null;
+          if (ask?.tonie === arg) this._setAlbum(arg, ask.album);
+          return;
+        }
+        case "off":
+          this._albumAsk = { kind: "off", tonie: arg };
+          break;
+        case "offyes":
+          this._albumAsk = null;
+          this._setAlbum(arg, null);
+          return;
+        case "forget":
+          this._setAlbum(arg, null, true);
+          return;
+        case "up":
+        case "down":
+        case "rm": {
+          const a = albumOf(el?.dataset?.key);
+          if (!a) return;
+          const items = [...this._albumDraftOf(a).items];
+          const i = Number(arg);
+          if (verb === "rm") items.splice(i, 1);
+          else {
+            const j = verb === "up" ? i - 1 : i + 1;
+            if (j < 0 || j >= items.length) return;
+            [items[i], items[j]] = [items[j], items[i]];
+          }
+          this._setAlbumDraft(a, { items });
+          break;
+        }
+        case "add": {
+          const a = albumOf(arg);
+          if (!a) return;
+          const d = this._albumDraftOf(a);
+          const picked = (this._albumAdd[arg] || []).filter((id) => this._collItem(id) && !d.items.includes(id));
+          this._setAlbumDraft(a, { items: [...d.items, ...picked] });
+          this._albumAdd[arg] = [];
+          break;
+        }
+        case "cancel":
+          delete this._albumDraft[arg];
+          break;
+        case "save":
+          this._saveAlbum(arg);
+          return;
+        case "img":
+          this._imageTarget = arg;
+          this.shadowRoot.getElementById("albumimage")?.click();
+          return;
+        case "imgrm":
+          this._albumCall({ type: "storybox_plus/album/image", album_id: arg, file_id: null });
+          return;
+        case "del":
+          this._albumAsk = { kind: "del", album: arg };
+          break;
+        case "delyes":
+          this._albumAsk = null;
+          this._deleteAlbum(arg);
+          return;
+        default:
+          return;
+      }
+      this._render();
+    }
+
+    // A change of an album; the library is read anew, because the figures show the album too
+    async _albumCall(msg, done = null) {
+      if (!this._hass || this._albumBusy) return null;
+      this._albumBusy = true;
+      this._note = null;
+      this._render();
+      let answer = null;
+      try {
+        answer = await this._hass.callWS(msg);
+        await this._loadLibrary();
+        if (done) this._done = { kind: "success", text: done };
+      } catch (err) {
+        this._note = this._error(err);
+      }
+      this._albumBusy = false;
+      this._render();
+      return answer;
+    }
+
+    async _createAlbum() {
+      const name = String(this._albumNew || "").trim();
+      const entry = this._loadedEntries()[0]?.entry_id;
+      if (!name || !entry) return;
+      const answer = await this._albumCall({ type: "storybox_plus/album/create", entry_id: entry, name });
+      if (!answer?.album) return;
+      this._albumNew = null;
+      // The new album opens where its files are chosen
+      this._go(`figures/list?key=${encodeURIComponent(answer.album.key)}&view=album`);
+    }
+
+    async _saveAlbum(id) {
+      const a = this._albumById(id);
+      const d = this._albumDraft[id];
+      if (!a || !d) return;
+      const genre = d.genre ? (this._library.choices?.genres || []).find((g) => g.key === d.genre) || (a.genre?.key === d.genre ? a.genre : { key: d.genre }) : null;
+      const msg = { type: "storybox_plus/album/update", album_id: id, name: d.name.trim(), items: d.items,
+        genre: genre ? { key: genre.key, title: genre.title || null } : null,
+        min_age: d.age === "" || d.age === null ? null : Number(d.age), language: d.language || null };
+      const answer = await this._albumCall(msg, this._t.albumSaved);
+      if (answer) delete this._albumDraft[id];
+      this._render();
+    }
+
+    async _deleteAlbum(id) {
+      const a = this._albumById(id);
+      if (!a) return;
+      const answer = await this._albumCall({ type: "storybox_plus/album/remove", album_id: id });
+      if (answer !== null || !this._note) {
+        delete this._albumDraft[id];
+        this._go("figures/collection");
+      }
+    }
+
+    // The picture goes to Home Assistant's upload first, then to the album
+    async _uploadAlbumImage(id, file) {
+      if (!this._hass || this._albumBusy) return;
+      try {
+        const form = new FormData();
+        form.append("file", file);
+        const resp = await this._hass.fetchWithAuth("/api/file_upload", { method: "POST", body: form });
+        if (!resp.ok) throw { code: resp.status === 413 ? "image_too_large" : "upload_failed", message: `HTTP ${resp.status}` };
+        const { file_id } = await resp.json();
+        await this._albumCall({ type: "storybox_plus/album/image", album_id: id, file_id });
+      } catch (err) {
+        this._note = this._error(err);
+        this._render();
+      }
+    }
+
+    // Laying an album on, bringing it up to date or taking it off: the integration reports the
+    // stages until done or failed, as for a link
+    async _setAlbum(tonieId, albumId, forget = false) {
+      if (!this._hass || this._albumBusyOn(tonieId)) return;
+      const t = this._t;
+      const up = { total: 0, done: 0, name: "", error: null, album: true, stage: "start", unsub: null };
+      this._uploads[tonieId] = up;
+      this._note = null;
+      this._render();
+      const end = () => {
+        if (up.unsub) up.unsub();
+        up.unsub = null;
+      };
+      const name = this._figure(tonieId)?.name || "";
+      try {
+        const msg = { type: "storybox_plus/figure/album", tonie_id: tonieId, album_id: albumId };
+        if (forget) msg.forget = true;
+        up.unsub = await this._hass.connection.subscribeMessage(async (ev) => {
+          if (ev.stage === "done") {
+            end();
+            if (ev.figure) this._replaceTonie(ev.figure);
+            if (this._uploads[tonieId] === up) delete this._uploads[tonieId];
+            if (!forget) this._done = { kind: "success", text: fill(albumId ? t.albumLaid : t.albumTakenOff, { f: name }) };
+            await this._loadLibrary();
+          } else if (ev.stage === "error") {
+            up.error = this._error({ code: ev.code, message: ev.message });
+            end();
+            this._loadLibrary();
+          } else {
+            up.stage = ev.stage;
+            if (ev.name) up.name = ev.name;
+            if (Number.isFinite(ev.total)) up.total = ev.total;
+            if (Number.isFinite(ev.done)) up.done = ev.done;
+          }
+          this._render();
+        }, msg, { resubscribe: false });
+      } catch (err) {
+        up.error = this._error(err);
+        this._render();
+      }
+    }
+
     // What a running upload, or a chapter fetched from a link, is doing right now
     _progressHtml(f) {
       const t = this._t;
@@ -2504,7 +2970,9 @@ if (!customElements.get("storybox-plus-panel")) {
           `<ha-button slot="action" appearance="plain" data-act="dismiss:${esc(f.id)}">${esc(t.dismiss)}</ha-button>`);
       }
       let text;
-      if (!up.link) text = fill(t.uploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) });
+      if (up.album) text = up.stage === "upload" ? fill(t.albumUploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) })
+        : up.stage === "clear" ? t.albumClear : up.stage === "arrange" ? t.albumArrange : t.albumStart;
+      else if (!up.link) text = fill(t.uploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) });
       else if (up.stage === "upload") text = fill(t.linkUpload, { name: up.name });
       else if (up.stage === "convert") text = fill(t.linkConvert, { name: up.name });
       else if (up.stage === "download") text = fill(up.pct == null ? t.linkFetch : t.linkFetchPct, { name: up.name, p: this._fmt(up.pct) });
@@ -2522,6 +2990,10 @@ if (!customElements.get("storybox-plus-panel")) {
       const tuneOn = this._tuneOn(f.id);
       const tune = tuneOn || this._tunesFor(f.id).length ? this._tuneView(f) : "";
       if (tuneOn) html += tune;
+      // A creative album on the figure owns its chapters: nothing else is added meanwhile
+      const albumOn = !tuneOn ? this._albumOn(f.id) : null;
+      if (albumOn && albumOn.state !== "changed") return html + this._albumOnSection(f, albumOn);
+      if (!tuneOn) html += this._albumLaySection(f);
       html += this._section(t.upload, `<div class="muted">${esc(t.uploadLine)}</div>`,
         { help: t.uploadHint, actions: this._btn(`upload:${f.id}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
       // Links need the Media Fetcher app, a text a Piper voice
@@ -2880,6 +3352,8 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureEntry(tonieId) {
       const entries = this._loadedEntries();
       const f = this._figure(tonieId);
+      // A creative album names the account that keeps it
+      if (f?.entry_id) return entries.find((e) => e.entry_id === f.entry_id) || entries[0] || null;
       const byHome = f && entries.find((e) => (e.households || []).some((h) => h.id === f.household_id));
       const box = (this._overview?.boxes || []).find((b) => b.playback?.tonie_id === tonieId);
       return byHome || entries.find((e) => e.entry_id === box?.entry_id) || entries[0] || null;
@@ -2904,7 +3378,8 @@ if (!customElements.get("storybox-plus-panel")) {
     _figureTools(tonieId, contentId = tonieId) {
       const t = this._t;
       const n = this._listsOf(contentId).length;
-      const label = `${this._figure(contentId)?.kind === "tune" ? t.listsOpenTune : t.listsOpen}: ${n === 0 ? t.listsNone : n === 1 ? t.listsIn1 : fill(t.listsIn, { n: this._fmt(n) })}`;
+      const kind = this._figure(contentId)?.kind;
+      const label = `${kind === "tune" ? t.listsOpenTune : kind === "album" ? t.listsOpenAlbum : t.listsOpen}: ${n === 0 ? t.listsNone : n === 1 ? t.listsIn1 : fill(t.listsIn, { n: this._fmt(n) })}`;
       return iconButton(n ? "tag" : "tagOutline", label, `class="lists-open${n ? " on" : ""}" data-act="listsfor:${esc(contentId)}" aria-haspopup="dialog"`);
     }
 
@@ -3364,7 +3839,9 @@ if (!customElements.get("storybox-plus-panel")) {
       }
       const rows = items.map((i) => {
         if (c.del === i.id) {
-          return `<div class="clear-ask"><ha-alert alert-type="warning">${esc(fill(t.collDelAsk, { t: i.title }))}</ha-alert>` +
+          const inAlbums = this._albums().filter((a) => a.items.includes(i.id)).map((a) => `„${a.name}“`);
+          const ask = fill(t.collDelAsk, { t: i.title }) + (inAlbums.length ? ` ${fill(t.collInAlbums, { t: inAlbums.join(", ") })}` : "");
+          return `<div class="clear-ask"><ha-alert alert-type="warning">${esc(ask)}</ha-alert>` +
             `<div class="bar-row">${this._btn("collno", t.collKeep, "check", { look: "filled", disabled: busy })}${this._btn("colldelyes", t.remove, "remove", { look: "danger", disabled: busy })}</div></div>`;
         }
         // The name it came with tells two entries of the same title apart
@@ -3374,7 +3851,7 @@ if (!customElements.get("storybox-plus-panel")) {
           `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.id)}"${busy ? " disabled" : ""}`)}` +
           `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.id)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
-      return this._uploadInfo() + this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
+      return this._uploadInfo() + this._albumsSection() + this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
         actions: this._btn(`upload:${COLLECTION}`, t.uploadFiles, "upload", { look: "filled", disabled: busy }) });
     }
 

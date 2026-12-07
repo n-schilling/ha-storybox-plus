@@ -34,6 +34,15 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
 from . import bedtime, collection, fetcher, speech, upload
+from .albums import (
+    AGE_MAX,
+    GENRE_MAX,
+    LANGUAGE,
+    NAME_MAX as ALBUM_NAME_MAX,
+    Album,
+    AlbumError,
+    read_image,
+)
 from .cloud import (
     ALARM_TONES,
     SLEEP_TIMER_MAX_MINUTES,
@@ -49,7 +58,14 @@ from .cloud import (
     Tune,
 )
 from .cloud.models import SETTING_FIELDS
-from .const import AUDIO_TYPES, BUILD_FILE, DOMAIN, TESTED_BACKEND_RELEASE, TUNE_PREFIX
+from .const import (
+    ALBUM_PREFIX,
+    AUDIO_TYPES,
+    BUILD_FILE,
+    DOMAIN,
+    TESTED_BACKEND_RELEASE,
+    TUNE_PREFIX,
+)
 from .coordinator import (
     BoxError,
     BoxState,
@@ -100,6 +116,12 @@ _CHAPTER_MESSAGES = {
     "tune_on": "A Tune lies on the figure; take it off first",
     "tune_not_changed": "The cloud took the Tune change but does not show it yet",
     "chapter_missing": "The cloud answered, but the chapter is not on the figure",
+    "unknown_album": "The account has no such creative album",
+    "no_album": "No creative album lies on this figure",
+    "album_on": "A creative album lies on the figure; take it off first",
+    "album_busy": "A creative album is being laid on the figure",
+    "empty_album": "The creative album has no files",
+    "missing_items": "Files of the creative album are no longer in the library",
     "not_audio": "The cloud takes only the audio formats my.tonies.com lists",
 }
 
@@ -137,6 +159,11 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_figure_limits)
     async_register_command(hass, websocket_figure_listening)
     async_register_command(hass, websocket_figure_tune)
+    async_register_command(hass, websocket_album_create)
+    async_register_command(hass, websocket_album_update)
+    async_register_command(hass, websocket_album_image)
+    async_register_command(hass, websocket_album_remove)
+    async_register_command(hass, websocket_figure_album)
     async_register_command(hass, websocket_shuffle_on_swap)
     async_register_command(hass, websocket_preferences)
     async_register_command(hass, websocket_box_repeat)
@@ -158,6 +185,10 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_list_assign)
 
 
+# The keys of what plays like a bought figure of its own: a Tune, a creative album
+OWN_KEYS = (TUNE_PREFIX, ALBUM_PREFIX)
+
+
 def _loaded_entries(hass: HomeAssistant) -> list[StoryboxConfigEntry]:
     entries: list[StoryboxConfigEntry] = hass.config_entries.async_entries(DOMAIN)
     return [e for e in entries if e.state is ConfigEntryState.LOADED]
@@ -173,7 +204,7 @@ def _entry_for_tonie(hass: HomeAssistant, tonie_id: str) -> StoryboxConfigEntry 
 
 def _entry_for_content(hass: HomeAssistant, content_id: str) -> StoryboxConfigEntry | None:
     """Return the account of a figure, or of a Tune by what its stars are kept under."""
-    if not content_id.startswith(TUNE_PREFIX):
+    if not content_id.startswith(OWN_KEYS):
         return _entry_for_tonie(hass, content_id)
     return next(
         (e for e in _loaded_entries(hass) if e.runtime_data.coordinator.content(content_id)),
@@ -260,6 +291,58 @@ def _tune_figure(tune: Tune, coordinator: StoryboxCoordinator) -> dict[str, Any]
         "remaining": tune.remaining,
         "assigned": list(tune.assigned),
         "suitable": coordinator.tune_fits(tune),
+        "shuffle_on_swap": False,
+        **_figure_limits(coordinator, played.id),
+    }
+
+
+def _album_dict(
+    album: Album, coordinator: StoryboxCoordinator, entry: StoryboxConfigEntry
+) -> dict[str, Any]:
+    """A creative album of an account: its files and where it lies, as the page edits it."""
+    library = coordinator.hass.data.get(collection.DATA_COLLECTION)
+    states = {t: coordinator.album_state(t) for t in coordinator.albums.placed_on(album.id)}
+    return {
+        "id": album.id,
+        "entry_id": entry.entry_id,
+        # What it stands as among the figures (see _album_figure)
+        "key": album.key,
+        "name": album.name,
+        "image_url": album.image_url,
+        "items": list(album.items),
+        # Files of the album the library no longer has: it cannot be laid on until they leave
+        "missing": [i for i in album.items if library is None or library.item(i) is None],
+        "genre": {"key": album.genre_key, "title": album.genre_title or album.genre_key}
+        if album.genre_key
+        else None,
+        "min_age": album.min_age,
+        "language": album.language,
+        # The figures it was put on: "current", "outdated" (changed since), "changed"
+        # (their chapters were changed elsewhere)
+        "placed": {t: state[1] for t, state in states.items() if state is not None},
+    }
+
+
+def _album_figure(album: Album, coordinator: StoryboxCoordinator) -> dict[str, Any]:
+    """A creative album among the figures of the library, as a bought figure of its own kind."""
+    played = coordinator.album_as_tonie(album)
+    favourites = coordinator.favourites
+    holding = coordinator.album_figures(album.id)
+    return {
+        **_tonie_dict(
+            played,
+            next(filter(None, (_on_box(coordinator.data, c) for c in holding)), None),
+            favourites.describe(played),
+            coordinator.volumes.get(played.id),
+            favourites.figure(played.id),
+        ),
+        "kind": "album",
+        "household_id": None,
+        "album_id": album.id,
+        # The account that keeps it
+        "entry_id": coordinator.config_entry.entry_id,
+        "own_image": album.image_url is not None,
+        "assigned": holding,
         "shuffle_on_swap": False,
         **_figure_limits(coordinator, played.id),
     }
@@ -359,6 +442,10 @@ def _playback_dict(
     tonie = coordinator.tonie(tonie_id)
     played = coordinator.content(tonie_id)
     tune = coordinator.tune_on(tonie_id)
+    # A creative album plays only while no Tune lies on the figure
+    album = coordinator.album_state(tonie_id) if tune is None else None
+    if album is not None and album[1] == "changed":
+        album = None
     chapter = play.chapter if play else None
     chapters = played.chapters if played else ()
     return {
@@ -370,6 +457,11 @@ def _playback_dict(
         "image_url": tonie.image_url if tonie else None,
         # The Tune's picture: the player shows half of each
         "tune_image_url": tune.image_url if tune else None,
+        # The creative album that lies on it: the player names only the album, and shows
+        # half of its picture where it has one; "outdated": it changed since it was laid on
+        "album_title": album[0].name if album else None,
+        "album_image_url": album[0].image_url if album else None,
+        "album_outdated": album[1] == "outdated" if album else None,
         "chapter": chapter,
         "chapter_title": (
             chapters[chapter].title
@@ -606,7 +698,11 @@ def _member_dict(member: Member) -> dict[str, Any]:
 def _lists_of(entry: StoryboxConfigEntry) -> list[dict[str, Any]]:
     """The lists of an account with the figures it has; one that left shows no more."""
     coordinator = entry.runtime_data.coordinator
-    known = {*coordinator.data.tonies, *(t.id for t in coordinator.tune_contents())}
+    known = {
+        *coordinator.data.tonies,
+        *(t.id for t in coordinator.tune_contents()),
+        *coordinator.albums.keys(),
+    }
     return entry.runtime_data.lists.describe(known)
 
 
@@ -696,6 +792,7 @@ async def websocket_library(
     owned: list[Tonie] = []
     tunes: list[dict[str, Any]] = []
     seen_tunes: set[str] = set()
+    albums: list[dict[str, Any]] = []
     for entry in _loaded_entries(hass):
         data = entry.runtime_data.coordinator.data
         owned.extend(t for t in data.tonies.values() if tonie_owner(hass, t.id) is entry)
@@ -730,6 +827,9 @@ async def websocket_library(
         tunes.extend(_tune_dict(t, coordinator) for t in new_tunes)
         # The bought Tunes stand among the figures, a kind of their own
         tonies.extend(_tune_figure(t, coordinator) for t in new_tunes)
+        # So do the creative albums of the account
+        albums.extend(_album_dict(a, coordinator, entry) for a in coordinator.albums.all())
+        tonies.extend(_album_figure(a, coordinator) for a in coordinator.albums.all())
     tonies.sort(key=lambda t: str(t["name"]).lower())
     items, found = await asyncio.gather(_collection(hass), fetcher.async_find(hass))
     connection.send_result(
@@ -744,11 +844,15 @@ async def websocket_library(
                     *(
                         t
                         for e in _loaded_entries(hass)
-                        for t in e.runtime_data.coordinator.tune_contents()
+                        for t in (
+                            *e.runtime_data.coordinator.tune_contents(),
+                            *e.runtime_data.coordinator.album_contents(),
+                        )
                     ),
                 ]
             ),
             "tunes": tunes,
+            "albums": albums,
             "collection": items,
             # Who may upload into the library from other devices
             "upload_access": hass.data[upload.DATA_UPLOAD].access,
@@ -1207,7 +1311,7 @@ async def websocket_set_favourites(
         None
         if entry is None
         else entry.runtime_data.coordinator.content(tonie_id)
-        if tonie_id.startswith(TUNE_PREFIX)
+        if tonie_id.startswith(OWN_KEYS)
         else entry.runtime_data.coordinator.data.tonies.get(tonie_id)
     )
     if entry is None or tonie is None:
@@ -1664,7 +1768,7 @@ def websocket_figure_listening(
     # A Tune by what its listening is counted under; a figure by its own chapters
     tonie = (
         owner.runtime_data.coordinator.content(tonie_id)
-        if tonie_id.startswith(TUNE_PREFIX)
+        if tonie_id.startswith(OWN_KEYS)
         else owner.runtime_data.coordinator.data.tonies[tonie_id]
     )
     per_day: dict[str, int] = {}
@@ -2247,6 +2351,8 @@ def _kind_of(names: dict[str, Any], tonie_id: str) -> str | None:
     """The kind of a figure in the statistics; a Tune is one of its own."""
     if tonie_id.startswith(TUNE_PREFIX):
         return "tune"
+    if tonie_id.startswith(ALBUM_PREFIX):
+        return "album"
     return names[tonie_id].kind.value if tonie_id in names else None
 
 
@@ -2288,6 +2394,7 @@ def websocket_analytics(
         names.update({t.id: t for t in data.tonies.values()})
         # The Tunes as well: their listening is counted under them (see content)
         names.update({t.id: t for t in runtime.coordinator.tune_contents()})
+        names.update({t.id: t for t in runtime.coordinator.album_contents()})
         box_names.update({b.box.id: b.box.name for b in data.boxes.values()})
         if runtime.analytics is None:
             continue
@@ -2341,7 +2448,11 @@ def websocket_analytics(
     starred: set[tuple[str, int]] = set()
     for entry in _loaded_entries(hass):
         coordinator = entry.runtime_data.coordinator
-        for tonie in [*coordinator.data.tonies.values(), *coordinator.tune_contents()]:
+        for tonie in [
+            *coordinator.data.tonies.values(),
+            *coordinator.tune_contents(),
+            *coordinator.album_contents(),
+        ]:
             # The stars of a figure are kept by one account, also where several have it
             stars = coordinator.stars(tonie.id).indexes(tonie)
             starred.update((tonie.id, index) for index in stars)
@@ -2654,3 +2765,241 @@ async def websocket_refresh(
         connection.send_error(msg["id"], "cloud_error", "The cloud did not answer")
         return
     connection.send_result(msg["id"], {"accounts": len(coordinators)})
+
+
+# ------------------------------------------------------------ creative albums
+
+
+def _entry_for_album(hass: HomeAssistant, album_id: str) -> StoryboxConfigEntry | None:
+    """Return the account that keeps a creative album."""
+    return next(
+        (e for e in _loaded_entries(hass) if e.runtime_data.albums.get(album_id) is not None),
+        None,
+    )
+
+
+async def _answer_with_album(
+    hass: HomeAssistant,
+    connection: ActiveConnection,
+    msg: dict[str, Any],
+    entry: StoryboxConfigEntry,
+    change: Coroutine[Any, Any, Album],
+) -> None:
+    """Run a change to a creative album and answer with the album as it is then."""
+    try:
+        album = await change
+    except AlbumError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    except OSError as err:
+        _LOGGER.warning("A creative album could not be changed: %s", err)
+        connection.send_error(msg["id"], "album_failed", str(err))
+        return
+    entry.runtime_data.coordinator.async_update_listeners()
+    connection.send_result(
+        msg["id"], {"album": _album_dict(album, entry.runtime_data.coordinator, entry)}
+    )
+
+
+_ALBUM_NAME = probatio.All(str, probatio.Strip, probatio.Length(min=1, max=ALBUM_NAME_MAX))
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/album/create",
+        probatio.Required("entry_id"): str,
+        probatio.Required("name"): _ALBUM_NAME,
+    }
+)
+@async_response
+async def websocket_album_create(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Make an empty creative album for an account."""
+    entry = next((e for e in _loaded_entries(hass) if e.entry_id == msg["entry_id"]), None)
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_entry", "No such account is loaded")
+        return
+    await _answer_with_album(
+        hass, connection, msg, entry, entry.runtime_data.albums.async_create(msg["name"])
+    )
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/album/update",
+        probatio.Required("album_id"): str,
+        probatio.Optional("name"): _ALBUM_NAME,
+        # Library IDs in the order the figure plays them
+        probatio.Optional("items"): [str],
+        # As the bought figures name them; None: none
+        probatio.Optional("genre"): probatio.Any(
+            None,
+            {
+                probatio.Required("key"): probatio.All(str, probatio.Length(min=1, max=GENRE_MAX)),
+                probatio.Optional("title"): probatio.Any(
+                    None, probatio.All(str, probatio.Length(max=GENRE_MAX))
+                ),
+            },
+        ),
+        probatio.Optional("min_age"): probatio.Any(
+            None, probatio.All(int, probatio.Range(min=0, max=AGE_MAX))
+        ),
+        probatio.Optional("language"): probatio.Any(
+            None, probatio.All(str, probatio.Match(LANGUAGE))
+        ),
+    }
+)
+@async_response
+async def websocket_album_update(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Change a creative album: name, files and their order, genre, age, language.
+
+    Figures it lies on keep playing it as it was until they are brought up to date.
+    """
+    entry = _entry_for_album(hass, msg["album_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_album", _CHAPTER_MESSAGES["unknown_album"])
+        return
+    library = hass.data[collection.DATA_COLLECTION]
+    changes = {k: msg[k] for k in ("name", "items", "genre", "min_age", "language") if k in msg}
+    known = [i.id for i in await library.async_items()] if "items" in changes else []
+    await _answer_with_album(
+        hass,
+        connection,
+        msg,
+        entry,
+        entry.runtime_data.albums.async_update(msg["album_id"], known, **changes),
+    )
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/album/image",
+        probatio.Required("album_id"): str,
+        # Uploaded through /api/file_upload; None takes the picture away
+        probatio.Required("file_id"): probatio.Any(None, str),
+    }
+)
+@async_response
+async def websocket_album_image(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Give a creative album a picture of its own, or take it away: the figure's shows then."""
+    entry = _entry_for_album(hass, msg["album_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_album", _CHAPTER_MESSAGES["unknown_album"])
+        return
+
+    def read() -> tuple[bytes, str]:
+        try:
+            with process_uploaded_file(hass, msg["file_id"]) as path:
+                return read_image(path)
+        except ValueError as err:
+            raise AlbumError("unknown_file") from err
+
+    async def change() -> Album:
+        image = await hass.async_add_executor_job(read) if msg["file_id"] else None
+        return await entry.runtime_data.albums.async_set_image(hass, msg["album_id"], image)
+
+    await _answer_with_album(hass, connection, msg, entry, change())
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/album/remove",
+        probatio.Required("album_id"): str,
+    }
+)
+@async_response
+async def websocket_album_remove(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Delete a creative album; figures it lies on keep their chapters as creative ones."""
+    entry = _entry_for_album(hass, msg["album_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_album", _CHAPTER_MESSAGES["unknown_album"])
+        return
+    await entry.runtime_data.albums.async_remove(hass, msg["album_id"])
+    entry.runtime_data.coordinator.async_update_listeners()
+    _LOGGER.info("Deleted a creative album")
+    connection.send_result(msg["id"])
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/figure/album",
+        probatio.Required("tonie_id"): str,
+        # The album to lay on or bring up to date; None takes the one there off
+        probatio.Required("album_id"): probatio.Any(None, str),
+        # With album_id None: forget the album the figure was given and leave its
+        # chapters as they are, after they were changed elsewhere
+        probatio.Optional("forget", default=False): bool,
+    }
+)
+@async_response
+async def websocket_figure_album(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Lay a creative album on a creative figure, bring it up to date or take it off.
+
+    The command subscribes, as adding from a link does: the events name the
+    stage ("clear", "upload" with the file and how many are done, "arrange")
+    and end with "done" and the figure, or "error" with a code and a message.
+    Leaving early does not stop it: chapters half uploaded would be lost.
+    """
+    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
+        return
+    coordinator = entry.runtime_data.coordinator
+    msg_id: int = msg["id"]
+    if msg["forget"] and msg["album_id"] is None:
+        await coordinator.async_forget_album(msg["tonie_id"])
+        connection.subscriptions[msg_id] = lambda: None
+        connection.send_result(msg_id)
+        tonie = coordinator.data.tonies.get(msg["tonie_id"])
+        connection.send_event(
+            msg_id,
+            {"stage": "done", "figure": _figure_answer(coordinator, tonie) if tonie else None},
+        )
+        return
+
+    @callback
+    def tell(event: dict[str, Any]) -> None:
+        if event.get("stage") == "error":
+            _LOGGER.warning(
+                "Laying a creative album on a figure failed: %s (%s)",
+                event.get("message"),
+                event.get("code"),
+            )
+        if msg_id in connection.subscriptions:
+            connection.send_event(msg_id, event)
+
+    async def run() -> None:
+        try:
+            tonie = await coordinator.async_set_album(msg["tonie_id"], msg["album_id"], tell)
+        except ChapterError as err:
+            tell({"stage": "error", "code": err.code, "message": _chapter_message(err)})
+        except CloudError as err:
+            tell({"stage": "error", "code": "cloud_error", "message": str(err)})
+        except collection.CollectionError as err:
+            tell({"stage": "error", "code": err.code, "message": err.message})
+        except asyncio.CancelledError:
+            tell({"stage": "error", "code": "unloaded", "message": "Storybox Plus was reloaded"})
+            raise
+        except Exception as err:  # The page must hear the end either way
+            _LOGGER.exception("Laying a creative album on a figure failed")
+            tell({"stage": "error", "code": "unknown_error", "message": str(err)})
+        else:
+            tell({"stage": "done", "figure": _figure_answer(coordinator, tonie)})
+
+    connection.subscriptions[msg_id] = lambda: None
+    connection.send_result(msg_id)
+    entry.async_create_background_task(hass, run(), f"{DOMAIN} creative album")

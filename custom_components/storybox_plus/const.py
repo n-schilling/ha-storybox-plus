@@ -43,6 +43,11 @@ ATTR_TUNE = "tune"
 ATTR_TUNE_ID = "tune_id"
 # What a Tune counts as where figures are meant: its stars and favourites are kept under it
 TUNE_PREFIX = "tune:"
+# The creative album that lies on the figure: its name and its key (ALBUM_PREFIX and its ID)
+ATTR_ALBUM = "album"
+ATTR_ALBUM_ID = "album_id"
+# What a creative album counts as where figures are meant, as a Tune does
+ALBUM_PREFIX = "album:"
 ATTR_TONIE = "tonie"
 EVENT_NOTICE = "notification"
 ATTR_KIND = "kind"

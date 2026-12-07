@@ -27,6 +27,9 @@ export const MDI = {
   alarmCheck: "M10.54,14.53L8.41,12.4L7.35,13.46L10.53,16.64L16.53,10.64L15.47,9.58L10.54,14.53M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22A9,9 0 0,0 21,13A9,9 0 0,0 12,4M7.88,3.39L6.6,1.86L2,5.71L3.29,7.24L7.88,3.39M22,5.72L17.4,1.86L16.11,3.39L20.71,7.25L22,5.72Z",
   alarm: "M12,20A7,7 0 0,1 5,13A7,7 0 0,1 12,6A7,7 0 0,1 19,13A7,7 0 0,1 12,20M12,4A9,9 0 0,0 3,13A9,9 0 0,0 12,22A9,9 0 0,0 21,13A9,9 0 0,0 12,4M12.5,8H11V14L15.75,16.85L16.5,15.62L12.5,13.25V8M7.88,3.39L6.6,1.86L2,5.71L3.29,7.24L7.88,3.39M22,5.72L17.4,1.86L16.11,3.39L20.71,7.25L22,5.72Z",
   plus: "M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z",
+  // mdi:album, mdi:image
+  album: "M12,11A1,1 0 0,0 11,12A1,1 0 0,0 12,13A1,1 0 0,0 13,12A1,1 0 0,0 12,11M12,16.5C9.5,16.5 7.5,14.5 7.5,12C7.5,9.5 9.5,7.5 12,7.5C14.5,7.5 16.5,9.5 16.5,12C16.5,14.5 14.5,16.5 12,16.5M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2Z",
+  image: "M8.5,13.5L11,16.5L14.5,12L19,18H5M21,19V5C21,3.89 20.1,3 19,3H5A2,2 0 0,0 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19Z",
   prev: "M6,18V6H8V18H6M9.5,12L18,6V18L9.5,12Z",
   headphones: "M12,1C7,1 3,5 3,10V17A3,3 0 0,0 6,20H9V12H5V10A7,7 0 0,1 12,3A7,7 0 0,1 19,10V12H15V20H18A3,3 0 0,0 21,17V10C21,5 16.97,1 12,1Z",
   next: "M16,18H18V6H16M6,18L14.5,12L6,6V18Z",
@@ -378,6 +381,82 @@ export const TEXTS = {
     tuneFitsNone: "No other figure fits.",
     sggTuneOn: "Lies on {f}",
     sggTuneNotLaid: "Not laid on a figure yet: lay it on a Creative-Tonie first.",
+    kind_album: "Creative albums",
+    kind1_album: "Creative album",
+    vAlbum: "Edit",
+    albums: "Creative albums",
+    albumsHelp: "Files of the library that belong together. A creative album goes onto a Creative-Tonie as a whole and then plays like a Tonie of its own: its stars, lists, settings and listening time belong to the album.",
+    albumNew: "New creative album",
+    albumName: "Name",
+    albumCreate: "Create",
+    albumsNone: "No creative album yet.",
+    albumFiles1: "1 file",
+    albumFilesN: "{n} files",
+    albumLiesOn: "on {f}",
+    albumNotLaid: "Not laid on a Creative-Tonie",
+    albumNamed: "Creative album: {t}",
+    albumOpen: "Open the creative album",
+    albumPlays: "The creative album “{t}” lies on this figure: it plays like a Tonie of its own.",
+    albumPlaysHelp: "Its chapters belong to the album. To change them, change the album and bring the figure up to date, or take the album off.",
+    albumOutdated: "The creative album changed since it was laid on: this figure still plays it as it was.",
+    albumUpdate: "Update to the latest version of the creative album",
+    albumUpdateShort: "Update",
+    albumChanged: "The chapters of this figure were changed elsewhere: it no longer counts as the creative album “{t}”.",
+    albumRestore: "Lay the creative album on again",
+    albumForget: "Keep the chapters",
+    albumRemove: "Take the creative album off",
+    albumRemoveAsk: "Taking the creative album off removes its {n} chapters from “{f}”. The files stay in the library.",
+    albumLay: "Lay on",
+    albumPick: "Creative album",
+    albumLayAsk: "“{f}” has {n} chapters. The creative album replaces them; they are gone afterwards.",
+    albumLayYes: "Replace",
+    albumLayHint: "The figure then holds the album's files and nothing else, and plays like a Tonie of its own.",
+    albumNoneFits: "No creative album with files yet: make one in the library.",
+    albumMissing: "{n} files of this creative album are no longer in the library: remove them before laying it on.",
+    albumFigures: "Creative-Tonies",
+    albumFiguresHelp: "Where the album lies, and the Creative-Tonies it can be laid on. Laid on, it replaces the chapters of the figure.",
+    albumState_current: "Up to date",
+    albumState_outdated: "Older version",
+    albumState_changed: "Changed elsewhere",
+    albumOther: "Holds {t}",
+    albumFilesTitle: "Files",
+    albumFilesHelp: "The files in the order the figure plays them. Changes count on a Creative-Tonie once it is brought up to date.",
+    albumDetails: "About the album",
+    albumDetailsHelp: "Genre, age and language as Tonies and Tunes carry them: the filters of the list and the dice use them.",
+    albumGenre: "Genre",
+    albumAge: "Age from",
+    albumLanguage: "Language",
+    albumPicture: "Picture",
+    albumPictureHelp: "Without a picture of its own, the album shows that of the Creative-Tonie it lies on. With one, the player shows half of each.",
+    albumPictureUpload: "Upload picture",
+    albumPictureRemove: "Remove picture",
+    albumPictureNone: "No picture of its own",
+    albumAddFiles: "Files from the library",
+    albumNoFiles: "No files yet: add some from the library.",
+    albumAllIn: "Every file of the library is in the album.",
+    albumFileMissing: "No longer in the library",
+    albumDelete: "Delete creative album",
+    albumDeleteAsk: "Delete the creative album “{t}”? Creative-Tonies it lies on keep their chapters as their own; the files stay in the library.",
+    albumSaved: "Creative album saved.",
+    albumLaid: "The creative album lies on “{f}”.",
+    albumTakenOff: "The creative album was taken off “{f}”.",
+    albumStart: "Preparing the creative album…",
+    albumClear: "Removing the other chapters…",
+    albumUploading: "Uploading “{name}” ({n} of {m})…",
+    albumArrange: "Setting order and names…",
+    albumPlayerOutdated: "Newer version of the creative album: update it on the Creative-Tonie",
+    albumSettings: "These settings belong to the creative album and count on whichever Creative-Tonie it lies: its volume, how its favourites play, blocking and its listening limit.",
+    albumSettingsOn: "While the creative album “{t}” lies on this figure, the album's settings count, not these.",
+    listsOpenAlbum: "Lists of this creative album",
+    collInAlbums: "It is in the creative albums {t}; they lose it.",
+    sggAlbumNotLaid: "Not laid on a figure yet: lay it on a Creative-Tonie first.",
+    e_unknown_album: "The account has no such creative album.",
+    e_album_on: "A creative album lies on this figure. Take it off first, then change its chapters.",
+    e_album_busy: "A creative album is being laid on this figure right now.",
+    e_empty_album: "The creative album has no files yet.",
+    e_missing_items: "Files of the creative album are no longer in the library.",
+    e_not_image: "A picture must be a PNG, JPEG or WebP file.",
+    e_image_too_large: "A picture may be at most 5 MB.",
   },
   de: {
     cardName: "Toniebox", cardDescription: "Was auf den Tonieboxen 2 läuft, mit ihren Knöpfen.", cardEntity: "Toniebox 2 (keine: alle)",
@@ -683,6 +762,82 @@ export const TEXTS = {
     tuneFitsNone: "Keine weitere Figur passt.",
     sggTuneOn: "Liegt auf {f}",
     sggTuneNotLaid: "Liegt noch auf keiner Figur: erst auf einen Kreativ-Tonie legen.",
+    kind_album: "Kreativalben",
+    kind1_album: "Kreativalbum",
+    vAlbum: "Bearbeiten",
+    albums: "Kreativalben",
+    albumsHelp: "Dateien der Bibliothek, die zusammengehören. Ein Kreativalbum kommt als Ganzes auf einen Kreativ-Tonie und spielt dann wie ein eigener Tonie: Sterne, Listen, Einstellungen und Hörzeit gehören dem Album.",
+    albumNew: "Neues Kreativalbum",
+    albumName: "Name",
+    albumCreate: "Anlegen",
+    albumsNone: "Noch kein Kreativalbum.",
+    albumFiles1: "1 Datei",
+    albumFilesN: "{n} Dateien",
+    albumLiesOn: "auf {f}",
+    albumNotLaid: "Liegt auf keinem Kreativ-Tonie",
+    albumNamed: "Kreativalbum: {t}",
+    albumOpen: "Kreativalbum öffnen",
+    albumPlays: "Auf dieser Figur liegt das Kreativalbum „{t}“: es spielt wie ein eigener Tonie.",
+    albumPlaysHelp: "Die Kapitel gehören dem Album. Um sie zu ändern, das Album ändern und die Figur aktualisieren, oder das Album abnehmen.",
+    albumOutdated: "Das Kreativalbum hat sich geändert, seit es aufgelegt wurde: diese Figur spielt noch den alten Stand.",
+    albumUpdate: "Auf den letzten Stand des Kreativalbums aktualisieren",
+    albumUpdateShort: "Aktualisieren",
+    albumChanged: "Die Kapitel dieser Figur wurden anderswo geändert: sie zählt nicht mehr als Kreativalbum „{t}“.",
+    albumRestore: "Kreativalbum wieder auflegen",
+    albumForget: "Kapitel so lassen",
+    albumRemove: "Kreativalbum abnehmen",
+    albumRemoveAsk: "Abnehmen entfernt die {n} Kapitel des Kreativalbums von „{f}“. Die Dateien bleiben in der Bibliothek.",
+    albumLay: "Auflegen",
+    albumPick: "Kreativalbum",
+    albumLayAsk: "„{f}“ hat {n} Kapitel. Das Kreativalbum ersetzt sie; danach sind sie weg.",
+    albumLayYes: "Ersetzen",
+    albumLayHint: "Die Figur hat danach nur die Dateien des Albums und spielt wie ein eigener Tonie.",
+    albumNoneFits: "Noch kein Kreativalbum mit Dateien: in der Bibliothek anlegen.",
+    albumMissing: "{n} Dateien dieses Kreativalbums sind nicht mehr in der Bibliothek: vor dem Auflegen entfernen.",
+    albumFigures: "Kreativ-Tonies",
+    albumFiguresHelp: "Wo das Album liegt und auf welche Kreativ-Tonies es gelegt werden kann. Aufgelegt ersetzt es die Kapitel der Figur.",
+    albumState_current: "Aktuell",
+    albumState_outdated: "Älterer Stand",
+    albumState_changed: "Anderswo geändert",
+    albumOther: "Trägt {t}",
+    albumFilesTitle: "Dateien",
+    albumFilesHelp: "Die Dateien in der Reihenfolge, in der die Figur sie spielt. Änderungen gelten auf einem Kreativ-Tonie, sobald er aktualisiert ist.",
+    albumDetails: "Angaben",
+    albumDetailsHelp: "Genre, Alter und Sprache wie bei Tonies und Tunes: die Filter der Liste und der Würfel nutzen sie.",
+    albumGenre: "Genre",
+    albumAge: "Alter ab",
+    albumLanguage: "Sprache",
+    albumPicture: "Bild",
+    albumPictureHelp: "Ohne eigenes Bild zeigt das Album das Bild des Kreativ-Tonies, auf dem es liegt. Mit eigenem Bild zeigt der Player je eine Hälfte.",
+    albumPictureUpload: "Bild hochladen",
+    albumPictureRemove: "Bild entfernen",
+    albumPictureNone: "Kein eigenes Bild",
+    albumAddFiles: "Dateien aus der Bibliothek",
+    albumNoFiles: "Noch keine Dateien: aus der Bibliothek hinzufügen.",
+    albumAllIn: "Alle Dateien der Bibliothek sind im Album.",
+    albumFileMissing: "Nicht mehr in der Bibliothek",
+    albumDelete: "Kreativalbum löschen",
+    albumDeleteAsk: "Das Kreativalbum „{t}“ löschen? Kreativ-Tonies, auf denen es liegt, behalten die Kapitel als eigene; die Dateien bleiben in der Bibliothek.",
+    albumSaved: "Kreativalbum gespeichert.",
+    albumLaid: "Das Kreativalbum liegt auf „{f}“.",
+    albumTakenOff: "Das Kreativalbum wurde von „{f}“ abgenommen.",
+    albumStart: "Kreativalbum wird vorbereitet…",
+    albumClear: "Andere Kapitel werden entfernt…",
+    albumUploading: "Lade „{name}“ hoch ({n} von {m})…",
+    albumArrange: "Reihenfolge und Namen werden gesetzt…",
+    albumPlayerOutdated: "Neuer Stand des Kreativalbums: am Kreativ-Tonie aktualisieren",
+    albumSettings: "Diese Einstellungen gehören dem Kreativalbum und gelten auf jedem Kreativ-Tonie, auf dem es liegt: Lautstärke, wie die Favoriten spielen, Sperre und Hörlimit.",
+    albumSettingsOn: "Solange das Kreativalbum „{t}“ auf dieser Figur liegt, gelten die Einstellungen des Albums, nicht diese.",
+    listsOpenAlbum: "Listen dieses Kreativalbums",
+    collInAlbums: "Sie steckt in den Kreativalben {t}; dort fehlt sie dann.",
+    sggAlbumNotLaid: "Liegt noch auf keiner Figur: erst auf einen Kreativ-Tonie legen.",
+    e_unknown_album: "Dieses Kreativalbum gibt es nicht.",
+    e_album_on: "Auf dieser Figur liegt ein Kreativalbum. Erst abnehmen, dann Kapitel ändern.",
+    e_album_busy: "Auf diese Figur wird gerade ein Kreativalbum gelegt.",
+    e_empty_album: "Das Kreativalbum hat noch keine Dateien.",
+    e_missing_items: "Dateien des Kreativalbums sind nicht mehr in der Bibliothek.",
+    e_not_image: "Ein Bild muss eine PNG-, JPEG- oder WebP-Datei sein.",
+    e_image_too_large: "Ein Bild darf höchstens 5 MB groß sein.",
   },
 };
 
@@ -715,8 +870,10 @@ export const textsFor = (lang, onLoad) => {
 
 export const esc = (v) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-// What plays, named: the figure, and the Tune that lies on it ("figure · Tune")
-export const playName = (p, unknown) => (p.tune_title ? `${p.tonie_name || unknown} · ${p.tune_title}` : p.tonie_name || unknown);
+// What plays, named: the figure, and the Tune that lies on it ("figure · Tune"); a creative
+// album on it stands alone, the figure steps back behind it
+export const playName = (p, unknown) => (p.album_title ? p.album_title
+  : p.tune_title ? `${p.tonie_name || unknown} · ${p.tune_title}` : p.tonie_name || unknown);
 export const icon = (name) => `<ha-svg-icon path="${MDI[name]}"></ha-svg-icon>`;
 export const iconButton = (name, label, attrs = "") =>
   `<ha-icon-button path="${MDI[name]}" label="${esc(label)}"${attrs ? ` ${attrs}` : ""}></ha-icon-button>`;
@@ -882,6 +1039,7 @@ ha-icon-button.fav-all.on { color: var(--primary-color); }
 .pic img.broken { display: none; }
 .pic.split img.own { clip-path: inset(0 50% 0 0); }
 .pic.split img.tune { clip-path: inset(0 0 0 50%); }
+.album-new { color: var(--warning-color, #ffa600); }
 .pic.split::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--divider-color); }
 .pic.small { width: 40px; height: 40px; border-radius: 6px; }
 .pic.small ha-svg-icon { --mdc-icon-size: 20px; }
@@ -1340,14 +1498,14 @@ export const BoxView = (Base) => class extends Base {
       const f = s.figure;
       if (f) {
         const src = safeUrl(f.image_url);
-        const facts = [f.tune ? t.kind1_tune : "", f.genre_title, Number.isFinite(f.min_age) ? fill(t.sggFrom, { n: this._fmt(f.min_age) }) : "", f.language ? this._langName(f.language) : ""].filter(Boolean);
+        const facts = [f.tune ? t.kind1_tune : f.album ? t.kind1_album : "", f.genre_title, Number.isFinite(f.min_age) ? fill(t.sggFrom, { n: this._fmt(f.min_age) }) : "", f.language ? this._langName(f.language) : ""].filter(Boolean);
         // On the page the figure opens; the dashboard card has no such page
         const open = this._isPage ? ` role="button" tabindex="0" data-act="sgg:fig:${esc(f.id)}" title="${esc(t.openFigure)}"` : "";
         html += `<div class="sgg-figure"${open}>${src ? `<img src="${esc(src)}" alt="">` : ""}<div class="sgg-text">` +
           `<div class="sgg-name">${esc(f.name)}</div>${f.series && f.series !== f.name ? `<div class="muted">${esc(f.series)}</div>` : ""}` +
           `<div class="muted small">${esc(facts.join(" · "))}</div>` +
           // A Tune plays from the figure it lies on; one that lies on none is laid on first
-          (f.tune ? `<div class="small${f.laid_on?.length ? " muted" : " sgg-warn"}">${esc(f.laid_on?.length ? fill(t.sggTuneOn, { f: f.laid_on.join(", ") }) : t.sggTuneNotLaid)}</div>` : "") +
+          (f.tune || f.album ? `<div class="small${f.laid_on?.length ? " muted" : " sgg-warn"}">${esc(f.laid_on?.length ? fill(t.sggTuneOn, { f: f.laid_on.join(", ") }) : f.album ? t.sggAlbumNotLaid : t.sggTuneNotLaid)}</div>` : "") +
           `</div></div>`;
       } else if (f === null) html += `<div class="sgg-none">${esc(t.sggNone)}</div>`;
       if (s.matches !== null) html += `<div class="muted small">${esc(s.matches === 1 ? t.sggMatches1 : fill(t.sggMatches, { n: this._fmt(s.matches) }))}</div>`;
@@ -1593,13 +1751,19 @@ export const BoxView = (Base) => class extends Base {
       // How the favourites steer the figure right now (the page knows it)
       const steering = p.favourites?.suspended ? t.favNowAll : p.favourites?.mode ? t[`favNow_${p.favourites.mode}`] : "";
       // Picture and name are one way each to the page of what plays: the figure, or the Tune on it
-      const opens = p.tune_title ? t.tuneOpen : t.openFigure;
+      const opens = p.album_title ? t.albumOpen : p.tune_title ? t.tuneOpen : t.openFigure;
       const open = figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(p.content_id || figure)}" title="${esc(opens)}"` : "";
-      const picture = p.tune_image_url ? this._splitPic(p.image_url, p.tune_image_url) : this._pic(p.image_url);
+      // A Tune's picture, or a creative album's own one, takes the right half
+      const half = p.tune_image_url || p.album_image_url;
+      const picture = half ? this._splitPic(p.image_url, half) : this._pic(p.image_url);
       const pic = figure ? `<span class="fig-open pic-open"${open} aria-label="${esc(opens)}">${picture}</span>` : picture;
       const name = playName(p, t.unknownFigure);
       let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(name)}</span>` +
         `${chapter ? `<span class="supporting">${chapter}</span>` : ""}` +
+        // A creative album changed since it was laid on: brought up to date on the figure's page
+        (p.album_outdated ? `<span class="supporting album-new${this._isPage && figure ? " fig-open" : ""}"` +
+          (this._isPage && figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(figure)}"` : "") +
+          `>${esc(t.albumPlayerOutdated)}</span>` : "") +
         `<span class="supporting state ${kind}">${ic ? icon(ic) : ""}${esc(state)}${steering ? ` · ${esc(steering)}` : ""}</span></div>${starHtml}` +
         // On the page a figure of the account carries its tools (its lists); the card has none.
         // With a Tune on it, what plays is the Tune: its lists beside the figure's

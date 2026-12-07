@@ -30,8 +30,8 @@ and off as well. What each box plays is kept in the store with the stars,
 so a restart of Home Assistant changes nothing for a figure that plays.
 
 The chapters of a bought figure are kept by their position, those of a
-creative figure by their ID, so a star stays with its chapter when the
-chapters are arranged anew.
+creative figure and of a creative album by their ID, so a star stays with its
+chapter when the chapters are arranged anew.
 
 A whole figure can be a favourite as well: a mark of its own, kept beside
 the stars of its chapters and steering nothing.
@@ -49,6 +49,7 @@ from typing import Any, Literal
 from homeassistant.helpers.storage import Store
 
 from .cloud import Playback, Tonie, TonieKind
+from .const import ALBUM_PREFIX
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -76,6 +77,11 @@ MISSING_POLLS = 3
 GONE_AFTER = 30 * 24 * 3600.0
 
 
+def by_id(tonie: Tonie) -> bool:
+    """Whether the stars of a figure go by chapter ID: a creative figure's, a creative album's."""
+    return tonie.kind is TonieKind.CREATIVE or tonie.id.startswith(ALBUM_PREFIX)
+
+
 @dataclass(frozen=True, slots=True)
 class Favourites:
     """The favourite chapters of one figure and the mode that differs from the account's."""
@@ -87,7 +93,7 @@ class Favourites:
 
     def indexes(self, tonie: Tonie) -> tuple[int, ...]:
         """Return the positions of the favourites among the chapters the figure has now."""
-        if tonie.kind is TonieKind.CREATIVE:
+        if by_id(tonie):
             return tuple(i for i, c in enumerate(tonie.chapters) if c.id in self.ids)
         if tonie.chapters:
             return tuple(c for c in self.chapters if c < len(tonie.chapters))
@@ -294,7 +300,7 @@ class FavouriteChapters:
     ) -> Favourites | None:
         """Keep the favourites of a figure and its own mode; without either the figure is forgotten."""
         cleaned = _clean(chapters)
-        if tonie.kind is TonieKind.CREATIVE:
+        if by_id(tonie):
             ids = tuple(dict.fromkeys(c.id for i, c in enumerate(tonie.chapters) if i in cleaned))
             favourites = Favourites(mode, (), ids)
         else:
@@ -322,7 +328,7 @@ class FavouriteChapters:
         """
         kept = self._tonies.get(tonie.id)
         mode = kept.mode if kept else None
-        if tonie.kind is TonieKind.CREATIVE:
+        if by_id(tonie):
             chapter_id = tonie.chapters[chapter].id
             present = {c.id for c in tonie.chapters}
             ids = [i for i in (kept.ids if kept else ()) if i in present]

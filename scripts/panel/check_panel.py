@@ -2106,6 +2106,114 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         "library: a file kept, renamed, added to a creative figure and deleted", library
     )
 
+    async def creative_albums() -> None:
+        # Two files in the library to make an album of
+        await _goto(page, instance, "figures/collection", "ha-card")
+        await page.get_by_text("No creative album yet.").wait_for()
+        async with page.expect_file_chooser() as chooser:
+            await page.locator(f"{PANEL} ha-button[data-act='upload:@collection']").click()
+        await (await chooser.value).set_files(
+            [
+                {"name": "Sun song.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3" + bytes(64)},
+                {"name": "Rain song.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3" + bytes(64)},
+            ]
+        )
+
+        async def two_files() -> bool:
+            return sorted(await _collection_names(api, instance)) == ["Rain song", "Sun song"]
+
+        await _until(two_files, "the two files in the library")
+
+        async def albums() -> list[dict[str, Any]]:
+            reply = await api.ws(instance.token, {"type": "storybox_plus/library"})
+            return list(reply["result"]["albums"])
+
+        # A new album gets a name in the library and opens where its files are chosen
+        await page.locator(f"{PANEL} ha-button[data-act='album:new']").click()
+        field = page.locator(f"{PANEL} .haform[data-form=albumnew] input")
+        await field.fill("Weather songs")
+        await field.press("Enter")
+        await page.wait_for_url("**view=album")
+        await _until(lambda: _is_set(albums), "the album made")
+        (album,) = await albums()
+        files = page.locator(f"{PANEL} ha-card", has_text="Files from the library")
+        await files.get_by_text("Sun song").click()
+        await files.get_by_text("Rain song").click()
+        await page.locator(f"{PANEL} ha-button[data-act='album:add:{album['id']}']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='album:save:{album['id']}']").first.click()
+
+        async def filled() -> bool:
+            return len((await albums())[0]["items"]) == 2
+
+        await _until(filled, "the files in the album")
+        await page.get_by_text("Creative album saved.").wait_for()
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-album-edit.png"), full_page=True)
+        # Laid on a creative figure with chapters of its own: asked first, then replaced
+        await _goto(page, instance, f"figures/list?key={album['key']}&view=place", "ha-card")
+        own = (await _library(api, instance))["fig-empty"]["chapters"]
+        await page.locator(f"{PANEL} ha-button[data-act='album:lay:fig-empty']").click()
+        if own:
+            await page.get_by_text("The creative album replaces them").wait_for()
+            await page.locator(f"{PANEL} ha-button[data-act='album:layyes:fig-empty']").click()
+
+        async def state() -> str | None:
+            return (await albums())[0]["placed"].get("fig-empty")
+
+        await _until(lambda: _is(state(), "current"), "the album on the figure")
+        titles = [c["title"] for c in (await _library(api, instance))["fig-empty"]["chapters"]]
+        expect(titles == [_ for _ in titles if _ in ("Sun song", "Rain song")], str(titles))
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-album-place.png"))
+        # The figure's page says the album plays, with the way to it
+        await _goto(page, instance, "figures/list?key=fig-empty&view=chapters", "ha-card")
+        await page.get_by_text("lies on this figure: it plays like a Tonie of its own").wait_for()
+        # The album changes: the figure says it is behind and is brought up to date there
+        await _goto(page, instance, f"figures/list?key={album['key']}&view=album", "ol.chapters")
+        await (
+            page.locator(f"{PANEL} ol.chapters li")
+            .first.locator("[data-act='album:down:0']")
+            .click()
+        )
+        await page.locator(f"{PANEL} ha-button[data-act='album:save:{album['id']}']").first.click()
+        await _until(lambda: _is(state(), "outdated"), "the figure behind the album")
+        await _goto(page, instance, "figures/list?key=fig-empty&view=chapters", "ha-card")
+        await page.get_by_text("this figure still plays it as it was").wait_for()
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-album-outdated.png"))
+        await page.locator(f"{PANEL} ha-button[data-act='album:lay:fig-empty']").click()
+        await _until(lambda: _is(state(), "current"), "the figure up to date")
+        # Taken off, asked first: the figure is empty and creative again
+        await _goto(page, instance, "figures/list?key=fig-empty&view=chapters", "ha-card")
+        await page.locator(f"{PANEL} ha-button[data-act='album:off:fig-empty']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='album:offyes:fig-empty']").click()
+        await _until(lambda: _is(state(), None), "the album taken off")
+        expect((await _library(api, instance))["fig-empty"]["chapters"] == [], "chapters left")
+        # Deleted, asked first; the files stay in the library
+        await _goto(page, instance, f"figures/list?key={album['key']}&view=album", "ha-card")
+        await page.locator(f"{PANEL} ha-button[data-act='album:del:{album['id']}']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='album:delyes:{album['id']}']").click()
+
+        async def no_album() -> bool:
+            return await albums() == []
+
+        await _until(no_album, "the album deleted")
+        expect(await two_files(), "the files left the library")
+        for item in (await api.ws(instance.token, {"type": "storybox_plus/library"}))["result"][
+            "collection"
+        ]:
+            await api.ws(
+                instance.token, {"type": "storybox_plus/collection/remove", "item_id": item["id"]}
+            )
+
+    await checks.run(
+        "creative albums: made, filled, laid on, brought up to date, taken off", creative_albums
+    )
+
     async def code_content() -> None:
         # Content from a code goes onto a creative figure in its view Add
         await _goto(page, instance, "figures/list?key=fig-grandma&view=add", "ha-card")

@@ -153,6 +153,8 @@ async def test_events(
             "favourite_tonie": False,
             "tune": None,
             "tune_id": None,
+            "album": None,
+            "album_id": None,
         },
     )
     push.last.playback(tonie_id=TONIE_ID)
@@ -165,6 +167,8 @@ async def test_events(
             "favourite_tonie": False,
             "tune": None,
             "tune_id": None,
+            "album": None,
+            "album_id": None,
         },
     )
 
@@ -209,6 +213,11 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/collection/rename",
         f"{DOMAIN}/collection/remove",
         f"{DOMAIN}/collection/access",
+        f"{DOMAIN}/album/create",
+        f"{DOMAIN}/album/update",
+        f"{DOMAIN}/album/image",
+        f"{DOMAIN}/album/remove",
+        f"{DOMAIN}/figure/album",
         f"{DOMAIN}/fetcher/set",
         f"{DOMAIN}/upload/allowed",
         f"{DOMAIN}/favourites/set",

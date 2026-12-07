@@ -24,6 +24,7 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import bedtime
+from .albums import Album
 from .cloud import SLEEP_TIMER_MAX_MINUTES, VOLUME_LEVELS, Alarm, CloudError, Playback, Tonie
 from .const import (
     ATTR_CHAPTER,
@@ -184,6 +185,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
         tonie = self._tonie
         played = self._played
         tune = self.coordinator.tune_on(tonie.id) if tonie else None
+        album = self._album
         playback = self._playback
         favourite: bool | None = None
         stars = self.coordinator.playing_stars(tonie)
@@ -195,6 +197,12 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             "tune": tune.title if tune else None,
             # Its picture, a web address of the cloud: the card shows half of it beside the figure's
             "tune_image": tune.image_url if tune else None,
+            # The creative album that lies on the figure; None without one. Its picture,
+            # if it has one of its own, an address of Home Assistant
+            "album": album[0].name if album else None,
+            "album_image": album[0].image_url if album else None,
+            # Whether the album changed since it was laid on (the figure plays it as it was)
+            "album_outdated": album[1] == "outdated" if album else None,
             # Whether the chapter that plays is a favourite; None while no chapter is known
             "favourite": favourite,
             # The figure on the box: its ID, as the media IDs of its chapters carry it
@@ -227,6 +235,15 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
                 else None
             ),
         }
+
+    @property
+    def _album(self) -> tuple[Album, str] | None:
+        """The creative album the figure holds and its state; None with a Tune or none."""
+        tonie = self._tonie
+        if tonie is None or self.coordinator.tune_on(tonie.id) is not None:
+            return None
+        state = self.coordinator.album_state(tonie.id)
+        return state if state is not None and state[1] != "changed" else None
 
     def _limit_attributes(self, tonie: Tonie | None) -> dict[str, Any]:
         box_state = self.box_state
@@ -271,17 +288,21 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             and playback.chapter is not None
             and 0 <= playback.chapter < len(played.chapters)
         ):
-            return played.chapters[playback.chapter].title or tonie.name
-        return tonie.name
+            return played.chapters[playback.chapter].title or played.name
+        return played.name
 
     @property
     def media_album_name(self) -> str | None:
-        """Return the figure, and the Tune that lies on it: "figure · Tune"."""
+        """Return the figure, and the Tune on it ("figure · Tune"), or the album on it."""
         tonie = self._tonie
         if tonie is None:
             return None
         tune = self.coordinator.tune_on(tonie.id)
-        return f"{tonie.name} · {tune.title}" if tune else tonie.name
+        if tune is not None:
+            return f"{tonie.name} · {tune.title}"
+        # A creative album is what plays: the figure steps back behind it
+        album = self._album
+        return album[0].name if album is not None else tonie.name
 
     @property
     def media_artist(self) -> str | None:

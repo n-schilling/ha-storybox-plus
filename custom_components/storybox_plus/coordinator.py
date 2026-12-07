@@ -28,7 +28,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from . import bedtime, fetcher, night, repeat, speech
+from . import bedtime, collection, fetcher, night, repeat, speech
+from .albums import Album, CreativeAlbums, Placed, Placement
 from .analytics import Analytics
 from .battery import BatteryStats
 from .cloud import (
@@ -77,6 +78,8 @@ from .cloud.models import (
 )
 from .cloud.rest import CHAPTER_TITLE_MAX
 from .const import (
+    ALBUM_PREFIX,
+    AUDIO_TYPES,
     CLASSIC_ONLINE_WINDOW,
     CLOUD_INFO_INTERVAL,
     DOMAIN,
@@ -270,6 +273,7 @@ class RuntimeData:
     shuffles: ShuffleOnSwap
     limits: Limits
     lists: FigureLists
+    albums: CreativeAlbums
 
 
 type StoryboxConfigEntry = ConfigEntry[RuntimeData]
@@ -300,6 +304,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         preferences: Preferences,
         shuffles: ShuffleOnSwap,
         limits: Limits,
+        albums: CreativeAlbums | None = None,
     ) -> None:
         """Initialize the coordinator."""
         super().__init__(
@@ -314,6 +319,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self.preferences = preferences
         self.shuffles = shuffles
         self.limits = limits
+        # The account's creative albums and what they put on its figures
+        self.albums = albums if albums is not None else CreativeAlbums(None)
+        # Creative figures an album is being laid on, brought up to date or taken off
+        self._album_busy: set[str] = set()
         # Per box: the check when a limit runs out, and when it was last paused for one
         self._limit_timers: dict[str, CALLBACK_TYPE] = {}
         self._limit_paused: dict[str, datetime] = {}
@@ -461,7 +470,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._drop_stale_repeats(state)
         now = dt_util.utcnow().timestamp()
         # The stars of the Tunes are kept as those of figures of the account
-        tunes = {TUNE_PREFIX + t.id for t in self.tunes or ()}
+        tunes = {TUNE_PREFIX + t.id for t in self.tunes or ()} | self.albums.keys()
         # Before the first read of the Tunes succeeded, their stars are not judged
         self.favourites.keep(
             set(state.boxes),
@@ -549,11 +558,17 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """
         if tonie_id is None:
             return None
+        if tonie_id.startswith(ALBUM_PREFIX):
+            album = self.albums.get(tonie_id.removeprefix(ALBUM_PREFIX))
+            return self.album_as_tonie(album) if album is not None else None
         if tonie_id.startswith(TUNE_PREFIX):
             tune = self.tune(tonie_id.removeprefix(TUNE_PREFIX))
         else:
             tune = self.tune_on(tonie_id)
         if tune is None:
+            # A creative album plays like a bought figure as well, while the figure holds it
+            if (album := self.album_on(tonie_id)) is not None:
+                return self.album_as_tonie(album, tonie_id)
             return self.tonie(tonie_id)
         return self.tune_as_tonie(tune)
 
@@ -578,6 +593,245 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             genre_title=tune.genre_title,
             min_age=tune.min_age,
         )
+
+    # ------------------------------------------------------- creative albums
+
+    def album_on(self, tonie_id: str) -> Album | None:
+        """Return the creative album a figure holds: exactly the chapters it put there.
+
+        A figure whose chapters were changed elsewhere holds it no more.
+        """
+        placement = self.albums.placement(tonie_id)
+        tonie = self.data.tonies.get(tonie_id) if placement is not None and self.data else None
+        if placement is None or tonie is None or tonie.kind is not TonieKind.CREATIVE:
+            return None
+        if tuple(c.id for c in tonie.chapters) != placement.chapter_ids:
+            return None
+        return self.albums.get(placement.album_id)
+
+    def album_state(self, tonie_id: str) -> tuple[Album, str] | None:
+        """Return the album put on a figure and how the figure holds it, if one was put there.
+
+        "current": as the album is now; "outdated": the album changed since,
+        the figure plays it as it was; "changed": the figure's chapters were
+        changed elsewhere, it is a creative figure again.
+        """
+        placement = self.albums.placement(tonie_id)
+        album = self.albums.get(placement.album_id) if placement is not None else None
+        if placement is None or album is None:
+            return None
+        if self.album_on(tonie_id) is None:
+            return album, "changed"
+        have = [(c.item_id, c.title) for c in placement.chapters]
+        return album, "current" if self._album_wanted(album, placement) == have else "outdated"
+
+    def _album_wanted(
+        self, album: Album, placement: Placement | None = None
+    ) -> list[tuple[str, str]]:
+        """The files of an album with the titles their chapters get, in order.
+
+        A file the library lost keeps the title it had on the figure.
+        """
+        library = self.hass.data.get(collection.DATA_COLLECTION)
+        before = {c.item_id: c.title for c in placement.chapters} if placement else {}
+        wanted = []
+        for item_id in album.items:
+            item = library.item(item_id) if library is not None else None
+            title = item.title[:CHAPTER_TITLE_MAX] if item is not None else before.get(item_id, "")
+            wanted.append((item_id, title))
+        return wanted
+
+    def album_figures(self, album_id: str) -> list[str]:
+        """The figures that hold the album now (as it is or as it was)."""
+        return [t for t in self.albums.placed_on(album_id) if self.album_on(t) is not None]
+
+    def album_as_tonie(self, album: Album, tonie_id: str | None = None) -> Tonie:
+        """Return an album as what it plays like: a bought figure of its own (see content).
+
+        On a figure, its chapters are those the figure holds, in the figure's
+        order; on its own, the files of the album now. A chapter's ID is the
+        library file it came from, so its star stays with it. Without a picture
+        of its own, the album shows that of the figure it lies on.
+        """
+        lengths: dict[str, Chapter] = {}
+        figures = [tonie_id] if tonie_id else self.album_figures(album.id)
+        for figure_id in figures:
+            placement = self.albums.placement(figure_id)
+            tonie = self.data.tonies.get(figure_id) if self.data else None
+            if placement is None or tonie is None:
+                continue
+            for placed, chapter in zip(placement.chapters, tonie.chapters, strict=False):
+                lengths.setdefault(placed.item_id, chapter)
+        placement = self.albums.placement(tonie_id) if tonie_id else None
+        if placement is not None:
+            items = [(c.item_id, c.title) for c in placement.chapters]
+        else:
+            library = self.hass.data.get(collection.DATA_COLLECTION)
+            items = [
+                (i, item.title[:CHAPTER_TITLE_MAX])
+                for i in album.items
+                if library is not None and (item := library.item(i)) is not None
+            ]
+        image = album.image_url
+        if image is None:
+            figure = next((self.data.tonies.get(f) for f in figures if self.data), None)
+            image = figure.image_url if figure is not None else None
+        return Tonie(
+            id=album.key,
+            household_id="",
+            kind=TonieKind.CONTENT,
+            name=album.name,
+            image_url=image,
+            language=album.language,
+            chapters=tuple(
+                Chapter(
+                    id=item_id,
+                    title=title,
+                    seconds=lengths[item_id].seconds if item_id in lengths else None,
+                    transcoding=lengths[item_id].transcoding if item_id in lengths else False,
+                )
+                for item_id, title in items
+            ),
+            genre_key=album.genre_key,
+            genre_title=album.genre_title,
+            min_age=album.min_age,
+        )
+
+    def album_contents(self) -> list[Tonie]:
+        """Return every creative album as what it plays like: a bought figure (see content)."""
+        return [self.album_as_tonie(a) for a in self.albums.all()]
+
+    async def async_set_album(
+        self,
+        tonie_id: str,
+        album_id: str | None,
+        progress: Callable[[dict[str, Any]], None] | None = None,
+    ) -> Tonie:
+        """Lay a creative album on a creative figure, bring it up to date, or take it off (None).
+
+        Laid on, the figure holds the album's files and nothing else: its other
+        chapters go. Laid on again (the same album), the figure gets what
+        changed: files that left the album go, new ones are uploaded, the order
+        and titles follow; chapters already there are not uploaded again. Taken
+        off, the figure is empty. A Tune on the figure refuses all of it.
+        """
+        tonie = self._creative(tonie_id)
+        album: Album | None = None
+        if album_id is not None and (album := self.albums.get(album_id)) is None:
+            raise ChapterError("unknown_album")
+        if album is None and self.albums.placement(tonie_id) is None:
+            raise ChapterError("no_album")
+        if tonie_id in self._album_busy:
+            raise ChapterError("album_busy", "A creative album is being laid on the figure")
+        await self.async_refuse_tune(tonie_id)
+        self._album_busy.add(tonie_id)
+        try:
+            return await self._async_lay_album(tonie, album, progress or (lambda _p: None))
+        finally:
+            self._album_busy.discard(tonie_id)
+            self.async_update_listeners()
+
+    async def async_forget_album(self, tonie_id: str) -> None:
+        """Forget the album a figure was given; its chapters stay as they are."""
+        if self.albums.placement(tonie_id) is not None:
+            _LOGGER.info("%s no longer counts as a creative album", self._figure_name(tonie_id))
+        await self.albums.async_place(tonie_id, None)
+        self.async_update_listeners()
+
+    async def _async_lay_album(
+        self, tonie: Tonie, album: Album | None, progress: Callable[[dict[str, Any]], None]
+    ) -> Tonie:
+        library = self.hass.data.get(collection.DATA_COLLECTION)
+        if album is not None:
+            if not album.items:
+                raise ChapterError("empty_album", "The creative album has no files")
+            if library is None or any(library.item(i) is None for i in album.items):
+                raise ChapterError(
+                    "missing_items", "Files of the creative album are no longer in the library"
+                )
+        name = self._figure_name(tonie.id)
+        if album is None:
+            _LOGGER.info("Taking the creative album off %s", name)
+        else:
+            _LOGGER.info("Laying creative album %r on %s", album.name, name)
+        placement = self.albums.placement(tonie.id)
+        came_from = {c.chapter_id: c.item_id for c in placement.chapters} if placement else {}
+        # The chapters an earlier laying put there and the album still has: they stay
+        kept: dict[str, Chapter] = {}
+        for chapter in tonie.chapters:
+            item_id = came_from.get(chapter.id)
+            if album is not None and item_id in album.items and item_id not in kept:
+                kept[item_id] = chapter
+        figure = tonie
+        if len(kept) != len(tonie.chapters):
+            progress({"stage": "clear"})
+            answer = await self.client.async_set_chapters(
+                tonie.household_id, tonie.id, list(kept.values())
+            )
+            figure = await self._async_take_creative(tonie, answer)
+        placed = {i: Placed(c.id, i, c.title) for i, c in kept.items()}
+        if album is None:
+            await self.albums.async_place(tonie.id, None)
+            return figure
+        await self.albums.async_place(tonie.id, Placement(album.id, tuple(placed.values())))
+        assert library is not None
+        missing = [i for i in album.items if i not in placed]
+        for done, item_id in enumerate(missing):
+            data, item = await library.async_read(item_id)
+            title = item.title[:CHAPTER_TITLE_MAX]
+            progress({"stage": "upload", "name": item.title, "done": done, "total": len(missing)})
+            before = {c.id for c in figure.chapters}
+            figure = await self.async_add_chapter(
+                tonie.id,
+                title,
+                data,
+                item.file,
+                AUDIO_TYPES.get(item.suffix, "application/octet-stream"),
+                for_album=True,
+            )
+            new = [c for c in figure.chapters if c.id not in before]
+            if len(new) != 1:
+                _LOGGER.warning(
+                    "Laying creative album %r on %s: the cloud showed %s new chapters for %r",
+                    album.name,
+                    name,
+                    len(new),
+                    title,
+                )
+                raise ChapterError("chapter_missing")
+            placed[item_id] = Placed(new[0].id, item_id, title)
+            # What was uploaded so far is kept: a failure later leaves it on the figure
+            await self.albums.async_place(
+                tonie.id,
+                Placement(album.id, tuple(placed[i] for i in album.items if i in placed)),
+            )
+        # Order and titles follow the album, in one request where they differ
+        wanted = self._album_wanted(album)
+        by_id = {c.id: c for c in figure.chapters}
+        if any(placed[i].chapter_id not in by_id for i, _title in wanted):
+            _LOGGER.warning(
+                "Laying creative album %r on %s: chapters went missing", album.name, name
+            )
+            raise ChapterError("chapter_missing")
+        chapters = [replace(by_id[placed[i].chapter_id], title=title) for i, title in wanted]
+        if [(c.id, c.title) for c in chapters] != [(c.id, c.title) for c in figure.chapters]:
+            progress({"stage": "arrange"})
+            answer = await self.client.async_set_chapters(tonie.household_id, tonie.id, chapters)
+            figure = await self._async_take_creative(tonie, answer)
+        await self.albums.async_place(
+            tonie.id,
+            Placement(
+                album.id, tuple(Placed(placed[i].chapter_id, i, title) for i, title in wanted)
+            ),
+        )
+        _LOGGER.info(
+            "Creative album %r lies on %s: %s chapters, %s uploaded",
+            album.name,
+            name,
+            len(wanted),
+            len(missing),
+        )
+        return figure
 
     async def async_redeem_token(self, tonie_id: str, token: str) -> Tonie:
         """Put the content of a token on a creative figure and read the figure anew."""
@@ -1261,6 +1515,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             or len(tonie.chapters) < MIN_CHAPTERS
             or tonie.id in self._shuffling
             or self.tune_on(tonie.id) is not None
+            or self.album_on(tonie.id) is not None
             or any(b.tonie_id == tonie.id for b in self.data.boxes.values())
         ):
             return
@@ -1524,14 +1779,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         figure that carries a Tune, the Tune's lists: the Tune is what plays (see played_id).
         """
         own: RuntimeData | None = getattr(self.config_entry, "runtime_data", None)
-        if tonie_id.startswith(TUNE_PREFIX):
+        if tonie_id.startswith((TUNE_PREFIX, ALBUM_PREFIX)):
             return own.lists.of(tonie_id) if own is not None and self.content(tonie_id) else None
         owner = tonie_owner(self.hass, tonie_id)
         runtime: RuntimeData | None = getattr(owner, "runtime_data", None)
         if runtime is None:
             return None
-        if own is not None and (tune := self.tune_on(tonie_id)) is not None:
-            return own.lists.of(TUNE_PREFIX + tune.id)
+        if own is not None and (played := self.played_id(tonie_id)) != tonie_id:
+            # A Tune or a creative album lies on the figure: its lists count
+            return own.lists.of(played)
         return runtime.lists.of(tonie_id)
 
     def played_id(self, tonie_id: str) -> str:
@@ -1541,7 +1797,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         wherever it lies. A creative figure counts only its own chapters.
         """
         tune = self.tune_on(tonie_id)
-        return TUNE_PREFIX + tune.id if tune is not None else tonie_id
+        if tune is not None:
+            return TUNE_PREFIX + tune.id
+        album = self.album_on(tonie_id)
+        return album.key if album is not None else tonie_id
 
     def tune_contents(self) -> list[Tonie]:
         """Return every bought Tune as what it plays like: a bought figure (see content)."""
@@ -1552,6 +1811,9 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if tonie_id.startswith(TUNE_PREFIX):
             # A Tune's mark is kept by the account (stars resolves it so, as for its chapters)
             known = self.tune(tonie_id.removeprefix(TUNE_PREFIX)) is not None
+            return self.stars(tonie_id).figure(tonie_id) if known else None
+        if tonie_id.startswith(ALBUM_PREFIX):
+            known = self.albums.get(tonie_id.removeprefix(ALBUM_PREFIX)) is not None
             return self.stars(tonie_id).figure(tonie_id) if known else None
         if tonie_owner(self.hass, tonie_id) is None:
             return None
@@ -2525,6 +2787,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         change makes the cloud convert the whole figure again.
         """
         tonie = self._creative(tonie_id)
+        self._refuse_album(tonie_id)
         by_id = {c.id: c for c in tonie.chapters}
         if len(set(chapter_ids)) != len(chapter_ids) or any(c not in by_id for c in chapter_ids):
             raise ChapterError("unknown_chapter")
@@ -2548,7 +2811,14 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         return await self._async_take_creative(tonie, answer)
 
     async def async_add_chapter(
-        self, tonie_id: str, title: str, data: bytes, filename: str, content_type: str
+        self,
+        tonie_id: str,
+        title: str,
+        data: bytes,
+        filename: str,
+        content_type: str,
+        *,
+        for_album: bool = False,
     ) -> Tonie:
         """Upload an audio file and append it as a chapter of a creative figure.
 
@@ -2561,6 +2831,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """
         tonie = self._creative(tonie_id)
         await self.async_refuse_tune(tonie_id)
+        if not for_album:
+            self._refuse_album(tonie_id)
         _LOGGER.info("Adding chapter %r to %s", title, self._figure_name(tonie_id))
         asked = dt_util.utcnow()
         file_id = await self.client.async_upload_file(data, filename, content_type)
@@ -2620,6 +2892,20 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 "tune_on", f"The Tune {on.title!r} lies on the figure; take it off first"
             )
 
+    def _refuse_album(self, tonie_id: str) -> None:
+        """Refuse a change of chapters while a creative album lies on the figure.
+
+        Its chapters belong to the album: changed, the figure would no longer
+        hold it. An album being laid on refuses as well.
+        """
+        if tonie_id in self._album_busy:
+            raise ChapterError("album_busy", "A creative album is being laid on the figure")
+        if (album := self.album_on(tonie_id)) is not None:
+            raise ChapterError(
+                "album_on",
+                f"The creative album {album.name!r} lies on the figure; take it off first",
+            )
+
     async def async_add_chapter_from_link(
         self,
         tonie_id: str,
@@ -2646,6 +2932,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         if app is None:
             raise ChapterError("fetcher_missing")
         await self.async_refuse_tune(tonie_id)
+        self._refuse_album(tonie_id)
         client = fetcher.FetcherClient(self.hass, app, self.preferences.fetch_max_bytes)
         progress({"stage": "probe"})
         _LOGGER.info("Fetching a link for %s through %s", self._figure_name(tonie_id), app.host)
@@ -2688,6 +2975,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         Refused when no voice can speak, before anything is spoken.
         """
         tonie = self._creative(tonie_id)
+        self._refuse_album(tonie_id)
         engine = speech.find_engine(self.hass, self.preferences.speech_engine)
         if engine is None:
             raise ChapterError("speech_missing")

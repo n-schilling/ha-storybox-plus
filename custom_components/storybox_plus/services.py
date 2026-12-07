@@ -373,6 +373,7 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
     owners: dict[str, StoryboxCoordinator] = {}
     tonies: list[Tonie] = []
     carriers: dict[str, tuple[str, ...]] = {}
+    albums: set[str] = set()
     on_boxes: set[str] = set()
     for coordinator in _coordinators(call.hass):
         on_boxes.update(b.tonie_id for b in coordinator.data.boxes.values() if b.tonie_id)
@@ -388,6 +389,14 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
                 owners[content.id] = coordinator
                 tonies.append(content)
                 carriers[content.id] = tune.assigned
+        # The creative albums too, each with the figures that hold it
+        for album in coordinator.albums.all():
+            content = coordinator.album_as_tonie(album)
+            if content.id not in owners:
+                owners[content.id] = coordinator
+                tonies.append(content)
+                carriers[content.id] = tuple(coordinator.album_figures(album.id))
+                albums.add(content.id)
     # The lists named, by ID or name, in any account: the figures of any of them
     names = [n for n in call.data["list"] if n.strip()]
     among: set[str] | None = None
@@ -401,7 +410,7 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
         among = favourites if among is None else among & favourites
     figure, matches = suggest(
         tonies,
-        # A Tune is free while every figure it lies on is (on no box, not blocked)
+        # A Tune or an album is free while every figure it lies on is (on no box, not blocked)
         lambda t: all(owners[t.id].figure_free(c, on_boxes) for c in carriers.get(t.id, (t.id,))),
         call.data["genre"],
         call.data.get("age"),
@@ -420,7 +429,9 @@ async def _async_suggest_figure(call: ServiceCall) -> ServiceResponse:
                 "language": figure.language,
                 "image_url": figure.image_url,
                 # A Tune, and the figures it lies on (none: to be laid on one first)
-                "tune": figure.id in carriers,
+                "tune": figure.id in carriers and figure.id not in albums,
+                # A creative album, and the figures that hold it (none: to be laid on one first)
+                "album": figure.id in albums,
                 "laid_on": [
                     t.name
                     for c in carriers.get(figure.id, ())

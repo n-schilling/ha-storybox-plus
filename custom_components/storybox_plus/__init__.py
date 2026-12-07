@@ -19,6 +19,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ssl import client_context
 
+from .albums import CreativeAlbums, async_register_image_view
 from .analytics import Analytics, AnalyticsData
 from .battery import BatteryStats
 from .cloud import Auth, CloudAuthError, CloudClient, CloudError, PushClient, PushEvent, TokenSet
@@ -110,6 +111,11 @@ def limits_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.limits")
 
 
+def albums_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store of the account's creative albums and what they put on its figures."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.albums")
+
+
 def lists_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store of the user's lists of figures."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.lists")
@@ -194,6 +200,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
     await limits.async_load()
     lists = FigureLists(lists_store(hass, entry.entry_id))
     await lists.async_load()
+    albums = CreativeAlbums(albums_store(hass, entry.entry_id))
+    await albums.async_load()
     coordinator = StoryboxCoordinator(
         hass,
         entry,
@@ -209,6 +217,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
         preferences,
         shuffles,
         limits,
+        albums=albums,
     )
     await coordinator.async_load_details()
     await coordinator.async_config_entry_first_refresh()
@@ -227,6 +236,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
         shuffles=shuffles,
         limits=limits,
         lists=lists,
+        albums=albums,
     )
 
     @callback
@@ -239,6 +249,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
 
     await async_register_frontend(hass)
     await async_register_card(hass)
+    async_register_image_view(hass)
     async_register_websocket(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -294,6 +305,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     await shuffle_store(hass, entry.entry_id).async_remove()
     await limits_store(hass, entry.entry_id).async_remove()
     await lists_store(hass, entry.entry_id).async_remove()
+    await albums_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(

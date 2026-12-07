@@ -292,6 +292,10 @@ class Collection:
             raise CollectionError("unknown_item") from err
         return data, item
 
+    def item(self, item_id: str) -> Item | None:
+        """Return the entry with the ID as last read, if any; the folder is not read again."""
+        return self._items.get(item_id)
+
     def _get(self, item_id: str) -> Item:
         if (item := self._items.get(item_id)) is None:
             raise CollectionError("unknown_item")

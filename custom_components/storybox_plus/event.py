@@ -11,6 +11,8 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .cloud import CloudNotice, Tonie, TonieKind
 from .const import (
+    ATTR_ALBUM,
+    ATTR_ALBUM_ID,
     ATTR_CHAPTERS,
     ATTR_CHAPTERS_LEFT,
     ATTR_FAILED,
@@ -74,10 +76,12 @@ class FigureEvent(BoxEntity, EventEntity):
     def _figure(self, tonie_id: str) -> dict[str, Any]:
         """The figure by ID, name and the user's lists it is in (None: not of the account).
 
-        With the Tune that lies on it, by name and key (TUNE_PREFIX and its ID).
+        With the Tune that lies on it, by name and key (TUNE_PREFIX and its ID), and
+        the creative album likewise.
         """
         tonie = self.coordinator.tonie(tonie_id)
         tune = self.coordinator.tune_on(tonie_id) if tonie else None
+        album = self.coordinator.album_on(tonie_id) if tonie and tune is None else None
         return {
             ATTR_TONIE_ID: tonie_id,
             ATTR_TONIE: tonie.name if tonie else None,
@@ -90,6 +94,9 @@ class FigureEvent(BoxEntity, EventEntity):
             ),
             ATTR_TUNE: tune.title if tune else None,
             ATTR_TUNE_ID: TUNE_PREFIX + tune.id if tune else None,
+            # The creative album that lies on it, by name and key (ALBUM_PREFIX and its ID)
+            ATTR_ALBUM: album.name if album else None,
+            ATTR_ALBUM_ID: album.key if album else None,
         }
 
     @callback

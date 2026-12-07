@@ -14,6 +14,7 @@ What it is for, for example:
 - a figure suggested at random by genre, age and language, on the page, the dashboard card and for automations; the figure list filters by them too;
 - lists of your own for the figures and Tunes, such as Christmas, summer or borrowed, ticked right from the player, exported as CSV, and usable by the dice and automations;
 - bought Tunes among the figures, with their chapters, stars, lists and listening time; laid on or taken off a figure on the page, and a creative figure with a Tune on it plays and counts as the Tune;
+- creative albums: files of the library grouped, with a picture, genre, age and language if wanted, laid on a creative figure as a whole, which then plays and counts as the album, and brought up to date there when the album changed;
 - figures blocked, and listening limits per figure and per Toniebox 2 (per day or per 7 days): the box is paused once one is used up;
 - chapters of a creative figure uploaded, rearranged and removed from Home Assistant, also from a video link;
 - a library of your own audio files in Home Assistant that go onto any creative figure as chapters, filled from the page, a dashboard card for every user, or other devices of the home network;

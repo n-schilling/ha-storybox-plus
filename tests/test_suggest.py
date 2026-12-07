@@ -153,6 +153,7 @@ async def test_action_for_every_user(
         "language": "Deutsch",
         "image_url": f"https://img.example.com/{TONIE_ID}.png",
         "tune": False,
+        "album": False,
         "laid_on": [],
     }
     assert result["matches"] == 1

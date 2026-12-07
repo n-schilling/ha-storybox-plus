@@ -385,6 +385,11 @@ if (!customElements.get(CARD)) {
           image_url: a.entity_picture ? hass.hassUrl(a.entity_picture) : null,
           // The Tune on the figure: the player shows half of each picture
           tune_image_url: typeof a.tune_image === "string" ? a.tune_image : null,
+          // The creative album on the figure: the player names only the album; its own picture,
+          // an address of Home Assistant, takes half; a newer version of it is said
+          album_title: typeof a.album === "string" ? a.album : null,
+          album_image_url: typeof a.album_image === "string" ? hass.hassUrl(a.album_image) : null,
+          album_outdated: a.album_outdated === true,
           chapter: track === null ? null : track - 1,
           chapter_title: a.media_title && a.media_title !== figure ? a.media_title : null,
           chapters: number(a.chapters),
