@@ -383,6 +383,7 @@ export default {
   "pgCollection": "Biblioteka",
   "collTitle": "Tytuł",
   "collRename": "Zmień nazwę",
+  "collDownload": "Pobierz",
   "collKeep": "Zachowaj",
   "collDelAsk": "Usunąć „{t}” z biblioteki? Rozdziały już z niego utworzone zostają na swoich figurkach.",
   "collEmpty": "W bibliotece nic jeszcze nie ma.",

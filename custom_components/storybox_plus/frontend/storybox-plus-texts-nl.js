@@ -383,6 +383,7 @@ export default {
   "pgCollection": "Bibliotheek",
   "collTitle": "Titel",
   "collRename": "Hernoemen",
+  "collDownload": "Downloaden",
   "collKeep": "Behouden",
   "collDelAsk": "„{t}” uit de bibliotheek verwijderen? Hoofdstukken die er al van gemaakt zijn, blijven op hun figuren.",
   "collEmpty": "Nog niets in de bibliotheek.",

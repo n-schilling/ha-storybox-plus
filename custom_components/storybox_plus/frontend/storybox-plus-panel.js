@@ -1230,6 +1230,9 @@ if (!customElements.get("storybox-plus-panel")) {
         case "colladd":
           this._addFromCollection(arg);
           return;
+        case "colldl":
+          this._downloadItem(arg);
+          return;
         case "dismiss":
           if (arg === "done") this._done = null;
           else delete this._uploads[arg];
@@ -3852,7 +3855,8 @@ if (!customElements.get("storybox-plus-panel")) {
         const hint = this._inAlbumsHint(i.id);
         const sub = `${this._fmt(i.size / 1048576, 1)} MB · ${new Date(i.added).toLocaleDateString(this._lang)}${came}${hint ? ` · ${hint}` : ""}`;
         return `<div class="item${hint ? " in-album" : ""}"><div class="text"><span class="headline">${esc(i.title)}</span><span class="supporting">${esc(sub)}</span></div>` +
-          `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.id)}"${busy ? " disabled" : ""}`)}` +
+          `<span class="ch-tools">${iconButton("download", `${t.collDownload}: ${i.title}`, `data-act="colldl:${esc(i.id)}"`)}` +
+          `${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.id)}"${busy ? " disabled" : ""}`)}` +
           `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.id)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
       return this._uploadInfo() + this._albumsSection() + this._section(t.pgCollection, body + rows, { cls: "list", help: t.collHelp,
@@ -3894,6 +3898,28 @@ if (!customElements.get("storybox-plus-panel")) {
         this._note = this._error(err);
       }
       this._render();
+    }
+
+    // A file of the library saved on this device, named after its title with its own ending;
+    // Home Assistant hands out a signed address for it, the browser stores it as it comes
+    async _downloadItem(id) {
+      const item = this._collItem(id);
+      if (!this._hass || !item) return;
+      try {
+        const { url } = await this._hass.callWS({ type: "media_source/resolve_media", media_content_id: item.media_id });
+        const ending = /\.[^./]+$/.exec(item.media_id)?.[0] || "";
+        const name = item.title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim() || "audio";
+        const link = document.createElement("a");
+        link.href = this._hass.hassUrl(url);
+        link.download = `${name}${ending}`;
+        link.rel = "noopener";
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } catch (err) {
+        this._note = this._error(err);
+        this._render();
+      }
     }
 
     // The creative albums a file of the library is in, as quoted names

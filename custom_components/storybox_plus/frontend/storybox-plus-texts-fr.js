@@ -383,6 +383,7 @@ export default {
   "pgCollection": "Bibliothèque",
   "collTitle": "Titre",
   "collRename": "Renommer",
+  "collDownload": "Télécharger",
   "collKeep": "Garder",
   "collDelAsk": "Supprimer « {t} » de la bibliothèque ? Les chapitres déjà créés à partir de ce fichier restent sur leurs figurines.",
   "collEmpty": "Rien dans la bibliothèque pour l'instant.",

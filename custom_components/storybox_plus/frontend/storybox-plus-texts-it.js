@@ -383,6 +383,7 @@ export default {
   "pgCollection": "Libreria",
   "collTitle": "Titolo",
   "collRename": "Rinomina",
+  "collDownload": "Scarica",
   "collKeep": "Tieni",
   "collDelAsk": "Eliminare «{t}» dalla libreria? I capitoli già creati da questo file restano sulle loro figure.",
   "collEmpty": "Ancora niente nella libreria.",

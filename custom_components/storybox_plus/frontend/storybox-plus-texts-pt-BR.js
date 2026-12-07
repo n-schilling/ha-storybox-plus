@@ -383,6 +383,7 @@ export default {
   "pgCollection": "Biblioteca",
   "collTitle": "Título",
   "collRename": "Renomear",
+  "collDownload": "Baixar",
   "collKeep": "Manter",
   "collDelAsk": "Excluir “{t}” da biblioteca? Os capítulos já criados a partir dele continuam nas suas figuras.",
   "collEmpty": "Ainda não há nada na biblioteca.",

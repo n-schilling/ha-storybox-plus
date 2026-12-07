@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-07
+
+### Added
+
+- Every file of the library can be downloaded from its row in the list, named after its title with its own ending.
+
 ## [2.13.2] - 2026-12-07
 
 ### Fixed
