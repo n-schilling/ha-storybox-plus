@@ -2,6 +2,6 @@
 # the release the integration is tested against, and Playwright
 homeassistant==2026.12.0
 home-assistant-frontend==20261125.4
-playwright==1.65.2
+playwright==1.65.3
 # The requirement of the integration (manifest.json), so Home Assistant need not install it
 aiomqtt==2.5.1
