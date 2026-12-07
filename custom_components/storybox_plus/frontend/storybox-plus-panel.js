@@ -2719,7 +2719,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const add = !library.length ? `<div class="muted">${esc(t.collEmptyAdd)}</div>`
         : !free.length ? `<div class="muted">${esc(t.albumAllIn)}</div>`
           : this._formSlot(`albumadd:${a.id}`, [{ name: "files", label: t.collPick, required: true,
-            selector: { select: { multiple: true, mode: "list", options: free.map((i) => ({ value: i.id, label: i.title })) } } }],
+            selector: { select: { multiple: true, mode: "list", options: this._libraryOptions(free) } } }],
           { files: picked }, (v) => { this._albumAdd[a.id] = v.files || []; });
       const changed = this._albumChanged(a);
       const save = this._btn(`album:cancel:${a.id}`, t.cancel, "close", { disabled: busy || !changed }) +
@@ -3842,15 +3842,16 @@ if (!customElements.get("storybox-plus-panel")) {
       }
       const rows = items.map((i) => {
         if (c.del === i.id) {
-          const inAlbums = this._albums().filter((a) => a.items.includes(i.id)).map((a) => `„${a.name}“`);
+          const inAlbums = this._albumNamesOf(i.id);
           const ask = fill(t.collDelAsk, { t: i.title }) + (inAlbums.length ? ` ${fill(t.collInAlbums, { t: inAlbums.join(", ") })}` : "");
           return `<div class="clear-ask"><ha-alert alert-type="warning">${esc(ask)}</ha-alert>` +
             `<div class="bar-row">${this._btn("collno", t.collKeep, "check", { look: "filled", disabled: busy })}${this._btn("colldelyes", t.remove, "remove", { look: "danger", disabled: busy })}</div></div>`;
         }
         // The name it came with tells two entries of the same title apart
         const came = i.original && i.original.replace(/\.[^.]+$/, "") !== i.title ? ` · ${i.original}` : "";
-        const sub = `${this._fmt(i.size / 1048576, 1)} MB · ${new Date(i.added).toLocaleDateString(this._lang)}${came}`;
-        return `<div class="item"><div class="text"><span class="headline">${esc(i.title)}</span><span class="supporting">${esc(sub)}</span></div>` +
+        const hint = this._inAlbumsHint(i.id);
+        const sub = `${this._fmt(i.size / 1048576, 1)} MB · ${new Date(i.added).toLocaleDateString(this._lang)}${came}${hint ? ` · ${hint}` : ""}`;
+        return `<div class="item${hint ? " in-album" : ""}"><div class="text"><span class="headline">${esc(i.title)}</span><span class="supporting">${esc(sub)}</span></div>` +
           `<span class="ch-tools">${iconButton("pencil", `${t.collRename}: ${i.title}`, `data-act="collren:${esc(i.id)}"${busy ? " disabled" : ""}`)}` +
           `${iconButton("remove", `${t.remove}: ${i.title}`, `class="danger" data-act="colldel:${esc(i.id)}"${busy ? " disabled" : ""}`)}</span></div>`;
       }).join("") || `<div class="item muted">${esc(t.collEmpty)}</div>`;
@@ -3895,6 +3896,26 @@ if (!customElements.get("storybox-plus-panel")) {
       this._render();
     }
 
+    // The creative albums a file of the library is in, as quoted names
+    _albumNamesOf(itemId) {
+      return this._albums().filter((a) => a.items.includes(itemId)).map((a) => `„${a.name}“`);
+    }
+
+    // A short note that a file is in creative albums already, or ""
+    _inAlbumsHint(itemId) {
+      const names = this._albumNamesOf(itemId);
+      return names.length ? fill(names.length === 1 ? this._t.collInAlbum1 : this._t.collInAlbumN, { t: names.join(", ") }) : "";
+    }
+
+    // Files of the library to pick: those in no creative album first, the others with a note where they are
+    _libraryOptions(items) {
+      const options = items.map((i) => {
+        const hint = this._inAlbumsHint(i.id);
+        return { value: i.id, label: hint ? `${i.title} · ${hint}` : i.title, used: !!hint };
+      });
+      return [...options.filter((o) => !o.used), ...options.filter((o) => o.used)].map(({ value, label }) => ({ value, label }));
+    }
+
     // The library as one more way to add chapters to a creative figure
     _collectionAdd(f, busy) {
       const t = this._t;
@@ -3902,7 +3923,7 @@ if (!customElements.get("storybox-plus-panel")) {
       if (!items.length) return this._section(t.fromCollection, `<div class="muted">${esc(t.collEmptyAdd)}</div>`, { help: t.collAddHint });
       const picked = this._collPicked(f.id);
       const form = this._formSlot(`coll:${f.id}`, [{ name: "files", label: t.collPick, required: true,
-        selector: { select: { multiple: true, mode: "list", options: items.map((i) => ({ value: i.id, label: i.title })) } } }],
+        selector: { select: { multiple: true, mode: "list", options: this._libraryOptions(items) } } }],
       { files: picked }, (v) => { this._collPick[f.id] = v.files || []; });
       return this._section(t.fromCollection, form, { help: t.collAddHint,
         actions: this._btn(`colladd:${f.id}`, t.add, "check", { look: "filled", disabled: busy }) });

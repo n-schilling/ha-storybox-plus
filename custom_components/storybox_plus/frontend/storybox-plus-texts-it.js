@@ -841,6 +841,8 @@ export default {
   "albumSettingsOn": "Finché l'album creativo «{t}» è su questa figura, valgono le impostazioni dell'album, non queste.",
   "listsOpenAlbum": "Elenchi di questo album creativo",
   "collInAlbums": "È negli album creativi {t}; lì mancherà.",
+  "collInAlbum1": "nell'album creativo {t}",
+  "collInAlbumN": "negli album creativi {t}",
   "sggAlbumNotLaid": "Non è ancora su una figura: mettilo prima su un Creative-Tonie.",
   "e_unknown_album": "Questo album creativo non esiste.",
   "e_album_on": "Su questa figura c'è un album creativo. Toglilo prima di cambiare i capitoli.",

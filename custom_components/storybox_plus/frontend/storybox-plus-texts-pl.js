@@ -841,6 +841,8 @@ export default {
   "albumSettingsOn": "Dopóki album kreatywny „{t}” leży na tej figurce, obowiązują ustawienia albumu, nie te.",
   "listsOpenAlbum": "Listy tego albumu kreatywnego",
   "collInAlbums": "Jest w albumach kreatywnych {t}; tam go zabraknie.",
+  "collInAlbum1": "w albumie kreatywnym {t}",
+  "collInAlbumN": "w albumach kreatywnych {t}",
   "sggAlbumNotLaid": "Nie leży jeszcze na figurce: najpierw nałóż na Creative-Tonie.",
   "e_unknown_album": "Taki album kreatywny nie istnieje.",
   "e_album_on": "Na tej figurce leży album kreatywny. Najpierw go zdejmij, potem zmieniaj rozdziały.",

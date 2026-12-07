@@ -449,6 +449,8 @@ export const TEXTS = {
     albumSettingsOn: "While the creative album “{t}” lies on this figure, the album's settings count, not these.",
     listsOpenAlbum: "Lists of this creative album",
     collInAlbums: "It is in the creative albums {t}; they lose it.",
+    collInAlbum1: "in the creative album {t}",
+    collInAlbumN: "in the creative albums {t}",
     sggAlbumNotLaid: "Not laid on a figure yet: lay it on a Creative-Tonie first.",
     e_unknown_album: "The account has no such creative album.",
     e_album_on: "A creative album lies on this figure. Take it off first, then change its chapters.",
@@ -830,6 +832,8 @@ export const TEXTS = {
     albumSettingsOn: "Solange das Kreativalbum „{t}“ auf dieser Figur liegt, gelten die Einstellungen des Albums, nicht diese.",
     listsOpenAlbum: "Listen dieses Kreativalbums",
     collInAlbums: "Sie steckt in den Kreativalben {t}; dort fehlt sie dann.",
+    collInAlbum1: "im Kreativalbum {t}",
+    collInAlbumN: "in den Kreativalben {t}",
     sggAlbumNotLaid: "Liegt noch auf keiner Figur: erst auf einen Kreativ-Tonie legen.",
     e_unknown_album: "Dieses Kreativalbum gibt es nicht.",
     e_album_on: "Auf dieser Figur liegt ein Kreativalbum. Erst abnehmen, dann Kapitel ändern.",
@@ -1045,6 +1049,7 @@ ha-icon-button.fav-all.on { color: var(--primary-color); }
 .pic.small ha-svg-icon { --mdc-icon-size: 20px; }
 .text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .headline { line-height: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item.in-album .headline { color: var(--secondary-text-color); }
 .fig-open { cursor: pointer; border-radius: 8px; }
 .fig-open:focus-visible { outline: 2px solid var(--primary-color); outline-offset: 2px; }
 .headline.fig-open:hover { text-decoration: underline; }

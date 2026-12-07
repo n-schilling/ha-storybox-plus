@@ -841,6 +841,8 @@ export default {
   "albumSettingsOn": "Zolang het creatieve album „{t}” op deze figuur ligt, gelden de instellingen van het album, niet deze.",
   "listsOpenAlbum": "Lijsten van dit creatieve album",
   "collInAlbums": "Het staat in de creatieve albums {t}; daar ontbreekt het dan.",
+  "collInAlbum1": "in het creatieve album {t}",
+  "collInAlbumN": "in de creatieve albums {t}",
   "sggAlbumNotLaid": "Ligt nog op geen figuur: zet het eerst op een Creative-Tonie.",
   "e_unknown_album": "Dit creatieve album bestaat niet.",
   "e_album_on": "Op deze figuur ligt een creatief album. Haal het er eerst af en wijzig dan de hoofdstukken.",

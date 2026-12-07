@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.13.1] - 2026-12-07
+
+### Changed
+
+- The library shows a file that is in a creative album dimmed, with the album's name. Where files are picked from the library (an album's **Edit**, a creative figure's **From the library**), those in no album come first and the others name their album.
+
 ## [2.13.0] - 2026-12-07
 
 ### Added

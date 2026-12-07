@@ -841,6 +841,8 @@ export default {
   "albumSettingsOn": "Tant que l'album créatif « {t} » est sur cette figurine, ce sont les réglages de l'album qui comptent, pas ceux-ci.",
   "listsOpenAlbum": "Listes de cet album créatif",
   "collInAlbums": "Il est dans les albums créatifs {t} ; il y manquera.",
+  "collInAlbum1": "dans l'album créatif {t}",
+  "collInAlbumN": "dans les albums créatifs {t}",
   "sggAlbumNotLaid": "Pas encore sur une figurine : posez-le d'abord sur un Creative-Tonie.",
   "e_unknown_album": "Cet album créatif n'existe pas.",
   "e_album_on": "Un album créatif est sur cette figurine. Retirez-le d'abord, puis changez ses chapitres.",

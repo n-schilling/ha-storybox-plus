@@ -2151,6 +2151,11 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             await page.mouse.move(0, 0)
             await page.wait_for_timeout(400)
             await page.screenshot(path=str(shots / "ui-album-edit.png"), full_page=True)
+        # The library shows both files dimmed, with the album they are in
+        await _goto(page, instance, "figures/collection", ".item")
+        used = page.locator(f"{PANEL} .item.in-album")
+        await used.filter(has_text="in the creative album „Weather songs“").nth(1).wait_for()
+        expect(await used.count() == 2, "files in the album not dimmed")
         # Laid on a creative figure with chapters of its own: asked first, then replaced
         await _goto(page, instance, f"figures/list?key={album['key']}&view=place", "ha-card")
         own = (await _library(api, instance))["fig-empty"]["chapters"]
