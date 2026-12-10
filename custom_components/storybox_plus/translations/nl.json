@@ -182,7 +182,8 @@
           "event_type": {
             "state": {
               "converted": "Geconverteerd",
-              "nearly_full": "Bijna vol"
+              "nearly_full": "Bijna vol",
+              "conversion_stuck": "Conversie hangt"
             }
           },
           "tonie_id": {
@@ -202,6 +203,9 @@
           },
           "failed": {
             "name": "Mislukt"
+          },
+          "upload_again": {
+            "name": "Kan opnieuw worden geüpload"
           }
         }
       }

@@ -19,7 +19,7 @@ from homeassistant.util import dt as dt_util
 from custom_components.storybox_plus import collection
 from custom_components.storybox_plus.cloud import Chapter, Tonie, TonieKind
 from custom_components.storybox_plus.const import DOMAIN
-from custom_components.storybox_plus.conversions import STUCK_AFTER, Conversions
+from custom_components.storybox_plus.conversions import KEPT_FOLDER, STUCK_AFTER, Conversions
 
 from .conftest import CREATIVE_ID, FakeCloud, PushChannels
 from .test_albums import _ask, _figure, _lay, _library_items
@@ -155,7 +155,18 @@ async def test_library_chapter_uploaded_again(
     assert coordinator.conversions.origin(stuck_id) is None
 
 
-async def test_without_the_file_only_a_hint(
+CREATIVE_EVENT = "event.familie_muster_creative_figure"
+
+
+def _event(hass: HomeAssistant) -> tuple[str | None, dict[str, Any]]:
+    state = hass.states.get(CREATIVE_EVENT)
+    assert state is not None
+    return state.attributes.get("event_type"), {
+        k: state.attributes.get(k) for k in ("tonie_id", "chapters", "upload_again")
+    }
+
+
+async def test_direct_upload_kept_until_converted(
     hass: HomeAssistant,
     cloud: FakeCloud,
     push: PushChannels,
@@ -165,19 +176,76 @@ async def test_without_the_file_only_a_hint(
     media: Path,
     freezer: FrozenDateTimeFactory,
 ) -> None:
-    """A file uploaded straight onto the figure is not kept: stuck, but nothing to upload."""
+    """A file from the page is kept while it converts: stuck, it is told once and goes up again."""
     client = await hass_ws_client(hass)
     file_id = await _upload(hass_client, "Direkt.mp3", b"ID3 direct")
     await _ask(
         client, {"type": f"{DOMAIN}/chapters/add", "tonie_id": CREATIVE_ID, "file_id": file_id}
     )
     coordinator = setup_entry.runtime_data.coordinator
+    conversions = coordinator.conversions
+    stuck_id = _figure(cloud)["chapters"][1]["id"]
+    assert conversions.kept(stuck_id)
+    folder = media / "Storybox Plus" / KEPT_FOLDER
+    assert [p.read_bytes() for p in folder.iterdir()] == [b"ID3 direct"]
+
     freezer.tick(LATER)
     await coordinator.async_refresh()
-    stuck_id = _figure(cloud)["chapters"][1]["id"]
-    assert coordinator.stuck_chapters(coordinator.data.tonies[CREATIVE_ID]) == {stuck_id: False}
+    await hass.async_block_till_done()
+    assert coordinator.stuck_chapters(coordinator.data.tonies[CREATIVE_ID]) == {stuck_id: True}
+    assert _event(hass) == (
+        "conversion_stuck",
+        {"tonie_id": CREATIVE_ID, "chapters": ["Direkt"], "upload_again": True},
+    )
+    # Told once: the next poll says nothing again
+    told = hass.states.get(CREATIVE_EVENT)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(CREATIVE_EVENT) == told
+
+    answer = await _ask(
+        client, {"type": f"{DOMAIN}/chapters/upload_again", "tonie_id": CREATIVE_ID}
+    )
+    assert answer["success"], answer
+    chapters = _figure(cloud)["chapters"]
+    assert [c["title"] for c in chapters] == ["Song", "Direkt"]
+    new_id = chapters[1]["id"]
+    assert new_id != stuck_id
+    # The copy now belongs to the new chapter, until the cloud has converted it
+    assert conversions.kept(new_id)
+    assert not conversions.kept(stuck_id)
+    assert len(list(folder.iterdir())) == 1
+    _done(cloud, 1)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert not conversions.kept(new_id)
+    assert list(folder.iterdir()) == []
+
+
+async def test_without_the_file_only_a_hint(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    setup_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    media: Path,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """A chapter whose file is nowhere (from the app, or before) is told, but nothing goes up."""
+    client = await hass_ws_client(hass)
+    coordinator = setup_entry.runtime_data.coordinator
+    _figure(cloud)["chapters"][0].update(transcoding=True, seconds=0)
+    await coordinator.async_refresh()
+    freezer.tick(LATER)
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert coordinator.stuck_chapters(coordinator.data.tonies[CREATIVE_ID]) == {"ch1": False}
+    assert _event(hass) == (
+        "conversion_stuck",
+        {"tonie_id": CREATIVE_ID, "chapters": ["Song"], "upload_again": False},
+    )
     library = await _ask(client, {"type": f"{DOMAIN}/library"})
-    assert _figure_dict(library, CREATIVE_ID)["chapters"][1]["stuck"] is False
+    assert _figure_dict(library, CREATIVE_ID)["chapters"][0]["stuck"] is False
     refused = await _ask(
         client, {"type": f"{DOMAIN}/chapters/upload_again", "tonie_id": CREATIVE_ID}
     )
@@ -244,35 +312,66 @@ def _fields(tonie: Tonie) -> dict[str, Any]:
     return {name: getattr(tonie, name) for name in Tonie.__slots__}
 
 
-async def test_store(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
-    """When chapters began converting survives a restart; what does not fit is left out."""
+async def test_store(hass: HomeAssistant, hass_storage: dict[str, Any], tmp_path: Path) -> None:
+    """What the store keeps survives a restart; what does not fit is left out."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    folder = tmp_path / "Storybox Plus" / KEPT_FOLDER
+    folder.mkdir(parents=True)
+    (folder / "k.mp3").write_bytes(b"kept")
+    (folder / "orphan.mp3").write_bytes(b"left over")
     hass_storage["conv"] = {
         "version": 1,
         "key": "conv",
         "data": {
             "since": {"a": "2026-12-07T18:16:00+00:00", "b": "not a time", "c": 5},
+            "told": ["a", "gone"],
             "origins": {"a": "item-a", "x": 7},
+            "kept": {
+                "k": {"file": "k.mp3", "original": "K.mp3", "content_type": "audio/mpeg"},
+                "bad": {"file": 1},
+            },
         },
     }
-    conversions = Conversions(Store(hass, 1, "conv"))
+    conversions = Conversions(Store(hass, 1, "conv"), hass)
     await conversions.async_load()
     assert conversions.since("a") == dt_util.parse_datetime("2026-12-07T18:16:00+00:00")
     assert conversions.since("b") is None
     assert conversions.origin("a") == "item-a"
     assert conversions.origin("x") is None
+    assert conversions.kept("k")
+    assert not conversions.kept("bad")
+    # A file nothing names is deleted at the start
+    assert sorted(p.name for p in folder.iterdir()) == ["k.mp3"]
+    # Told before the restart: not again
+    assert conversions.untold(["a"]) == []
 
     def figure(*chapters: Chapter, kind: TonieKind = TonieKind.CREATIVE) -> Tonie:
         return Tonie(id="t", household_id="h", kind=kind, name="T", chapters=chapters)
 
     later = dt_util.parse_datetime("2026-12-07T19:00:00+00:00")
     assert later is not None
-    conversions.note([figure(Chapter(id="a", title="A", transcoding=True))], later)
+    conversions.note(
+        [
+            figure(
+                Chapter(id="a", title="A", transcoding=True),
+                Chapter(id="k", title="K", transcoding=True),
+            )
+        ],
+        later,
+    )
     assert conversions.stuck("a", later)
     assert not conversions.stuck("nope", later)
-    # Done converting: forgotten; its file stays while the chapter is there
-    conversions.note([figure(Chapter(id="a", title="A"))], later)
+    found = await conversions.async_read_kept("k")
+    assert found is not None
+    assert (found[0], found[1].original) == (b"kept", "K.mp3")
+    # Done converting: forgotten, the kept file deleted; the library file stays with the chapter
+    conversions.note([figure(Chapter(id="a", title="A"), Chapter(id="k", title="K"))], later)
+    await hass.async_block_till_done()
     assert conversions.since("a") is None
+    assert not conversions.kept("k")
+    assert list(folder.iterdir()) == []
     assert conversions.origin("a") == "item-a"
+    assert await conversions.async_read_kept("k") is None
     # Bought figures do not count; a chapter no creative figure has loses its file
     conversions.note([figure(Chapter(id="a", title="A"), kind=TonieKind.CONTENT)], later)
     assert conversions.origin("a") is None
@@ -282,14 +381,33 @@ async def test_store(hass: HomeAssistant, hass_storage: dict[str, Any]) -> None:
     conversions.set_origin("gone", None)
     conversions.set_origin("n", None)
     assert conversions.origin("n") is None
-    conversions.forget("never")
     await conversions.async_save()
-    assert hass_storage["conv"]["data"] == {"since": {}, "origins": {}}
+    assert hass_storage["conv"]["data"] == {"since": {}, "told": [], "origins": {}, "kept": {}}
 
-    # Without a store, kept in memory only
+
+async def test_keeping_can_fail(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A copy that cannot be written or read is only a copy lost; without Home Assistant none."""
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    conversions = Conversions(None, hass)
+    with patch("custom_components.storybox_plus.conversions._write", side_effect=OSError("full")):
+        await conversions.async_keep("c", b"data", "C.mp3", "audio/mpeg")
+    assert not conversions.kept("c")
+    await conversions.async_keep("c", b"data", "C.mp3", "audio/mpeg")
+    assert conversions.kept("c")
+    for path in (tmp_path / "Storybox Plus" / KEPT_FOLDER).iterdir():
+        path.unlink()
+    assert await conversions.async_read_kept("c") is None
+    with patch.object(Path, "unlink", side_effect=OSError("busy")):
+        conversions.note([])
+        await hass.async_block_till_done()
+
     memory = Conversions(None)
     await memory.async_load()
+    await memory.async_keep("m", b"data", "M.mp3", "audio/mpeg")
+    assert not memory.kept("m")
+    assert await memory.async_read_kept("m") is None
+    memory.note([])
     memory.set_origin("m", "item")
-    memory.forget("m")
+    memory.replaced("m", "n")
+    assert memory.origin("n") == "item"
     await memory.async_save()
-    assert memory.origin("m") is None

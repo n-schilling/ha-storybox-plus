@@ -140,7 +140,7 @@ async def test_events(
     assert notification.attributes["event_types"] == ["notification"]
     creative = hass.states.get(CREATIVE)
     assert creative is not None
-    assert creative.attributes["event_types"] == ["converted", "nearly_full"]
+    assert creative.attributes["event_types"] == ["converted", "nearly_full", "conversion_stuck"]
 
     push.last.playback(tonie_id=TONIE_ID)
     push.last.removed()
@@ -287,7 +287,7 @@ async def test_stores(
     assert stores == {
         "analytics": (1, {"active", "chapters", "days", "hours", "placements", "seen"}),
         "battery": (1, {"cycles", "open"}),
-        "conversions": (1, {"origins", "since"}),
+        "conversions": (1, {"kept", "origins", "since", "told"}),
         "favourites": (1, {"figures", "firsts", "gone", "runs", "tonies"}),
         "notices": (1, {"seen"}),
         "settings": (

@@ -2858,8 +2858,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
     ) -> Tonie:
         """Upload an audio file and append it as a chapter of a creative figure.
 
-        item_id names the library file it came from, kept so the chapter can be
-        uploaded again should the cloud not convert it.
+        item_id names the library file it came from, so the chapter can be
+        uploaded again should the cloud not convert it; any other upload is kept
+        until its chapter is converted. for_album uploads from the library
+        without a note: the album's placement names the file.
 
         A figure a Tune lies on takes no chapters: the cloud would answer, but
         the chapter would not play and could be lost. The Tunes are read anew
@@ -2918,12 +2920,15 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             self._figure_name(tonie_id),
             len(figure.chapters),
         )
-        if item_id is not None:
-            new = [c for c in figure.chapters if c.file == file_id] or [
-                c for c in figure.chapters if c.id not in {c.id for c in tonie.chapters}
-            ]
-            if len(new) == 1:
-                self.conversions.set_origin(new[0].id, item_id)
+        # Where the file can be had again should the cloud not convert it: the library,
+        # else a copy kept until it is converted (an album's files are in the library)
+        new = [c for c in figure.chapters if c.file == file_id] or [
+            c for c in figure.chapters if c.id not in {c.id for c in tonie.chapters}
+        ]
+        if len(new) == 1 and item_id is not None:
+            self.conversions.set_origin(new[0].id, item_id)
+        elif len(new) == 1 and not for_album and new[0].transcoding:
+            await self.conversions.async_keep(new[0].id, data, filename, content_type)
         return figure
 
     async def async_refuse_tune(self, tonie_id: str) -> None:
@@ -2953,7 +2958,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
 
     # ------------------------------------------- conversions that never end
 
-    def _source_of(self, tonie_id: str, chapter_id: str) -> str | None:
+    def _library_source(self, tonie_id: str, chapter_id: str) -> str | None:
         """The library file a chapter can be uploaded from again, if the library has it."""
         placement = self.albums.placement(tonie_id)
         placed = (
@@ -2967,16 +2972,36 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             return None
         return item_id
 
+    def _can_upload_again(self, tonie_id: str, chapter_id: str) -> bool:
+        """Whether the file of a chapter is at hand: in the library, or kept since the upload."""
+        return self._library_source(tonie_id, chapter_id) is not None or self.conversions.kept(
+            chapter_id
+        )
+
+    async def _async_source(self, tonie_id: str, chapter_id: str) -> tuple[bytes, str, str] | None:
+        """The file of a chapter to upload again: its bytes, name and type; None if gone."""
+        library = self.hass.data.get(collection.DATA_COLLECTION)
+        if library is not None and (item_id := self._library_source(tonie_id, chapter_id)):
+            try:
+                data, item = await library.async_read(item_id)
+            except collection.CollectionError:
+                return None
+            return data, item.original, collection.content_type(item.file)
+        if (found := await self.conversions.async_read_kept(chapter_id)) is not None:
+            data, kept = found
+            return data, kept.original, kept.content_type
+        return None
+
     def stuck_chapters(self, tonie: Tonie) -> dict[str, bool]:
         """The chapters of a creative figure the cloud does not finish converting.
 
-        Each with whether it can be uploaded again from the library.
+        Each with whether its file is at hand to upload it again.
         """
         if tonie.kind is not TonieKind.CREATIVE:
             return {}
         now = dt_util.utcnow()
         return {
-            c.id: self._source_of(tonie.id, c.id) is not None
+            c.id: self._can_upload_again(tonie.id, c.id)
             for c in tonie.chapters
             if c.transcoding and self.conversions.stuck(c.id, now)
         }
@@ -3000,22 +3025,16 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
     async def async_upload_again(self, tonie_id: str) -> Tonie:
         """Upload the stuck chapters of a creative figure again, each in its place.
 
-        Only chapters whose file the library keeps; each new chapter takes the
-        place and title of the one it replaces, all in one request at the end.
-        A creative album on the figure keeps lying there.
+        Only chapters whose file is at hand; each new chapter takes the place
+        and title of the one it replaces, all in one request at the end. A
+        creative album on the figure keeps lying there.
         """
         tonie = self._creative(tonie_id)
         if tonie_id in self._album_busy:
             raise ChapterError("album_busy")
-        redo = {
-            chapter_id: item_id
-            for chapter_id, can in self.stuck_chapters(tonie).items()
-            if can and (item_id := self._source_of(tonie_id, chapter_id)) is not None
-        }
+        redo = [chapter_id for chapter_id, can in self.stuck_chapters(tonie).items() if can]
         if not redo:
             raise ChapterError("nothing_stuck")
-        library = self.hass.data.get(collection.DATA_COLLECTION)
-        assert library is not None
         name = self._figure_name(tonie_id)
         _LOGGER.info("Uploading %s stuck chapters of %s again", len(redo), name)
         self._album_busy.add(tonie_id)
@@ -3023,19 +3042,13 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             titles = {c.id: c.title for c in tonie.chapters}
             figure = tonie
             swap: dict[str, str] = {}
-            for old_id, item_id in redo.items():
-                try:
-                    data, item = await library.async_read(item_id)
-                except collection.CollectionError as err:
-                    raise ChapterError("missing_items") from err
+            for old_id in redo:
+                if (source := await self._async_source(tonie_id, old_id)) is None:
+                    raise ChapterError("missing_items")
+                data, filename, content_type = source
                 before = {c.id for c in figure.chapters}
                 figure = await self.async_add_chapter(
-                    tonie_id,
-                    titles[old_id],
-                    data,
-                    item.original,
-                    collection.content_type(item.file),
-                    for_album=True,
+                    tonie_id, titles[old_id], data, filename, content_type, for_album=True
                 )
                 new = [c for c in figure.chapters if c.id not in before]
                 if len(new) != 1:
@@ -3047,6 +3060,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                     )
                     raise ChapterError("chapter_missing")
                 swap[old_id] = new[0].id
+                # Its files go with it before the old chapter leaves the figure
+                self.conversions.replaced(old_id, new[0].id)
             # The new chapters take the places of the old ones, which go
             by_id = {c.id: c for c in figure.chapters}
             if any(new_id not in by_id for new_id in swap.values()):
@@ -3071,10 +3086,6 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                         ),
                     ),
                 )
-            for old_id, new_id in swap.items():
-                if placement is None or old_id not in placement.chapter_ids:
-                    self.conversions.set_origin(new_id, redo[old_id])
-                self.conversions.forget(old_id)
             _LOGGER.info("Uploaded %s chapters of %s again", len(swap), name)
             return figure
         finally:

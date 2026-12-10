@@ -58,10 +58,12 @@ ATTR_TIME = "time"
 ATTR_REASON = "reason"
 EVENT_CONVERTED = "converted"
 EVENT_NEARLY_FULL = "nearly_full"
+EVENT_CONVERSION_STUCK = "conversion_stuck"
 ATTR_CHAPTERS = "chapters"
 ATTR_MINUTES_LEFT = "minutes_left"
 ATTR_CHAPTERS_LEFT = "chapters_left"
 ATTR_FAILED = "failed"
+ATTR_UPLOAD_AGAIN = "upload_again"
 # A creative figure with less room than this is nearly full
 NEARLY_FULL_SECONDS = 600
 

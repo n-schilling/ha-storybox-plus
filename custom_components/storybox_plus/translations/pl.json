@@ -182,7 +182,8 @@
           "event_type": {
             "state": {
               "converted": "Przekonwertowano",
-              "nearly_full": "Prawie pełny"
+              "nearly_full": "Prawie pełny",
+              "conversion_stuck": "Konwersja utknęła"
             }
           },
           "tonie_id": {
@@ -202,6 +203,9 @@
           },
           "failed": {
             "name": "Nieudane"
+          },
+          "upload_again": {
+            "name": "Można przesłać ponownie"
           }
         }
       }

@@ -182,7 +182,8 @@
           "event_type": {
             "state": {
               "converted": "Converti",
-              "nearly_full": "Presque plein"
+              "nearly_full": "Presque plein",
+              "conversion_stuck": "Conversion bloquée"
             }
           },
           "tonie_id": {
@@ -202,6 +203,9 @@
           },
           "failed": {
             "name": "Échecs"
+          },
+          "upload_again": {
+            "name": "Peut être envoyé à nouveau"
           }
         }
       }

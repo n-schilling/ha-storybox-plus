@@ -208,7 +208,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
     await lists.async_load()
     albums = CreativeAlbums(albums_store(hass, entry.entry_id))
     await albums.async_load()
-    conversions = Conversions(conversions_store(hass, entry.entry_id))
+    conversions = Conversions(conversions_store(hass, entry.entry_id), hass)
     await conversions.async_load()
     coordinator = StoryboxCoordinator(
         hass,

@@ -35,6 +35,28 @@ actions:
       message: "{{ trigger.to_state.attributes.tonie }} has {{ trigger.to_state.attributes.minutes_left }} minutes left."
 ```
 
+A notification when the cloud does not finish converting a chapter:
+
+```yaml
+triggers:
+  - trigger: state
+    entity_id: event.family_creative_figure
+    not_from: unavailable
+    not_to: unavailable
+conditions:
+  - "{{ trigger.to_state.attributes.event_type == 'conversion_stuck' }}"
+actions:
+  - action: persistent_notification.create
+    data:
+      title: Storybox Plus
+      message: >-
+        The Tonie cloud does not finish converting
+        {{ trigger.to_state.attributes.chapters | join(', ') }} on
+        {{ trigger.to_state.attributes.tonie }}.
+        {{ 'Use Upload again on the figure page.' if trigger.to_state.attributes.upload_again
+           else 'Remove the chapter and upload the file again.' }}
+```
+
 A 45-minute sleep timer when the bedtime figure is placed, cancelled when a figure is taken off:
 
 ```yaml
@@ -143,7 +165,7 @@ IDs as created in English, for a box named "Kids room". Every unique ID starts w
 | `image.kids_room_picture` | `<entry>_<box>_picture` | Toniebox 2 | the picture of the box in its colour, as the app shows it; Home Assistant fetches it once and serves it itself, for a picture card or a picture elements card. Its state is when the picture last changed; unavailable while the cloud names none |
 | `event.kids_room_figure` | `<entry>_<box>_figure` | Toniebox 2 | event types `placed`, `removed` with `tonie_id`, `tonie` (name), `lists` (the names of the user's lists the figure is in, the Tune's while one lies on it), `favourite_tonie` (whether it is a favourite as a whole, the Tune while one lies on it), `tune` and `tune_id` (the Tune that lies on the figure by name and by its key `tune:<id>`, as the page and `storybox_plus.suggest_figure` name it; null without one), `album` and `album_id` (the creative album likewise, its key `album:<id>`); all but `tonie_id` null for a figure not of the account |
 | `event.<account>_cloud_notification` | `<entry>_notification` | the account's device | event type `notification` with `kind` (the cloud's type, `system` for a broadcast), `text`, `time`, `tonie_id`, `tonie`, `reason` (why a conversion failed) |
-| `event.<account>_creative_figure` | `<entry>_creative_figure` | the account's device | event types `converted` (the cloud has converted a creative figure: `tonie_id`, `tonie`, `chapters` (how many it has now), `minutes_left` (whole minutes), `failed` (why chapters were dropped, as the cloud names it: `wrongFormat`, `tooLong`, `unknownError`; empty when none was)) and `nearly_full` (less than 10 minutes left: `tonie_id`, `tonie`, `minutes_left`, `chapters_left`); see [Figures and chapters](features.md#figures-and-chapters) |
+| `event.<account>_creative_figure` | `<entry>_creative_figure` | the account's device | event types `converted` (the cloud has converted a creative figure: `tonie_id`, `tonie`, `chapters` (how many it has now), `minutes_left` (whole minutes), `failed` (why chapters were dropped, as the cloud names it: `wrongFormat`, `tooLong`, `unknownError`; empty when none was)) `nearly_full` (less than 10 minutes left: `tonie_id`, `tonie`, `minutes_left`, `chapters_left`) and `conversion_stuck` (once per chapter the cloud has not finished converting after 30 minutes, also after a restart: `tonie_id`, `tonie`, `chapters` (their titles), `upload_again` (whether **Upload again** on the page can send their files anew)); see [Figures and chapters](features.md#figures-and-chapters) |
 
 The media player takes play, pause, volume (levels 0 to 12), next and previous chapter, repeat (the whole figure or one chapter, see [Repeat](features.md#repeat)), seeking within the chapter, playing a chapter of the figure on the box picked from the media browser (`media_player.play_media` with `chapter:<figure>:<index from 0>`; a chapter of another figure is refused), and turning off, which puts the box to sleep as the app's sleep button does; the cloud cannot wake it again.
 

@@ -27,6 +27,8 @@ from .const import (
     ATTR_TONIE_ID,
     ATTR_TUNE,
     ATTR_TUNE_ID,
+    ATTR_UPLOAD_AGAIN,
+    EVENT_CONVERSION_STUCK,
     EVENT_CONVERTED,
     EVENT_FIGURE_PLACED,
     EVENT_FIGURE_REMOVED,
@@ -155,17 +157,19 @@ def _minutes(seconds: float | None) -> int | None:
 
 
 class CreativeFigureEvent(EventEntity):
-    """Fires when a creative figure is converted, and when it is nearly full.
+    """Fires when a creative figure is converted, is nearly full, or has a stuck chapter.
 
     It compares each poll with the one before. The first data after a start
     is the baseline, so a restart repeats nothing and also misses what
     happened while Home Assistant was down. A conversion counts once the
     cloud no longer converts and the chapters differ from before or it was
     converting before: a change made in the app may be converted between
-    two polls.
+    two polls. A chapter the cloud does not finish converting is told once,
+    as soon as it counts as stuck; which ones were told is kept in the store,
+    so that one is told after a restart too, but only once.
     """
 
-    _attr_event_types = [EVENT_CONVERTED, EVENT_NEARLY_FULL]
+    _attr_event_types = [EVENT_CONVERTED, EVENT_NEARLY_FULL, EVENT_CONVERSION_STUCK]
     _attr_has_entity_name = True
     _attr_translation_key = "creative_figure"
 
@@ -205,6 +209,20 @@ class CreativeFigureEvent(EventEntity):
         now = self._snapshot()
         self._seen = now
         tonies = {t.id: t for t in self._creative()}
+        for tonie in tonies.values():
+            stuck = self._coordinator.stuck_chapters(tonie)
+            if not (new := self._coordinator.conversions.untold(stuck)):
+                continue
+            self._trigger_event(
+                EVENT_CONVERSION_STUCK,
+                {
+                    ATTR_TONIE_ID: tonie.id,
+                    ATTR_TONIE: tonie.name,
+                    ATTR_CHAPTERS: [c.title for c in tonie.chapters if c.id in new],
+                    ATTR_UPLOAD_AGAIN: all(stuck[c] for c in new),
+                },
+            )
+            self.async_write_ha_state()
         for tonie_id, (chapters, converting, full) in now.items():
             if (was := before.get(tonie_id)) is None:
                 continue
