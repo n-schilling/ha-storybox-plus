@@ -2244,6 +2244,62 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         "creative albums: made, filled, laid on, brought up to date, taken off", creative_albums
     )
 
+    async def stuck_conversion() -> None:
+        # A file of the library goes onto the figure while the cloud stalls on converting
+        await _goto(page, instance, "figures/collection", "ha-card")
+        async with page.expect_file_chooser() as chooser:
+            await page.locator(f"{PANEL} ha-button[data-act='upload:@collection']").click()
+        await (await chooser.value).set_files(
+            [{"name": "Moon song.mp3", "mimeType": "audio/mpeg", "buffer": b"ID3" + bytes(64)}]
+        )
+        await _until(
+            lambda: _is_set(lambda: _collection_names(api, instance)), "the file in the library"
+        )
+        reply = await api.ws(instance.token, {"type": "storybox_plus/library"})
+        (item,) = reply["result"]["collection"]
+        instance.world.write_text("stalled")
+        await asyncio.sleep(1)
+        try:
+            added = await api.ws(
+                instance.token,
+                {
+                    "type": "storybox_plus/chapters/add_from_collection",
+                    "tonie_id": "fig-empty",
+                    "item_id": item["id"],
+                },
+            )
+            expect(added["success"], str(added))
+            first = added["result"]["chapters"][-1]["id"]
+            # The figure marks it and offers to upload it again
+            await _goto(page, instance, "figures/list?key=fig-empty&view=chapters", "ol.chapters")
+            await page.get_by_text("conversion stuck").wait_for()
+            note = page.locator(f"{PANEL} ha-alert", has_text="has not finished converting")
+            await note.wait_for()
+            expect("Ab und zu" not in await note.inner_text(), "the note is in the page's language")
+            if shots is not None:
+                await page.wait_for_timeout(400)
+                await page.screenshot(path=str(shots / "ui-conversion-stuck.png"))
+            await page.locator(f"{PANEL} ha-button[data-act='again:fig-empty']").click()
+            await page.get_by_text("Uploaded again; the cloud is converting it now.").wait_for()
+            chapters = (await _library(api, instance))["fig-empty"]["chapters"]
+            expect([c["title"] for c in chapters] == ["Moon song"], str(chapters))
+            expect(chapters[0]["id"] != first, "the chapter was not replaced")
+        finally:
+            instance.world.write_text("flowing")
+            await asyncio.sleep(1)
+            await api.ws(
+                instance.token,
+                {"type": "storybox_plus/chapters/arrange", "tonie_id": "fig-empty", "chapters": []},
+            )
+            await api.ws(
+                instance.token, {"type": "storybox_plus/collection/remove", "item_id": item["id"]}
+            )
+
+    await checks.run(
+        "a chapter the cloud never converts: marked on the figure and uploaded again",
+        stuck_conversion,
+    )
+
     async def code_content() -> None:
         # Content from a code goes onto a creative figure in its view Add
         await _goto(page, instance, "figures/list?key=fig-grandma&view=add", "ha-card")

@@ -2368,6 +2368,8 @@ if (!customElements.get("storybox-plus-panel")) {
       if (on && on.state !== "changed") return html + this._albumOnSection(f, on);
       if (on) html += this._albumChangedAlert(f, on);
       if (f.kind === "album" && f.missing?.length) html += this._alert(fill(t.albumMissing, { n: this._fmt(f.missing.length) }), "warning");
+      // Uploading again happens on the creative figures it lies on: their progress shows here too
+      if (f.kind === "album") html += (f.stuck_on || []).map((id) => this._progressHtml({ id })).join("") + this._stuckAlert(f.chapters, f.stuck_on || []);
       // Every chapter with its favourite star
       const fav = { id: f.id, set: new Set(f.favourites?.chapters || []) };
       if (f.kind !== "creative") {
@@ -2380,6 +2382,7 @@ if (!customElements.get("storybox-plus-panel")) {
         const reasons = [...new Set(f.transcoding_errors)].map((r) => t[`reason_${r}`] || r).join(", ");
         html += this._alertHelp("error", fill(t.convErrors, { r: reasons }), t.convErrorsHelp);
       }
+      html += this._stuckAlert(f.chapters, [f.id]);
       // Rearranging happens on a copy and goes to the cloud in one go when saved
       const edit = this._edit?.id === f.id ? this._edit : null;
       if (!edit) {
@@ -2430,7 +2433,7 @@ if (!customElements.get("storybox-plus-panel")) {
             ? iconButton(on ? "star" : "starOff", `${on ? t.favOff : t.favOn}: ${title}`, `class="star${on ? " on" : ""}" data-act="starch" data-key="${esc(fav.id)}" data-i="${i}" aria-pressed="${on}"`)
             : "";
         return `<li><span class="no">${i + 1}</span><span class="ch-title">${esc(title)}</span>` +
-          `${c.transcoding ? this._chip(t.transcoding, "warn") : ""}<span class="len">${esc(mmss(c.seconds))}</span>${tools}</li>`;
+          `${"stuck" in c ? this._chip(t.stuckChip, "bad") : c.transcoding ? this._chip(t.transcoding, "warn") : ""}<span class="len">${esc(mmss(c.seconds))}</span>${tools}</li>`;
       }).join("")}</ol>`;
     }
 
@@ -2580,6 +2583,7 @@ if (!customElements.get("storybox-plus-panel")) {
       const ask = this._albumAsk;
       let body = this._alertHelp("info", fill(t.albumPlays, { t: on.album.name }), t.albumPlaysHelp);
       if (on.state === "outdated") body += this._alert(t.albumOutdated, "warning");
+      body += this._stuckAlert(f.chapters, [f.id]);
       if (ask?.kind === "off" && ask.tonie === f.id) {
         body += this._albumAskHtml(fill(t.albumRemoveAsk, { n: this._fmt(f.chapters.length), f: f.name }), `album:offyes:${f.id}`, t.albumRemove);
       }
@@ -2587,6 +2591,20 @@ if (!customElements.get("storybox-plus-panel")) {
         this._btn(`album:off:${f.id}`, t.albumRemove, "close", { disabled: busy }) +
         (on.state === "outdated" ? this._btn(`album:lay:${f.id}`, t.albumUpdate, "refresh", { look: "filled", disabled: busy, data: ` data-album="${esc(on.album.id)}"` }) : "");
       return this._progressHtml(f) + this._section(t.kind1_album, body, { actions });
+    }
+
+    // Chapters the cloud does not finish converting ("stuck": true when the library keeps the
+    // file): a button per creative figure to upload them again, else what to do by hand
+    _stuckAlert(chapters, figures) {
+      const t = this._t;
+      const stuck = chapters.filter((c) => "stuck" in c);
+      if (!stuck.length) return "";
+      const some = stuck.filter((c) => c.stuck).length;
+      let text = stuck.length === 1 ? t.stuckOne : fill(t.stuckMany, { n: this._fmt(stuck.length) });
+      if (!some) text += ` ${t.stuckManual}`;
+      else if (some < stuck.length) text += ` ${t.stuckSome}`;
+      const buttons = some ? figures.map((id) => this._btn(`again:${id}`, t.stuckAgain, "refresh", { disabled: this._albumBusyOn(id) })).join("") : "";
+      return this._alertHelp("warning", text, t.stuckHelp, buttons);
     }
 
     // Above the chapters of a figure whose album chapters were changed elsewhere
@@ -2967,6 +2985,24 @@ if (!customElements.get("storybox-plus-panel")) {
       }
     }
 
+    // Stuck chapters of a creative figure go to the cloud again, from the library
+    async _uploadAgain(tonieId) {
+      if (!this._hass || this._albumBusyOn(tonieId)) return;
+      const up = { total: 0, done: 0, name: "", error: null, again: true };
+      this._uploads[tonieId] = up;
+      this._note = null;
+      this._render();
+      try {
+        this._replaceTonie(await this._hass.callWS({ type: "storybox_plus/chapters/upload_again", tonie_id: tonieId }));
+        if (this._uploads[tonieId] === up) delete this._uploads[tonieId];
+        this._done = { kind: "success", text: this._t.stuckDone };
+        await this._loadLibrary();
+      } catch (err) {
+        up.error = this._error(err);
+      }
+      this._render();
+    }
+
     // What a running upload, or a chapter fetched from a link, is doing right now
     _progressHtml(f) {
       const t = this._t;
@@ -2977,7 +3013,8 @@ if (!customElements.get("storybox-plus-panel")) {
           `<ha-button slot="action" appearance="plain" data-act="dismiss:${esc(f.id)}">${esc(t.dismiss)}</ha-button>`);
       }
       let text;
-      if (up.album) text = this._progressText(up);
+      if (up.again) text = t.stuckBusy;
+      else if (up.album) text = this._progressText(up);
       else if (!up.link) text = fill(t.uploading, { name: up.name, n: this._fmt(up.done + 1), m: this._fmt(up.total) });
       else if (up.stage === "upload") text = fill(t.linkUpload, { name: up.name });
       else if (up.stage === "convert") text = fill(t.linkConvert, { name: up.name });
@@ -3045,6 +3082,9 @@ if (!customElements.get("storybox-plus-panel")) {
           break;
         case "chsave":
           this._saveChapters();
+          return;
+        case "again":
+          this._uploadAgain(arg);
           return;
         case "up":
         case "down": {
@@ -3814,7 +3854,9 @@ if (!customElements.get("storybox-plus-panel")) {
     // While the cloud converts a creative figure, it is read again now and then
     async _refreshConverting() {
       if (!this._hass || !this._library || this._loading.has("convert")) return;
-      const converting = this._library.tonies.filter((f) => f.kind === "creative" && f.transcoding);
+      // Chapters the cloud does not finish converting are not waited for
+      const waits = (f) => f.chapters.some((c) => c.transcoding && !("stuck" in c)) || !f.chapters.some((c) => "stuck" in c);
+      const converting = this._library.tonies.filter((f) => f.kind === "creative" && f.transcoding && waits(f));
       if (!converting.length) return;
       this._loading.add("convert");
       try {

@@ -123,6 +123,7 @@ _CHAPTER_MESSAGES = {
     "empty_album": "The creative album has no files",
     "missing_items": "Files of the creative album are no longer in the library",
     "not_audio": "The cloud takes only the audio formats my.tonies.com lists",
+    "nothing_stuck": "No chapter of the figure waits for a conversion the library could redo",
 }
 
 
@@ -140,6 +141,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_add_link)
     async_register_command(hass, websocket_add_text)
     async_register_command(hass, websocket_add_from_collection)
+    async_register_command(hass, websocket_upload_again)
     async_register_command(hass, websocket_collection_add)
     async_register_command(hass, websocket_collection_rename)
     async_register_command(hass, websocket_collection_remove)
@@ -218,7 +220,9 @@ def _tonie_dict(
     favourites: dict[str, Any] | None = None,
     volume: int | None = None,
     favourite_figure: bool = False,
+    stuck: dict[str, bool] | None = None,
 ) -> dict[str, Any]:
+    stuck = stuck or {}
     return {
         "id": tonie.id,
         "household_id": tonie.household_id,
@@ -230,7 +234,14 @@ def _tonie_dict(
         "locked": tonie.locked,
         "seconds": tonie.seconds,
         "chapters": [
-            {"id": c.id, "title": c.title, "seconds": c.seconds, "transcoding": c.transcoding}
+            {
+                "id": c.id,
+                "title": c.title,
+                "seconds": c.seconds,
+                "transcoding": c.transcoding,
+                # The cloud does not finish converting it; True: the library can upload it again
+                **({"stuck": stuck[c.id]} if c.id in stuck else {}),
+            }
             for c in tonie.chapters
         ],
         "seconds_remaining": tonie.seconds_remaining,
@@ -324,6 +335,7 @@ def _album_figure(album: Album, coordinator: StoryboxCoordinator) -> dict[str, A
     played = coordinator.album_as_tonie(album)
     favourites = coordinator.favourites
     holding = coordinator.album_figures(album.id)
+    stuck_items, stuck_on = coordinator.album_stuck(album)
     return {
         **_tonie_dict(
             played,
@@ -331,7 +343,10 @@ def _album_figure(album: Album, coordinator: StoryboxCoordinator) -> dict[str, A
             favourites.describe(played),
             coordinator.volumes.get(played.id),
             favourites.figure(played.id),
+            dict.fromkeys(stuck_items, True),
         ),
+        # The creative figures holding it whose chapters do not finish converting
+        "stuck_on": stuck_on,
         "kind": "album",
         "household_id": None,
         "album_id": album.id,
@@ -353,6 +368,7 @@ def _figure_answer(coordinator: StoryboxCoordinator, tonie: Tonie) -> dict[str, 
             coordinator.stars(tonie.id).describe(tonie),
             coordinator.volumes.get(tonie.id),
             coordinator.stars(tonie.id).figure(tonie.id),
+            coordinator.stuck_chapters(tonie),
         ),
         "shuffle_on_swap": coordinator.shuffles.enabled(tonie.id),
         **_figure_limits(coordinator, tonie.id),
@@ -805,6 +821,7 @@ async def websocket_library(
                     favourites.describe(t),
                     volumes.get(t.id),
                     favourites.figure(t.id),
+                    coordinator.stuck_chapters(t),
                 ),
                 "shuffle_on_swap": shuffles.enabled(t.id),
                 **_figure_limits(coordinator, t.id),
@@ -983,8 +1000,35 @@ async def websocket_add_from_collection(
         msg,
         coordinator,
         coordinator.async_add_chapter(
-            msg["tonie_id"], item.title, data, item.original, collection.content_type(item.file)
+            msg["tonie_id"],
+            item.title,
+            data,
+            item.original,
+            collection.content_type(item.file),
+            item_id=item.id,
         ),
+    )
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/chapters/upload_again",
+        probatio.Required("tonie_id"): str,
+    }
+)
+@async_response
+async def websocket_upload_again(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Upload the chapters the cloud does not finish converting again, from the library."""
+    entry = _entry_for_tonie(hass, msg["tonie_id"])
+    if entry is None:
+        connection.send_error(msg["id"], "unknown_figure", _CHAPTER_MESSAGES["unknown_figure"])
+        return
+    coordinator = entry.runtime_data.coordinator
+    await _answer_with_figure(
+        connection, msg, coordinator, coordinator.async_upload_again(msg["tonie_id"])
     )
 
 

@@ -221,7 +221,8 @@ For administrators only; the page uses them. Their answers serve the page and ar
 | `storybox_plus/chapters/add_text` | `tonie_id`, `text` (up to 5000 characters), optional `title` (else the first words); the account's voice speaks it |
 | `storybox_plus/chapters/add` | `tonie_id`, `file_id` (from `/api/file_upload`), optional `title` |
 | `storybox_plus/chapters/add_link` | `tonie_id`, `url`; a subscription that reports the stages |
-| `storybox_plus/chapters/add_from_collection` | `tonie_id`, `item_id` (an entry of the library's `collection`); appends it as a chapter named after its title, the file stays |
+| `storybox_plus/chapters/add_from_collection` | `tonie_id`, `item_id` (an entry of the library's `collection`); appends it as a chapter named after its title, the file stays and is remembered for **Upload again** |
+| `storybox_plus/chapters/upload_again` | `tonie_id`; uploads the chapters the cloud has not finished converting for 30 minutes again from the library, each in its place (chapters of a creative album and those added from the library); refused with `nothing_stuck` when there are none. In the figures of `storybox_plus/library`, such a chapter carries `stuck` (true: it can be uploaded again), an album `stuck_on` (the creative figures holding it with such chapters) |
 | `storybox_plus/collection/add` | `file_id` (from `/api/file_upload`), optional `title` (else the file name); answers with the library |
 | `storybox_plus/collection/rename` | `item_id`, `title`; changes the title only, answers with the library |
 | `storybox_plus/collection/remove` | `item_id`; deletes the entry and its file, answers with the library |

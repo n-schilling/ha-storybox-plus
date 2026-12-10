@@ -209,6 +209,7 @@ async def test_actions_and_websocket_commands(
         f"{DOMAIN}/chapters/add_text",
         f"{DOMAIN}/chapters/add_link",
         f"{DOMAIN}/chapters/add_from_collection",
+        f"{DOMAIN}/chapters/upload_again",
         f"{DOMAIN}/collection/add",
         f"{DOMAIN}/collection/rename",
         f"{DOMAIN}/collection/remove",
@@ -286,6 +287,7 @@ async def test_stores(
     assert stores == {
         "analytics": (1, {"active", "chapters", "days", "hours", "placements", "seen"}),
         "battery": (1, {"cycles", "open"}),
+        "conversions": (1, {"origins", "since"}),
         "favourites": (1, {"figures", "firsts", "gone", "runs", "tonies"}),
         "notices": (1, {"seen"}),
         "settings": (

@@ -144,7 +144,7 @@ def box_svg() -> str:
 def install() -> None:
     """Put the made-up cloud in place of the real one."""
     from custom_components import storybox_plus as integration
-    from custom_components.storybox_plus import config_flow
+    from custom_components.storybox_plus import config_flow, conversions
     from custom_components.storybox_plus.cloud import (
         TOPIC_ALARM,
         TOPIC_BATTERY,
@@ -198,6 +198,14 @@ def install() -> None:
             Chapter(id=str(i), title=title, seconds=seconds)
             for i, (title, seconds) in enumerate(items)
         )
+
+    # Whether the cloud stalls on conversions, and how long a chapter may convert normally
+    cloud = {"stalled": False}
+    stuck_after = conversions.STUCK_AFTER
+
+    def stall(on: bool) -> None:
+        cloud["stalled"] = on
+        conversions.STUCK_AFTER = timedelta(0) if on else stuck_after
 
     creative: dict[str, Tonie] = {
         figure_id: Tonie(
@@ -434,7 +442,8 @@ def install() -> None:
 
         async def async_creative_tonie(self, household_id: str, tonie_id: str) -> Tonie | None:
             tonie = creative.get(tonie_id)
-            if tonie is not None and tonie.transcoding:
+            # A cloud that stalls (see the room below) never finishes converting
+            if tonie is not None and tonie.transcoding and not cloud["stalled"]:
                 # The cloud is done converting by the time the page asks again
                 tonie = creative[tonie_id] = replace(
                     tonie,
@@ -600,6 +609,8 @@ def install() -> None:
             # The room the box stands in: the page check writes into this file what
             # somebody does there (takes the figure off, puts it back, switches the box
             # off, its alarm rings and is stopped), and the box reports it as a real one would
+            # "stalled": the cloud takes files and never converts them, and a chapter counts as
+            # stuck at once instead of after half an hour; "flowing" ends that
             world = Path(os.environ["STORYBOX_DEMO_WORLD"])
             seen = ""
             while True:
@@ -610,6 +621,9 @@ def install() -> None:
                 seen = said
                 if said == "off":
                     self._on_event(PushEvent(KIDS_MAC, TOPIC_ONLINE, False))
+                    continue
+                if said in ("stalled", "flowing"):
+                    stall(said == "stalled")
                     continue
                 if said in ("ring", "silent"):
                     tone = "alarmLoop3.opus" if said == "ring" else None

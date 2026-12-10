@@ -24,6 +24,7 @@ from .analytics import Analytics, AnalyticsData
 from .battery import BatteryStats
 from .cloud import Auth, CloudAuthError, CloudClient, CloudError, PushClient, PushEvent, TokenSet
 from .const import CONF_REFRESH_TOKEN, CONF_USER_ID, DOMAIN, STORAGE_VERSION
+from .conversions import Conversions
 from .coordinator import RuntimeData, StoryboxConfigEntry, StoryboxCoordinator
 from .favourites import FavouriteChapters
 from .fetcher import async_setup_fetcher
@@ -109,6 +110,11 @@ def shuffle_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 def limits_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     """Return the store of the blocked figures and the listening limits."""
     return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.limits")
+
+
+def conversions_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Return the store of when chapters began converting and the files they came from."""
+    return Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry_id}.conversions")
 
 
 def albums_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
@@ -202,6 +208,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
     await lists.async_load()
     albums = CreativeAlbums(albums_store(hass, entry.entry_id))
     await albums.async_load()
+    conversions = Conversions(conversions_store(hass, entry.entry_id))
+    await conversions.async_load()
     coordinator = StoryboxCoordinator(
         hass,
         entry,
@@ -218,6 +226,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> 
         shuffles,
         limits,
         albums=albums,
+        conversions=conversions,
     )
     await coordinator.async_load_details()
     await coordinator.async_config_entry_first_refresh()
@@ -277,6 +286,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     await entry.runtime_data.preferences.async_save()
     await entry.runtime_data.shuffles.async_save()
     await entry.runtime_data.favourites.async_save()
+    await entry.runtime_data.coordinator.conversions.async_save()
     if not any(e for e in hass.config_entries.async_loaded_entries(DOMAIN) if e is not entry):
         async_unregister_panel(hass)
         if (log := hass.data.pop(DATA_LOG, None)) is not None:
@@ -306,6 +316,7 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     await limits_store(hass, entry.entry_id).async_remove()
     await lists_store(hass, entry.entry_id).async_remove()
     await albums_store(hass, entry.entry_id).async_remove()
+    await conversions_store(hass, entry.entry_id).async_remove()
 
 
 async def async_remove_config_entry_device(

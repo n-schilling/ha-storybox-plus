@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-10
+
+### Added
+
+- Chapters the Tonie cloud does not finish converting are noticed: one that still converts after 30 minutes is marked **conversion stuck** on the figure and on a creative album's page, with a note above the chapters. Now and then the cloud takes a file, answers as usual and never converts it; only uploading it again helps. Chapters of a creative album and chapters added from the library are uploaded again with **Upload again**, each in its place and with its title, and an album stays on its figure. For other chapters the note says to remove the chapter and upload its file again. Chapters added from the library now remember their file for this. The figure lists `stuck` per chapter, an album `stuck_on`; the new WebSocket command is `storybox_plus/chapters/upload_again`. The store `storybox_plus.<entry>.conversions` keeps when a chapter began converting and which library file it came from.
+
+### Fixed
+
+- The page no longer reads a figure from the cloud every 15 seconds while one of its chapters is stuck converting.
+
 ## [2.14.0] - 2026-12-07
 
 ### Added

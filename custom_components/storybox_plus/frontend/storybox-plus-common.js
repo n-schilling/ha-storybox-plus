@@ -440,6 +440,15 @@ export const TEXTS = {
     albumSaved: "Creative album saved.",
     albumLaid: "The creative album lies on “{f}”.",
     albumTakenOff: "The creative album was taken off “{f}”.",
+    stuckChip: "conversion stuck",
+    stuckOne: "The Tonie cloud has not finished converting one chapter for more than 30 minutes.",
+    stuckMany: "The Tonie cloud has not finished converting {n} chapters for more than 30 minutes.",
+    stuckSome: "Chapters that did not come from the library: remove them and upload their files again.",
+    stuckManual: "Remove the chapter and upload its file again.",
+    stuckHelp: "Now and then the cloud takes a file and never converts it; nothing but uploading it again helps. Chapters from the library or a creative album are uploaded again here, each in its place.",
+    stuckAgain: "Upload again",
+    stuckBusy: "Uploading again…",
+    stuckDone: "Uploaded again; the cloud is converting it now.",
     albumStart: "Preparing the creative album…",
     albumClear: "Removing the other chapters…",
     albumUploading: "Uploading “{name}” ({n} of {m})…",
@@ -823,6 +832,15 @@ export const TEXTS = {
     albumSaved: "Kreativalbum gespeichert.",
     albumLaid: "Das Kreativalbum liegt auf „{f}“.",
     albumTakenOff: "Das Kreativalbum wurde von „{f}“ abgenommen.",
+    stuckChip: "Umwandlung hängt",
+    stuckOne: "Die Tonie-Cloud hat ein Kapitel seit über 30 Minuten nicht fertig umgewandelt.",
+    stuckMany: "Die Tonie-Cloud hat {n} Kapitel seit über 30 Minuten nicht fertig umgewandelt.",
+    stuckSome: "Kapitel, die nicht aus der Bibliothek stammen: entfernen und die Datei neu hochladen.",
+    stuckManual: "Kapitel entfernen und die Datei neu hochladen.",
+    stuckHelp: "Ab und zu nimmt die Cloud eine Datei an und wandelt sie nie um; dann hilft nur neu hochladen. Kapitel aus der Bibliothek oder einem Kreativalbum werden hier neu hochgeladen, jedes an seinen Platz.",
+    stuckAgain: "Neu hochladen",
+    stuckBusy: "Wird neu hochgeladen…",
+    stuckDone: "Neu hochgeladen, die Cloud wandelt jetzt um.",
     albumStart: "Kreativalbum wird vorbereitet…",
     albumClear: "Andere Kapitel werden entfernt…",
     albumUploading: "Lade „{name}“ hoch ({n} von {m})…",
@@ -973,6 +991,7 @@ ha-svg-icon { flex: none; }
 ha-badge.chip { --ha-badge-size: 24px; --ha-badge-font-size: var(--ha-font-size-xs, 12px); --ha-badge-border-radius: 12px; white-space: nowrap; }
 ha-badge.chip.ok { --badge-color: var(--success-color); color: var(--success-color); }
 ha-badge.chip.warn { --badge-color: var(--warning-color); color: var(--warning-color); }
+ha-badge.chip.bad { --badge-color: var(--error-color); color: var(--error-color); }
 ha-badge.chip.on, ha-badge.chip.fav { --badge-color: var(--primary-color); color: var(--primary-color); }
 .chips { display: inline-flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tile-title { font-weight: var(--ha-font-weight-medium, 500); margin-bottom: 4px; }
