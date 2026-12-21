@@ -65,7 +65,7 @@ IMAGE_TYPES = {
 }
 IMAGE_MAX_BYTES = 5 * 1024 * 1024
 IMAGE_URL = f"/api/{DOMAIN}/album_image"
-_IMAGE_NAME = re.compile(r"^[0-9a-f]{32}-[0-9a-f]{32}\.(png|jpg|jpeg|webp)$")
+IMAGE_NAME = re.compile(r"^[0-9a-f]{32}-[0-9a-f]{32}\.(png|jpg|jpeg|webp)$")
 
 DATA_IMAGE_VIEW: HassKey[bool] = HassKey(f"{DOMAIN}_album_image_view")
 
@@ -343,7 +343,7 @@ class AlbumImageView(HomeAssistantView):
 
     async def get(self, request: web.Request, name: str) -> web.StreamResponse:
         """Answer with the picture, or 404."""
-        if not _IMAGE_NAME.match(name):
+        if not IMAGE_NAME.match(name):
             return web.Response(status=HTTPStatus.NOT_FOUND)
         hass: HomeAssistant = request.app["hass"]
         path = image_folder(hass) / name
@@ -411,7 +411,7 @@ def _album_from(raw: Any) -> Album | None:
         items=tuple(
             dict.fromkeys(i for i in items if isinstance(i, str)) if isinstance(items, list) else ()
         ),
-        image=image if isinstance(image, str) and _IMAGE_NAME.match(image) else None,
+        image=image if isinstance(image, str) and IMAGE_NAME.match(image) else None,
         genre_key=text("genre_key"),
         genre_title=text("genre_title"),
         min_age=min_age

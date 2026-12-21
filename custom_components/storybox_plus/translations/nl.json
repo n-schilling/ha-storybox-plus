@@ -519,5 +519,29 @@
         "good_morning_beat": "Goedemorgenbeat"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "Storybox Plus heeft zijn bibliotheek achtergelaten",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "De bibliotheek is er nog",
+            "description": "Het laatste account is verwijderd, maar de bibliotheek blijft voor het geval Storybox Plus opnieuw wordt ingesteld: {files} audiobestanden (ongeveer {size} MB) in de mediamap `{folder}`, samen met wie vanaf andere apparaten mag uploaden en het adres van de app Media Fetcher. Bewaren is de standaard, en een opnieuw ingesteld Storybox Plus vindt de bibliotheek terug zoals ze was.\n\nBeslis voordat Storybox Plus zelf wordt verwijderd en Home Assistant herstart: na een herstart is deze melding weg en blijft alles. De bestanden kunnen ook later in de mediabrowser worden verwijderd (Media → Mijn media → Storybox Plus).",
+            "menu_options": {
+              "keep": "Bibliotheek en instellingen bewaren",
+              "delete": "Bibliotheek en instellingen verwijderen"
+            }
+          },
+          "delete": {
+            "title": "Bibliotheek verwijderen?",
+            "description": "Definitief verwijderd worden: {files} audiobestanden van de bibliotheek en {other} andere bestanden van Storybox Plus (albumafbeeldingen, uploads die op de cloud wachten), ongeveer {size} MB in `{folder}`, en de lijst van de bibliotheek, wie vanaf andere apparaten mag uploaden en het adres van de app Media Fetcher. Hoofdstukken die al op figuren staan, blijven in de cloud. Andere bestanden in de map blijven; de map verdwijnt alleen als ze daarna leeg is."
+          }
+        },
+        "abort": {
+          "set_up_again": "Storybox Plus is opnieuw ingesteld en gebruikt de bibliotheek; er is niets verwijderd."
+        }
+      }
+    }
   }
 }

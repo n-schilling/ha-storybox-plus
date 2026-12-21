@@ -519,5 +519,29 @@
         "good_morning_beat": "Beat du bonjour"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "Storybox Plus a laissé sa bibliothèque",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "La bibliothèque est toujours là",
+            "description": "Le dernier compte a été supprimé, mais la bibliothèque reste au cas où Storybox Plus serait de nouveau configuré : {files} fichiers audio (environ {size} Mo) dans le dossier multimédia `{folder}`, ainsi que qui peut téléverser depuis d'autres appareils et l'adresse de l'app Media Fetcher. Les garder est le choix par défaut, et Storybox Plus configuré de nouveau retrouve la bibliothèque telle qu'elle était.\n\nDécidez avant de supprimer Storybox Plus lui-même et de redémarrer Home Assistant : après un redémarrage, cet avis disparaît et tout reste. Les fichiers peuvent aussi être supprimés plus tard dans le navigateur multimédia (Médias → Mes médias → Storybox Plus).",
+            "menu_options": {
+              "keep": "Garder la bibliothèque et les réglages",
+              "delete": "Supprimer la bibliothèque et les réglages"
+            }
+          },
+          "delete": {
+            "title": "Supprimer la bibliothèque ?",
+            "description": "Sont supprimés définitivement : {files} fichiers audio de la bibliothèque et {other} autres fichiers de Storybox Plus (images d'albums, téléversements en attente du cloud), environ {size} Mo dans `{folder}`, ainsi que la liste de la bibliothèque, qui peut téléverser depuis d'autres appareils et l'adresse de l'app Media Fetcher. Les chapitres déjà sur des figurines restent dans le cloud. Les autres fichiers du dossier restent ; le dossier ne disparaît que s'il est vide ensuite."
+          }
+        },
+        "abort": {
+          "set_up_again": "Storybox Plus est de nouveau configuré et utilise la bibliothèque ; rien n'a été supprimé."
+        }
+      }
+    }
   }
 }

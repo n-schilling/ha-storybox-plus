@@ -519,5 +519,29 @@
         "good_morning_beat": "Good Morning Beat"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "Storybox Plus left its library behind",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "The library is still there",
+            "description": "The last account was removed, but the library stays in case Storybox Plus is set up again: {files} audio files (about {size} MB) in the media folder `{folder}`, together with who may upload from other devices and the address of the Media Fetcher app. Keeping them is the default, and setting Storybox Plus up again finds the library as it was.\n\nDecide before Storybox Plus itself is removed and Home Assistant restarts: after a restart this notice is gone and everything stays. The files can still be deleted later in the media browser (Media → My media → Storybox Plus).",
+            "menu_options": {
+              "keep": "Keep the library and the settings",
+              "delete": "Delete the library and the settings"
+            }
+          },
+          "delete": {
+            "title": "Delete the library?",
+            "description": "This deletes for good: {files} audio files of the library and {other} further files of Storybox Plus (album pictures, uploads waiting for the cloud), about {size} MB in `{folder}`, and the list of the library, who may upload from other devices and the address of the Media Fetcher app. Chapters already on figures stay in the cloud. Other files in the folder stay; the folder goes only if it is empty then."
+          }
+        },
+        "abort": {
+          "set_up_again": "Storybox Plus is set up again and uses the library; nothing was deleted."
+        }
+      }
+    }
   }
 }

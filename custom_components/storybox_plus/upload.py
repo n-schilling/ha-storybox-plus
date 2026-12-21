@@ -96,6 +96,11 @@ class UploadSettings:
         self.access = access
         await self._store.async_save({"access": access})
 
+    async def async_forget(self) -> None:
+        """Close uploading and remove the store."""
+        self.access = ACCESS_OFF
+        await self._store.async_remove()
+
 
 async def async_setup_upload(hass: HomeAssistant) -> None:
     """Load the setting and register the page and endpoint, once per run of Home Assistant."""

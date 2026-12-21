@@ -153,6 +153,11 @@ class FetcherSettings:
         _LOGGER.info("The Media Fetcher app is set at %s", self.url or "no address")
         await self._store.async_save({"url": self.url, "token": self.token})
 
+    async def async_forget(self) -> None:
+        """Forget the address and the token and remove the store."""
+        self.url = self.token = None
+        await self._store.async_remove()
+
     @property
     def fetcher(self) -> Fetcher | None:
         """The app at the set address, if there is one."""

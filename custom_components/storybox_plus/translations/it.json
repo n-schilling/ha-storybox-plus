@@ -519,5 +519,29 @@
         "good_morning_beat": "Beat del buongiorno"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "Storybox Plus ha lasciato la sua libreria",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "La libreria è ancora lì",
+            "description": "L'ultimo account è stato rimosso, ma la libreria resta nel caso Storybox Plus venga configurato di nuovo: {files} file audio (circa {size} MB) nella cartella multimediale `{folder}`, insieme a chi può caricare da altri dispositivi e all'indirizzo dell'app Media Fetcher. Tenerli è la scelta predefinita, e Storybox Plus configurato di nuovo ritrova la libreria com'era.\n\nDecidi prima di rimuovere Storybox Plus stesso e riavviare Home Assistant: dopo un riavvio questo avviso sparisce e tutto resta. I file si possono eliminare anche più tardi nel browser multimediale (Media → I miei media → Storybox Plus).",
+            "menu_options": {
+              "keep": "Tenere la libreria e le impostazioni",
+              "delete": "Eliminare la libreria e le impostazioni"
+            }
+          },
+          "delete": {
+            "title": "Eliminare la libreria?",
+            "description": "Vengono eliminati per sempre: {files} file audio della libreria e altri {other} file di Storybox Plus (immagini degli album, caricamenti in attesa del cloud), circa {size} MB in `{folder}`, oltre alla lista della libreria, a chi può caricare da altri dispositivi e all'indirizzo dell'app Media Fetcher. I capitoli già sui personaggi restano nel cloud. Gli altri file della cartella restano; la cartella sparisce solo se poi è vuota."
+          }
+        },
+        "abort": {
+          "set_up_again": "Storybox Plus è di nuovo configurato e usa la libreria; non è stato eliminato nulla."
+        }
+      }
+    }
   }
 }

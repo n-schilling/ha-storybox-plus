@@ -519,5 +519,29 @@
         "good_morning_beat": "Rytm dzień dobry"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "Storybox Plus zostawił swoją bibliotekę",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Biblioteka wciąż tu jest",
+            "description": "Ostatnie konto zostało usunięte, ale biblioteka zostaje na wypadek ponownej konfiguracji Storybox Plus: {files} plików audio (około {size} MB) w folderze multimediów `{folder}`, a także to, kto może przesyłać z innych urządzeń, i adres aplikacji Media Fetcher. Domyślnie wszystko zostaje, a ponownie skonfigurowany Storybox Plus znajdzie bibliotekę w takim stanie, w jakim była.\n\nZdecyduj, zanim usuniesz sam Storybox Plus i uruchomisz ponownie Home Assistant: po ponownym uruchomieniu ten komunikat znika, a wszystko zostaje. Pliki można też usunąć później w przeglądarce multimediów (Multimedia → Moje multimedia → Storybox Plus).",
+            "menu_options": {
+              "keep": "Zachowaj bibliotekę i ustawienia",
+              "delete": "Usuń bibliotekę i ustawienia"
+            }
+          },
+          "delete": {
+            "title": "Usunąć bibliotekę?",
+            "description": "Zostaną trwale usunięte: {files} plików audio biblioteki i {other} innych plików Storybox Plus (obrazy albumów, przesłane pliki czekające na chmurę), około {size} MB w `{folder}`, a także lista biblioteki, to, kto może przesyłać z innych urządzeń, i adres aplikacji Media Fetcher. Rozdziały, które są już na figurkach, zostają w chmurze. Inne pliki w folderze zostają; folder znika tylko wtedy, gdy potem jest pusty."
+          }
+        },
+        "abort": {
+          "set_up_again": "Storybox Plus jest ponownie skonfigurowany i korzysta z biblioteki; nic nie zostało usunięte."
+        }
+      }
+    }
   }
 }

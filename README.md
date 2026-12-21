@@ -112,7 +112,11 @@ The integration has no options of its own; what can be chosen sits on the page, 
 
 ### Removal
 
-**Settings → Devices & services → Storybox Plus → ⋮ → Delete** removes the devices, the entities, the account's stores, the page and the dashboard cards' resource. The library stays: its files in the media folder `Storybox Plus` (delete it in the media browser if it is no longer wanted) and its store, together with who may upload from other devices and the Media Fetcher app's address. The cloud account is not changed; the token Home Assistant held simply expires. Then remove the integration in the Marketplace and restart. After a fully manual installation, delete the folder `custom_components/storybox_plus` instead and restart.
+**Settings → Devices & services → Storybox Plus → ⋮ → Delete** removes the devices, the entities, the account's stores, the page and the dashboard cards' resource. The cloud account is not changed; the token Home Assistant held simply expires.
+
+The library stays, so setting Storybox Plus up again finds it as it was: its audio files in the media folder `Storybox Plus`, together with who may upload from other devices and the Media Fetcher app's address. When the last account was removed and something of that is left, **Settings → Repairs** says so, with how many files and where, and offers **Keep the library and the settings** or **Delete the library and the settings**; deleting names once more what goes. It deletes only what Storybox Plus put there (the library's files, album pictures, uploads waiting for the cloud), never other files in the folder, and the folder only if it is empty then. Nothing is deleted without that choice. Decide before the next step: the notice lasts until Home Assistant restarts, and everything stays after that. Files can still be deleted by hand later in the media browser (**Media → My media → Storybox Plus**).
+
+Then remove the integration in the Marketplace and restart. After a fully manual installation, delete the folder `custom_components/storybox_plus` instead and restart.
 
 ## Development
 

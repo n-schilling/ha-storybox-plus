@@ -519,5 +519,29 @@
         "good_morning_beat": "Guten-Morgen-Beat"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "Storybox Plus hat seine Bibliothek zurückgelassen",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "Die Bibliothek ist noch da",
+            "description": "Das letzte Konto wurde entfernt, die Bibliothek bleibt aber, falls Storybox Plus wieder eingerichtet wird: {files} Audiodateien (etwa {size} MB) im Medienordner `{folder}`, dazu, wer von anderen Geräten hochladen darf, und die Adresse der App Media Fetcher. Behalten ist der Standard, und wird Storybox Plus wieder eingerichtet, findet es die Bibliothek so vor, wie sie war.\n\nEntscheide, bevor Storybox Plus selbst entfernt und Home Assistant neu gestartet wird: Nach einem Neustart ist dieser Hinweis weg, und alles bleibt. Die Dateien lassen sich auch später im Medienbrowser löschen (Medien → Meine Medien → Storybox Plus).",
+            "menu_options": {
+              "keep": "Bibliothek und Einstellungen behalten",
+              "delete": "Bibliothek und Einstellungen löschen"
+            }
+          },
+          "delete": {
+            "title": "Bibliothek löschen?",
+            "description": "Endgültig gelöscht werden: {files} Audiodateien der Bibliothek und {other} weitere Dateien von Storybox Plus (Albumbilder, Uploads, die auf die Cloud warten), etwa {size} MB in `{folder}`, sowie die Liste der Bibliothek, wer von anderen Geräten hochladen darf, und die Adresse der App Media Fetcher. Kapitel, die schon auf Figuren sind, bleiben in der Cloud. Andere Dateien im Ordner bleiben; der Ordner verschwindet nur, wenn er danach leer ist."
+          }
+        },
+        "abort": {
+          "set_up_again": "Storybox Plus ist wieder eingerichtet und nutzt die Bibliothek; nichts wurde gelöscht."
+        }
+      }
+    }
   }
 }

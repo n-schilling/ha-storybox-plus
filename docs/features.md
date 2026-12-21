@@ -225,7 +225,7 @@ The page shows the settings each box has, as the cloud names them, and changes t
 
 | Setting | Toniebox 2 | Toniebox 1 |
 |---|---|---|
-| name, maximum volume and maximum headphone volume | yes, any percent | yes, 25, 50, 75 or 100 % |
+| name, maximum volume and maximum headphone volume | yes, in percent (whether a box takes every percent written is not checked on a real Toniebox 2; one reported 74 and 60) | yes, 25, 50, 75 or 100 % |
 | light ring brightness; at bedtime: light ring, maximum volume and maximum headphone volume (percent) | yes | |
 | skipping chapters by tapping, the ear that skips forward, winding by tilting | yes | |
 | tilt and tap, tap direction, LED (on, dimmed, off) | | yes |
@@ -252,7 +252,7 @@ It acts on the change only, not on every poll: a brightness set in the app in be
 
 ## Bedtimes and the alarm
 
-A Toniebox 2 knows bedtimes, as the app keeps them in the cloud: a name, the days, the time to sleep and the time to wake up, and whether an alarm rings then, with its tone, volume and the sunrise light. The page lists them in a box's tab **Bedtimes** with a switch each; they are added, changed and deleted there.
+A Toniebox 2 knows bedtimes, as the app keeps them in the cloud: a name, the days, the time to sleep and the time to wake up, and whether an alarm rings then, with its tone, volume and the sunrise light. The page lists them in a box's tab **Bedtimes** with a switch each; they are added, changed and deleted there. How the cloud keeps them is learned from the community project and not checked against a real account: whether the list comes wrapped, and the shape of a bedtime the cloud creates (the debug log names the shape of the first one).
 
 The box keeps one timer, and the alarm rings when that timer ends; the app sets it only once, so a bedtime alone makes no box ring again. Storybox Plus sets it itself:
 

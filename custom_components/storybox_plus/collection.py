@@ -300,6 +300,16 @@ class Collection:
         """Return the entry with the ID as last read, if any; the folder is not read again."""
         return self._items.get(item_id)
 
+    def files(self) -> set[str]:
+        """Return the names of the files the store knows; the folder is not read again."""
+        return {item.file for item in self._items.values()}
+
+    async def async_forget(self) -> None:
+        """Forget every entry and remove the store; the files are the caller's to delete."""
+        async with self._lock:
+            self._items.clear()
+            await self._store.async_remove()
+
     def _get(self, item_id: str) -> Item:
         if (item := self._items.get(item_id)) is None:
             raise CollectionError("unknown_item")

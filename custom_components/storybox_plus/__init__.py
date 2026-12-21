@@ -36,6 +36,7 @@ from .frontend import (
     async_unregister_panel,
 )
 from .ids import account_identifier, box_of
+from .leftovers import async_offer as async_offer_leftovers, withdraw as withdraw_leftovers
 from .limits import Limits
 from .lists import FigureLists
 from .log import DATA_LOG, async_get_log, async_remove_log
@@ -136,6 +137,8 @@ def night_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
 
 async def async_setup_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> bool:
     """Set up one cloud account."""
+    # An account set up again keeps the library: the notice of what was left goes
+    withdraw_leftovers(hass)
     # The log level comes first, so the setup is logged at it
     log = await async_get_log(hass)
     session = async_get_clientsession(hass)
@@ -299,11 +302,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
 async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> None:
     """Forget the sums, the learned chapters, the favourites and lists of a removed account.
 
-    The log's settings and files go with the last account.
+    The log's settings and files go with the last account. The library and the
+    settings for uploads and the Media Fetcher app stay; a repair issue offers
+    to delete them (see leftovers).
     """
-    if not any(
+    last = not any(
         e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
-    ):
+    )
+    if last:
         await async_remove_log(hass)
         await async_remove_card_resource(hass)
     await analytics_store(hass, entry.entry_id).async_remove()
@@ -319,6 +325,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     await lists_store(hass, entry.entry_id).async_remove()
     await albums_store(hass, entry.entry_id).async_remove()
     await conversions_store(hass, entry.entry_id).async_remove()
+    if last:
+        await async_offer_leftovers(hass)
 
 
 async def async_remove_config_entry_device(

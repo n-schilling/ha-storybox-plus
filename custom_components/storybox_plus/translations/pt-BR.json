@@ -519,5 +519,29 @@
         "good_morning_beat": "Batida de bom dia"
       }
     }
+  },
+  "issues": {
+    "leftover_data": {
+      "title": "O Storybox Plus deixou a biblioteca para trás",
+      "fix_flow": {
+        "step": {
+          "init": {
+            "title": "A biblioteca ainda está aqui",
+            "description": "A última conta foi removida, mas a biblioteca fica caso o Storybox Plus seja configurado de novo: {files} arquivos de áudio (cerca de {size} MB) na pasta de mídia `{folder}`, junto com quem pode enviar de outros dispositivos e o endereço do app Media Fetcher. Manter é o padrão, e o Storybox Plus configurado de novo encontra a biblioteca como estava.\n\nDecida antes de remover o próprio Storybox Plus e reiniciar o Home Assistant: depois de reiniciar, este aviso some e tudo fica. Os arquivos também podem ser apagados mais tarde no navegador de mídia (Mídia → Minha mídia → Storybox Plus).",
+            "menu_options": {
+              "keep": "Manter a biblioteca e as configurações",
+              "delete": "Apagar a biblioteca e as configurações"
+            }
+          },
+          "delete": {
+            "title": "Apagar a biblioteca?",
+            "description": "Serão apagados para sempre: {files} arquivos de áudio da biblioteca e mais {other} arquivos do Storybox Plus (imagens de álbuns, envios aguardando a nuvem), cerca de {size} MB em `{folder}`, além da lista da biblioteca, de quem pode enviar de outros dispositivos e do endereço do app Media Fetcher. Os capítulos que já estão em figuras ficam na nuvem. Os outros arquivos da pasta ficam; a pasta só some se depois estiver vazia."
+          }
+        },
+        "abort": {
+          "set_up_again": "O Storybox Plus está configurado de novo e usa a biblioteca; nada foi apagado."
+        }
+      }
+    }
   }
 }
