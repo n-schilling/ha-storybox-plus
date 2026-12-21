@@ -19,7 +19,7 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ssl import client_context
 
-from .albums import CreativeAlbums, async_register_image_view
+from .albums import CreativeAlbums, async_register_image_view, async_remove_account_images
 from .analytics import Analytics, AnalyticsData
 from .battery import BatteryStats
 from .cloud import Auth, CloudAuthError, CloudClient, CloudError, PushClient, PushEvent, TokenSet
@@ -302,16 +302,24 @@ async def async_unload_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
 async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) -> None:
     """Forget the sums, the learned chapters, the favourites and lists of a removed account.
 
-    The log's settings and files go with the last account. The library and the
+    The pictures of its albums go too, unless an album of another account names
+    them. The log's settings and files go with the last account. The library and the
     settings for uploads and the Media Fetcher app stay; a repair issue offers
     to delete them (see leftovers).
     """
-    last = not any(
-        e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id
-    )
+    others = [e for e in hass.config_entries.async_entries(DOMAIN) if e.entry_id != entry.entry_id]
+    last = not others
     if last:
         await async_remove_log(hass)
         await async_remove_card_resource(hass)
+    else:
+        # Read before the account's store goes; the pictures of the last account
+        # stay with the library until the repair decides (see leftovers)
+        await async_remove_account_images(
+            hass,
+            albums_store(hass, entry.entry_id),
+            [albums_store(hass, e.entry_id) for e in others],
+        )
     await analytics_store(hass, entry.entry_id).async_remove()
     await details_store(hass, entry.entry_id).async_remove()
     await battery_store(hass, entry.entry_id).async_remove()

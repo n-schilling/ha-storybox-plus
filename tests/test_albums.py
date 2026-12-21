@@ -509,3 +509,83 @@ async def test_store_reads_only_what_fits(hass: HomeAssistant, hass_storage: dic
     assert kept.placement("t3") is None
     with pytest.raises(albums.AlbumError):
         await kept.async_create("   ")
+
+
+def _pic(n: str) -> str:
+    return f"{n * 32}-{'f' * 32}.png"
+
+
+def _album_store(hass_storage: dict[str, Any], entry_id: str, images: list[str]) -> None:
+    key = f"{DOMAIN}.{entry_id}.albums"
+    hass_storage[key] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": key,
+        "data": {
+            "albums": [
+                {"id": f"a{i}", "name": f"Album {i}", "items": [], "image": image}
+                for i, image in enumerate(images)
+            ],
+            "placements": {},
+        },
+    }
+
+
+async def test_removed_account_takes_its_pictures(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    hass_storage: dict[str, Any],
+    tmp_path: Path,
+) -> None:
+    """An account removed while others remain takes the pictures only its albums name."""
+    from .conftest import entry_for
+
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    folder = tmp_path / "Storybox Plus" / albums.IMAGE_FOLDER
+    folder.mkdir(parents=True)
+    own, shared, idle, missing, last = _pic("1"), _pic("2"), _pic("3"), _pic("4"), _pic("5")
+    for name in (own, shared, idle, last, "holiday.png"):
+        (folder / name).write_bytes(b"png")
+
+    main = entry_for(cloud.main)
+    second = entry_for(cloud.add_account("second", households=[{"id": "hh2", "name": "Zwei"}]))
+    # Never set up: its store is read all the same
+    idle_entry = entry_for(cloud.add_account("third", households=[{"id": "hh3", "name": "Drei"}]))
+    _album_store(hass_storage, main.entry_id, [own, shared])
+    _album_store(hass_storage, second.entry_id, [shared, last])
+    _album_store(hass_storage, idle_entry.entry_id, [idle, missing])
+    for entry in (main, second):
+        entry.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+    idle_entry.add_to_hass(hass)
+    await hass.async_block_till_done()
+
+    await hass.config_entries.async_remove(main.entry_id)
+    await hass.async_block_till_done()
+    assert sorted(p.name for p in folder.iterdir()) == sorted([shared, idle, last, "holiday.png"])
+    assert f"{DOMAIN}.{main.entry_id}.albums" not in hass_storage
+
+    # Not loaded, and one of its pictures is gone already
+    await hass.config_entries.async_remove(idle_entry.entry_id)
+    await hass.async_block_till_done()
+    assert sorted(p.name for p in folder.iterdir()) == sorted([shared, last, "holiday.png"])
+
+    # The last account leaves its pictures with the library: the repair decides
+    await hass.config_entries.async_remove(second.entry_id)
+    await hass.async_block_till_done()
+    assert sorted(p.name for p in folder.iterdir()) == sorted([shared, last, "holiday.png"])
+
+
+async def test_account_without_pictures(
+    hass: HomeAssistant, hass_storage: dict[str, Any], tmp_path: Path
+) -> None:
+    """An account whose albums have no picture deletes nothing."""
+    from homeassistant.helpers.storage import Store
+
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    _album_store(hass_storage, "e", [])
+    assert (
+        await albums.async_remove_account_images(hass, Store(hass, 1, f"{DOMAIN}.e.albums"), [])
+        == 0
+    )

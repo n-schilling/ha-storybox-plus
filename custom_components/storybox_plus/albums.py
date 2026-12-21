@@ -168,6 +168,10 @@ class CreativeAlbums:
 
     # ------------------------------------------------------------ reading
 
+    def images(self) -> set[str]:
+        """The file names of the albums' own pictures."""
+        return {album.image for album in self._albums.values() if album.image}
+
     def all(self) -> list[Album]:
         """Every album, by name."""
         return sorted(self._albums.values(), key=lambda a: (a.name.casefold(), a.id))
@@ -332,6 +336,42 @@ def _looks_like_image(data: bytes) -> bool:
 
 def _remove_image(folder: Path, name: str) -> None:
     (folder / name).unlink(missing_ok=True)
+
+
+def _remove_images(folder: Path, names: set[str]) -> int:
+    """Delete the pictures by name, only such as the albums name them; returns how many went."""
+    removed = 0
+    for name in names:
+        path = folder / name
+        if IMAGE_NAME.match(name) and path.is_file():
+            path.unlink()
+            removed += 1
+    return removed
+
+
+async def async_remove_account_images(
+    hass: HomeAssistant, store: Store[dict[str, Any]], others: list[Store[dict[str, Any]]]
+) -> int:
+    """Delete the pictures of an account's albums that no album of another account names.
+
+    Read from the stores, so it works for an entry that is not loaded too; the
+    caller removes the account's store afterwards. Returns how many went.
+    """
+
+    async def names(source: Store[dict[str, Any]]) -> set[str]:
+        albums = CreativeAlbums(source)
+        await albums.async_load()
+        return albums.images()
+
+    own = await names(store)
+    if not own:
+        return 0
+    for other in others:
+        own -= await names(other)
+    removed = await hass.async_add_executor_job(_remove_images, image_folder(hass), own)
+    if removed:
+        _LOGGER.info("Deleted %s pictures of the removed account's albums", removed)
+    return removed
 
 
 class AlbumImageView(HomeAssistantView):

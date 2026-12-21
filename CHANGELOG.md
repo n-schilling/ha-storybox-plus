@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - When the last account is removed and the library or the settings for uploads and the Media Fetcher app are left, Settings → Repairs says so, with how many files and where, and offers to keep them (the default) or to delete them after naming what goes. Only the files Storybox Plus put into the folder are deleted. The notice lasts until Home Assistant restarts and goes when an account is set up again, which finds the library as it was.
+- Removing one of several accounts deletes the pictures of its creative albums, except those an album of another account names; before, they stayed in the library's folder without an album.
 
 ### Changed
 
