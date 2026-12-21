@@ -27,14 +27,6 @@ They use an installed Google Chrome, otherwise Playwright's Chromium (`.venv-pan
 
 Releases: CI runs on `dev`; once it is green, push that commit to `main`. CI does not run again there: the release workflow checks that CI passed for the commit, then tags the version from `manifest.json` and publishes a GitHub release with its CHANGELOG section; the Marketplace offers it as an update.
 
-For testing on a Home Assistant OS host before a release (copies the files, writes the deployed commit for the page and restarts Home Assistant):
-
-```bash
-scripts/deploy.sh <ssh-host>
-```
-
-The page shows the version and that commit at the bottom; `-dirty` marks files that differ from it.
-
 To see which genres, minimum ages and languages the bought figures of an account carry, `scripts/library_values.py` signs in once (e-mail and password asked for in the terminal, not stored; no offline token, so Home Assistant's login stays as it is), reads the library and prints each value with how many figures carry it. `--out file.json` also writes every figure with its values; that file holds titles and IDs of the account, keep it private. Standard library only:
 
 ```bash
