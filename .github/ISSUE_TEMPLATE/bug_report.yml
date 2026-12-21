@@ -6,7 +6,7 @@ body:
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected and what happened instead.
+      description: What you did, what you expected and what happened instead. Please leave out names and places of real people.
     validations:
       required: true
   - type: input
@@ -21,20 +21,22 @@ body:
     attributes:
       label: Home Assistant version
       description: From Settings → About.
-      placeholder: e.g. 2026.10.0
+      placeholder: e.g. 2026.12.3
     validations:
       required: true
-  - type: input
-    id: display
+  - type: dropdown
+    id: box
     attributes:
-      label: Display model and firmware
-      description: From the display's web interface or its device page in Home Assistant.
-      placeholder: e.g. SAWD-3A1XE10EU2, firmware 2.8.2
+      label: Toniebox
+      options:
+        - Toniebox 1
+        - Toniebox 2
+        - Both
     validations:
       required: true
   - type: textarea
     id: log
     attributes:
       label: Diagnostics or log
-      description: Download the diagnostics from the integration's page; they hold no password, address or announcement texts. Copied log lines can contain addresses and URLs, please check them before posting.
+      description: Download the diagnostics from the integration's page; they hold no token or account ID. Copied log lines can contain names of boxes and figures, please check them before posting.
       render: text
