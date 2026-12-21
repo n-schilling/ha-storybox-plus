@@ -3,7 +3,8 @@
 Back to the [README](../README.md).
 
 ```bash
-uv venv --python 3.14 && uv pip install -r requirements_test.txt
+uv venv --python 3.14 && uv pip install -r requirements_test.txt \
+  -c "https://raw.githubusercontent.com/home-assistant/core/$(sed -n 's/^pytest-homeassistant==//p' requirements_test.txt)/homeassistant/package_constraints.txt"
 scripts/check.sh
 ```
 
