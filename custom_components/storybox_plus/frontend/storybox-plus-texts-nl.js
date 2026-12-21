@@ -1,6 +1,6 @@
 // Storybox Plus: the texts of the page and the dashboard card in Dutch, fetched
 // by storybox-plus-common.js when a user's language needs them. A text missing
-// here shows in English; .github/scripts/check-translations.py checks the keys.
+// here shows in English; .github/scripts/check-page-texts.py checks the keys.
 export default {
   "cardName": "Toniebox",
   "cardDescription": "Wat er op de Tonieboxen 2 speelt, met hun knoppen.",

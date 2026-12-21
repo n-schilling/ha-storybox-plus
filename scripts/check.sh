@@ -71,6 +71,7 @@ run "Changelog has the version $version" bash -c \
 run "Translations match strings.json" \
     diff custom_components/storybox_plus/strings.json custom_components/storybox_plus/translations/en.json
 run "Every language has every text" "$PYTHON" .github/scripts/check-translations.py
+run "Every language has every page text" "$PYTHON" .github/scripts/check-page-texts.py
 run "Links of the README and the documents" "$PYTHON" .github/scripts/check-links.py
 run "Strict typing" "$MYPY" custom_components
 run "Tests" "$PYTEST" -q \
