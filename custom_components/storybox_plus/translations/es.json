@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Sugerir una figura",
-      "description": "Elige al azar una figura comprada que encaje con el género, la edad, el idioma y las listas indicados, sin las figuras que están en una caja, las bloqueadas ni las que agotaron su límite de escucha. Responde también con los géneros, edades, idiomas y listas de la colección.",
+      "description": "Elige al azar una figura comprada, un Tune o un álbum creativo que encaje con el género, la edad, el idioma y las listas indicados, sin las figuras que están en una caja, las bloqueadas ni las que agotaron su límite de escucha. Responde también con los géneros, edades, idiomas y listas de la colección.",
       "fields": {
         "genre": {
           "name": "Géneros",

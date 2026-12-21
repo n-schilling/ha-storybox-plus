@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Sugerir um Tonie",
-      "description": "Escolhe ao acaso um Tonie comprado que combine com o gênero, a idade, o idioma e as listas, deixando de fora os que estão numa caixa, os bloqueados e os com limite esgotado. Responde também com os gêneros, idades, idiomas e listas da coleção.",
+      "description": "Escolhe ao acaso um Tonie comprado, um Tune ou um álbum criativo que combine com o gênero, a idade, o idioma e as listas, deixando de fora os que estão numa caixa, os bloqueados e os com limite esgotado. Responde também com os gêneros, idades, idiomas e listas da coleção.",
       "fields": {
         "genre": {
           "name": "Gêneros",

@@ -112,7 +112,7 @@ The integration has no options of its own; what can be chosen sits on the page, 
 
 ### Removal
 
-**Settings → Devices & services → Storybox Plus → ⋮ → Delete** removes the devices, the entities, the stores and the page. The cloud account is not changed; the token Home Assistant held simply expires. Then remove the integration in the Marketplace and restart. After a fully manual installation, delete the folder `custom_components/storybox_plus` instead and restart.
+**Settings → Devices & services → Storybox Plus → ⋮ → Delete** removes the devices, the entities, the account's stores, the page and the dashboard cards' resource. The library stays: its files in the media folder `Storybox Plus` (delete it in the media browser if it is no longer wanted) and its store, together with who may upload from other devices and the Media Fetcher app's address. The cloud account is not changed; the token Home Assistant held simply expires. Then remove the integration in the Marketplace and restart. After a fully manual installation, delete the folder `custom_components/storybox_plus` instead and restart.
 
 ## Development
 

@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Suggest a figure",
-      "description": "Picks one bought figure at random that fits the genre, age, language and lists given, leaving out figures on a box, blocked ones and those whose listening limit is used up. Answers also with the genres, ages, languages and lists the collection has.",
+      "description": "Picks one bought figure, Tune or creative album at random that fits the genre, age, language and lists given, leaving out figures on a box, blocked ones and those whose listening limit is used up. Answers also with the genres, ages, languages and lists the collection has.",
       "fields": {
         "genre": {
           "name": "Genres",

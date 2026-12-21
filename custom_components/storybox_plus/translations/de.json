@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Figur vorschlagen",
-      "description": "Wählt zufällig eine gekaufte Figur, die zu Genre, Alter, Sprache und Listen passt; Figuren auf einer Box, blockierte und solche mit verbrauchter Höchstspieldauer bleiben außen vor. Antwortet auch mit den Genres, Altersstufen, Sprachen und Listen der Sammlung.",
+      "description": "Wählt zufällig eine gekaufte Figur, einen Tune oder ein Kreativalbum, die zu Genre, Alter, Sprache und Listen passt; Figuren auf einer Box, blockierte und solche mit verbrauchter Höchstspieldauer bleiben außen vor. Antwortet auch mit den Genres, Altersstufen, Sprachen und Listen der Sammlung.",
       "fields": {
         "genre": {
           "name": "Genres",

@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Zaproponuj figurkę",
-      "description": "Losuje kupioną figurkę pasującą do gatunku, wieku, języka i list, pomijając figurki na boxie, zablokowane i te z wyczerpanym limitem. Odpowiada też gatunkami, wiekiem, językami i listami kolekcji.",
+      "description": "Losuje kupioną figurkę, Tune lub album kreatywny pasujące do gatunku, wieku, języka i list, pomijając figurki na boxie, zablokowane i te z wyczerpanym limitem. Odpowiada też gatunkami, wiekiem, językami i listami kolekcji.",
       "fields": {
         "genre": {
           "name": "Gatunki",

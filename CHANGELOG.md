@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [2.16.2] - 2026-12-21
 
+### Changed
+
+- The description of the action `storybox_plus.suggest_figure` names Tunes and creative albums beside bought figures, as it suggests them.
+
 ### Removed
 
 - The bottom of the setup overview names only the version, no commit any more.

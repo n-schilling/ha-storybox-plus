@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Suggerisci un personaggio",
-      "description": "Sceglie a caso un personaggio acquistato adatto a genere, età, lingua e liste indicati, esclusi quelli su una box, quelli bloccati e quelli con il limite di ascolto esaurito. Risponde anche con i generi, le età, le lingue e le liste della collezione.",
+      "description": "Sceglie a caso un personaggio acquistato, un Tune o un album creativo adatto a genere, età, lingua e liste indicati, esclusi quelli su una box, quelli bloccati e quelli con il limite di ascolto esaurito. Risponde anche con i generi, le età, le lingue e le liste della collezione.",
       "fields": {
         "genre": {
           "name": "Generi",

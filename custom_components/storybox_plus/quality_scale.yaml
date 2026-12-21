@@ -1,16 +1,17 @@
 # Integration quality scale, checked against the rules of Home Assistant 2026.10.
 # hassfest only validates this file for core integrations; it documents the
-# state of this custom integration rule by rule. "todo" marks what the first
-# release still needs.
+# state of this custom integration rule by rule; tests/test_quality_scale.py
+# checks that every rule up to Platinum is done or exempt with a reason.
 rules:
   # Bronze
   action-setup:
     status: done
     comment: >-
-      The actions of the media player (sleep timer, favourites) are entity
-      actions registered with its platform. The four actions for automations
-      (add_chapter, remove_chapters, shuffle_chapters, set_box_settings) are
-      registered in async_setup and look up the loaded entries when called.
+      The actions of the media player (sleep timer, favourites, wake-up light,
+      keep awake) are entity actions registered with its platform. The four
+      actions for automations (add_chapter, remove_chapters, shuffle_chapters,
+      set_box_settings) and suggest_figure are registered in async_setup and
+      look up the loaded entries when called.
   appropriate-polling:
     status: done
     comment: >-

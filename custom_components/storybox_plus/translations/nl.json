@@ -484,7 +484,7 @@
     },
     "suggest_figure": {
       "name": "Figuur voorstellen",
-      "description": "Kiest willekeurig een gekochte figuur die past bij genre, leeftijd, taal en lijsten, zonder figuren op een box, geblokkeerde en figuren waarvan de limiet op is. Antwoordt ook met de genres, leeftijden, talen en lijsten van de verzameling.",
+      "description": "Kiest willekeurig een gekochte figuur, Tune of creatief album die past bij genre, leeftijd, taal en lijsten, zonder figuren op een box, geblokkeerde en figuren waarvan de limiet op is. Antwoordt ook met de genres, leeftijden, talen en lijsten van de verzameling.",
       "fields": {
         "genre": {
           "name": "Genres",
