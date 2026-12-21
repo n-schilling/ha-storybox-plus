@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 import re
-from typing import Any
 from unittest.mock import patch
 
 from pytest_homeassistant.common import MockConfigEntry
@@ -17,7 +16,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.loader import async_get_integration
 from homeassistant.setup import async_setup_component
 
-from custom_components.storybox_plus import frontend, websocket
+from custom_components.storybox_plus import frontend
 from custom_components.storybox_plus.const import (
     DOMAIN,
     FRONTEND_URL_BASE,
@@ -113,22 +112,13 @@ async def test_page_gets_the_version_of_the_manifest(
     push: PushChannels,
     setup_entry: MockConfigEntry,
     hass_ws_client: WebSocketGenerator,
-    monkeypatch: Any,
-    tmp_path: Path,
 ) -> None:
-    """The overview carries the manifest's version, and a commit only for a test deployment."""
+    """The overview carries the manifest's version."""
     integration = await async_get_integration(hass, DOMAIN)
     client = await hass_ws_client(hass)
     await client.send_json_auto_id({"type": f"{DOMAIN}/overview"})
     about = (await client.receive_json())["result"]["about"]
-    assert about == {"version": str(integration.version), "commit": None}
-    # A test deployment wrote the commit next to the files
-    (tmp_path / "BUILD").write_text("abc1234\n", encoding="utf-8")
-    monkeypatch.setattr(websocket, "__file__", str(tmp_path / "websocket.py"))
-    hass.data.pop(websocket.DATA_ABOUT)
-    await client.send_json_auto_id({"type": f"{DOMAIN}/overview"})
-    about = (await client.receive_json())["result"]["about"]
-    assert about == {"version": str(integration.version), "commit": "abc1234"}
+    assert about == {"version": str(integration.version)}
 
 
 def test_page_keeps_no_version_of_its_own() -> None:

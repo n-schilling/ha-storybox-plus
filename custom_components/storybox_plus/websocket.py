@@ -57,15 +57,7 @@ from .cloud import (
     Tune,
 )
 from .cloud.models import SETTING_FIELDS
-from .const import (
-    ALBUM_PREFIX,
-    AUDIO_TYPES,
-    BUILD_FILE,
-    DOMAIN,
-    OWN_KEYS,
-    TESTED_BACKEND_RELEASE,
-    TUNE_PREFIX,
-)
+from .const import ALBUM_PREFIX, AUDIO_TYPES, DOMAIN, OWN_KEYS, TESTED_BACKEND_RELEASE, TUNE_PREFIX
 from .coordinator import (
     BoxError,
     BoxState,
@@ -97,7 +89,7 @@ from .suggest import choices
 _LOGGER = logging.getLogger(__name__)
 
 DATA_WEBSOCKET: HassKey[bool] = HassKey(f"{DOMAIN}_websocket")
-DATA_ABOUT: HassKey[dict[str, str | None]] = HassKey(f"{DOMAIN}_about")
+DATA_ABOUT: HassKey[dict[str, str]] = HassKey(f"{DOMAIN}_about")
 
 # What the page is told when a chapter change is refused
 _CHAPTER_MESSAGES = {
@@ -673,24 +665,12 @@ def _alarm_dict(alarm: Alarm | None) -> dict[str, Any] | None:
     return {"tone": alarm.tone, "volume": alarm.volume, "morning_light": alarm.morning_light}
 
 
-async def _about(hass: HomeAssistant) -> dict[str, str | None]:
-    """The version the page shows at its bottom, and the commit of a test deployment.
-
-    The version is the manifest's; only scripts/deploy.sh writes a commit,
-    so a release shows none.
-    """
+async def _about(hass: HomeAssistant) -> dict[str, str]:
+    """The version the page shows at its bottom: the manifest's."""
     if (about := hass.data.get(DATA_ABOUT)) is None:
         integration = await async_get_integration(hass, DOMAIN)
-        commit = await hass.async_add_executor_job(_read_commit)
-        about = hass.data[DATA_ABOUT] = {"version": str(integration.version), "commit": commit}
+        about = hass.data[DATA_ABOUT] = {"version": str(integration.version)}
     return about
-
-
-def _read_commit() -> str | None:
-    try:
-        return (Path(__file__).parent / BUILD_FILE).read_text(encoding="utf-8").strip() or None
-    except OSError:
-        return None
 
 
 def _member_dict(member: Member) -> dict[str, Any]:

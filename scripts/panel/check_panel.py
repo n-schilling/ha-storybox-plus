@@ -250,17 +250,7 @@ class Instance:
         shutil.copytree(
             INTEGRATION,
             self.config / "custom_components" / "storybox_plus",
-            ignore=shutil.ignore_patterns("__pycache__", "BUILD"),
-        )
-        commit = subprocess.run(
-            ["git", "rev-parse", "--short=12", "HEAD"],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-        ).stdout.strip()
-        (self.config / "custom_components" / "storybox_plus" / "BUILD").write_text(
-            commit or "panel-check"
+            ignore=shutil.ignore_patterns("__pycache__"),
         )
         pictures = self.config / "www" / "storybox-demo"
         pictures.mkdir(parents=True)
@@ -643,7 +633,7 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                 about = page.locator(f"{PANEL} .about")
                 if path == "setup/overview":
                     text = await about.inner_text()
-                    expect(text.startswith(f"Storybox Plus {_version()} · commit "), text)
+                    expect(text == f"Storybox Plus {_version()}", text)
                 else:
                     expect(await about.count() == 0, "a version line")
             except AssertionError as err:

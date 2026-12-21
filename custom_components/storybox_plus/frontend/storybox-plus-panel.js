@@ -4409,7 +4409,7 @@ if (!customElements.get("storybox-plus-panel")) {
         `<span class="supporting">${esc(done == null ? "…" : done ? t.sInstalled : t.sOptional)}</span></div>${this._help(help)}</div>`).join("");
       html += this._section(t.extrasTitle, extras, { cls: "list" });
       const a = o.about;
-      if (a?.version) html += `<div class="about">${esc(fill(a.commit ? t.aboutCommit : t.about, a))}</div>`;
+      if (a?.version) html += `<div class="about">${esc(fill(t.about, a))}</div>`;
       return html;
     }
 

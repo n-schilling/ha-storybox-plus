@@ -125,7 +125,6 @@ export default {
   "asOf": "A las {t}",
   "loading": "Cargando …",
   "about": "Storybox Plus {version}",
-  "aboutCommit": "Storybox Plus {version} · commit {commit}",
   "errDetail": "Mensaje",
   "e_not_loaded": "La cuenta no está cargada.",
   "e_not_found": "Esto ya no existe. Actualiza e inténtalo de nuevo.",

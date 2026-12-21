@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.16.2] - 2026-12-21
+
+### Removed
+
+- The bottom of the setup overview names only the version, no commit any more.
+
 ## [2.16.1] - 2026-12-21
 
 ### Changed

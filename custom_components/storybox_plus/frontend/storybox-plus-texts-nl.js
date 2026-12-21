@@ -125,7 +125,6 @@ export default {
   "asOf": "Per {t}",
   "loading": "Laden …",
   "about": "Storybox Plus {version}",
-  "aboutCommit": "Storybox Plus {version} · commit {commit}",
   "errDetail": "Bericht",
   "e_not_loaded": "Het account is niet geladen.",
   "e_not_found": "Dit bestaat inmiddels niet meer. Vernieuw en probeer het opnieuw.",

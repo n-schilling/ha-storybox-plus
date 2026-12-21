@@ -91,8 +91,6 @@ PANEL_ELEMENT = "storybox-plus-panel"
 PANEL_URL_PATH = "storybox-plus"
 PANEL_TITLE = "Storybox Plus"
 PANEL_ICON = "mdi:teddy-bear"
-# Written by scripts/deploy.sh: the commit a test deployment comes from
-BUILD_FILE = "BUILD"
 # The largest audio file taken from a media source or an upload; the cloud takes 90 minutes at most
 MEDIA_MAX_BYTES = 200 * 1024 * 1024
 
