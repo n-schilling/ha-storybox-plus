@@ -34,10 +34,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/ci-passed.sh "${GITHUB_REPOSITORY}" "${GITHUB_SHA}"
-      # No release while the repository is private: the first release is the
-      # public one. Until then the check above is the whole gate
       - name: Release the version
-        if: ${{ !github.event.repository.private }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
