@@ -1,8 +1,9 @@
-"""Check that the links between the README and the documents in docs/ lead somewhere.
+"""Check that the links between the documents of the repository lead somewhere.
 
-Every relative link and picture in README.md and docs/*.md must name a file
+Every relative link and picture in the Markdown files at the top, one folder
+down (DOCS.md and CHANGELOG.md of an app) and under docs/ must name a file
 that exists, and every anchor a heading of the file it points into. Links to
-the web are not followed.
+the web are not followed. Shared: unchanged in every repository.
 
 Usage: python3 .github/scripts/check-links.py
 """
@@ -20,7 +21,8 @@ HEADING = re.compile(r"^#{1,6} (.+)$")
 
 def slug(heading: str) -> str:
     """The anchor GitHub gives a heading."""
-    text = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading)
+    text = re.sub(r"[^\w\- ]", "", text.strip().lower())
     return text.replace(" ", "-")
 
 
@@ -60,9 +62,23 @@ def problems(path: Path) -> list[str]:
     return out
 
 
+def documents() -> list[Path]:
+    """The Markdown files, without hidden folders such as virtual environments."""
+    found = {*ROOT.glob("*.md"), *ROOT.glob("*/*.md"), *ROOT.glob("docs/**/*.md")}
+    return sorted(
+        path
+        for path in found
+        if not any(part.startswith(".") for part in path.relative_to(ROOT).parts)
+    )
+
+
 def main() -> int:
     found: list[str] = []
-    for path in [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]:
+    paths = documents()
+    if not paths:
+        print("no documents found")
+        return 1
+    for path in paths:
         found += problems(path)
     for line in found:
         print(line)
