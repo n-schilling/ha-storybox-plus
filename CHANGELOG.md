@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The formats of a library file are offered in a small overlay instead of a form above the list: one row per format with a short note (unchanged, smaller with a little less quality, larger but not better); a row picked starts the download, and while Home Assistant converts, the row says so.
+
 ## [2.16.0] - 2026-12-21
 
 ### Added

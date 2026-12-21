@@ -57,8 +57,8 @@ if (!customElements.get("storybox-plus-panel")) {
     { value: "mp3", label: "MP3" },
     { value: "m4a", label: "M4A (AAC)" },
     { value: "opus", label: "Opus" },
-    { value: "flac", label: "FLAC" },
-    { value: "wav", label: "WAV" },
+    { value: "flac", label: "FLAC", lossless: true },
+    { value: "wav", label: "WAV", lossless: true },
   ];
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
   const AUTOMATION_NEW_PATH = "/config/automation/edit/new";
@@ -1239,11 +1239,11 @@ if (!customElements.get("storybox-plus-panel")) {
           this._addFromCollection(arg);
           return;
         case "colldl":
-          if (!this._coll.busy) this._coll = { exporting: arg, format: "original" };
+          if (!this._export?.busy) this._export = { id: arg };
           this._render();
           return;
-        case "colldlok":
-          this._exportItem();
+        case "colldlfmt":
+          this._exportItem(arg);
           return;
         case "dismiss":
           if (arg === "done") this._done = null;
@@ -1476,6 +1476,7 @@ if (!customElements.get("storybox-plus-panel")) {
         <div id="lists"></div>
         <div id="favchoice"></div>
         <div id="listnew"></div>
+        <div id="export"></div>
         <input type="file" id="upload" accept="${AUDIO_TYPES}" multiple hidden>
         <input type="file" id="albumimage" accept="${IMAGE_TYPES}" hidden>`;
       const frame = this.shadowRoot.getElementById("frame");
@@ -1503,6 +1504,7 @@ if (!customElements.get("storybox-plus-panel")) {
       this._renderLists();
       this._renderFavChoice();
       this._renderListForm();
+      this._renderExport();
     }
 
     _update() {
@@ -3897,7 +3899,6 @@ if (!customElements.get("storybox-plus-panel")) {
           { title: c.title }, (v) => { c.title = v.title || ""; }, { enter: "collrenok" })}` +
           `${this._btn("collrenok", t.apply, "check", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>`;
       }
-      if (c.exporting && items.some((i) => i.id === c.exporting)) body += this._exportForm(c, busy);
       const rows = items.map((i) => {
         if (c.del === i.id) {
           const inAlbums = this._albumNamesOf(i.id);
@@ -3955,43 +3956,77 @@ if (!customElements.get("storybox-plus-panel")) {
       this._render();
     }
 
-    // The formats a file of the library can be saved in: its own first, then those Home Assistant converts to
-    _exportForm(c, busy) {
+    // A file of the library saved in a format picked in a small overlay: as it is first, then those
+    // Home Assistant converts to. A row picked starts at once; while it converts, the overlay says so
+    _renderExport() {
+      const host = this.shadowRoot.getElementById("export");
+      if (!host) return;
       const t = this._t;
-      const item = this._collItem(c.exporting);
-      const own = (/\.([^./]+)$/.exec(item.media_id)?.[1] || "").toLowerCase();
-      const options = [{ value: "original", label: fill(t.collOriginal, { e: own.toUpperCase() || "?" }) },
-        ...EXPORT_FORMATS.filter((f) => f.value !== own)];
-      if (c.busy) {
-        return `<div class="form-row"><ha-spinner size="small"></ha-spinner><span class="muted">${esc(fill(t.collConverting, { t: item.title }))}</span></div>`;
+      let dialog = host.firstElementChild;
+      const ex = this._export;
+      const item = ex ? this._collItem(ex.id) : null;
+      if (!item || this._area !== "figures" || this._page !== "collection") {
+        if (!ex?.busy) this._export = null;
+        if (dialog) dialog.open = false;
+        return;
       }
-      return `<div class="form-row">${this._formSlot("collfmt", [{ name: "format", label: `${t.collFormat}: ${item.title}`, required: true,
-        selector: { select: { mode: "dropdown", options } } }], { format: c.format }, (v) => { c.format = v.format || "original"; }, { enter: "colldlok" })}` +
-        `${this._btn("colldlok", t.collDownload, "download", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>` +
-        `<div class="muted">${esc(t.collFormatHint)}</div>`;
+      if (!dialog) {
+        dialog = document.createElement("ha-dialog");
+        this._exportHtml = null;
+        dialog.addEventListener("closed", (e) => {
+          if (e.target !== dialog) return;
+          // A conversion under way still ends in the download
+          if (!this._export?.busy) this._export = null;
+          else this._export.hidden = true;
+          dialog.remove();
+        });
+        host.append(dialog);
+      }
+      if (ex.hidden) return;
+      dialog.width = "small";
+      dialog.headerTitle = t.collSaveAs;
+      dialog.headerSubtitle = item.title;
+      const own = (/\.([^./]+)$/.exec(item.media_id)?.[1] || "").toLowerCase();
+      const choice = (fmt, label, sub) => {
+        const running = ex.busy === fmt;
+        return `<div class="fav-choice" role="button" tabindex="0" data-act="colldlfmt:${fmt}"${ex.busy ? ' aria-disabled="true" disabled' : ""}>` +
+          `${running ? '<ha-spinner size="small"></ha-spinner>' : icon("download")}` +
+          `<span class="text"><span class="headline">${esc(label)}</span><span class="supporting">${esc(running ? t.collConverting : sub)}</span></span></div>`;
+      };
+      const html = `<div class="fav-choices">` +
+        choice("original", fill(t.collOriginal, { e: own.toUpperCase() || "?" }), t.collAsIs) +
+        EXPORT_FORMATS.filter((f) => f.value !== own)
+          .map((f) => choice(f.value, f.label, f.lossless ? t.collLossless : t.collLossy)).join("") +
+        `</div>${ex.error ? this._errHtml(ex.error) : ""}`;
+      if (html !== this._exportHtml) {
+        this._exportHtml = html;
+        dialog.innerHTML = html;
+      }
+      dialog.open = true;
     }
 
-    // A file of the library saved on this device in the format picked: as it is, or converted by Home Assistant first
-    async _exportItem() {
-      const c = this._coll;
-      const item = this._collItem(c.exporting);
-      if (!this._hass || !item || c.busy) return;
-      if (!c.format || c.format === "original") {
-        this._coll = {};
+    // The format picked: the file as it is, or converted by Home Assistant first; done, the overlay closes
+    async _exportItem(fmt) {
+      const ex = this._export;
+      const item = ex ? this._collItem(ex.id) : null;
+      if (!this._hass || !item || ex.busy) return;
+      if (fmt === "original") {
+        this._export = null;
         this._render();
         await this._downloadItem(item);
         return;
       }
-      c.busy = true;
-      this._note = null;
+      ex.busy = fmt;
+      ex.error = null;
       this._render();
       try {
-        const { url, name } = await this._hass.callWS({ type: "storybox_plus/collection/export", item_id: item.id, format: c.format });
+        const { url, name } = await this._hass.callWS({ type: "storybox_plus/collection/export", item_id: item.id, format: fmt });
         this._saveLink(url, name);
-        this._coll = {};
+        if (this._export === ex) this._export = null;
       } catch (err) {
-        c.busy = false;
-        this._note = this._error(err);
+        ex.busy = null;
+        ex.hidden = false;
+        ex.error = this._error(err);
       }
       this._render();
     }

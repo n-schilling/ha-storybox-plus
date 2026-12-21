@@ -2072,16 +2072,25 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             return await names() == ["Moon song"]
 
         await _until(renamed, "the new title")
-        # Downloaded from its row under its title, as it lies in the library: the format
-        # form opens with the original picked, and converting offers the other formats
+        # Downloaded from its row: a small overlay offers the file as it is and the formats
+        # Home Assistant converts to, its own format only once; as it is, it keeps its bytes
         await (
             page.locator(f"{PANEL} .item", has_text="Moon song")
             .locator("[data-act^='colldl:']")
             .click()
         )
-        await page.locator(f"{PANEL} .haform[data-form=collfmt]").wait_for()
+        overlay = page.locator(f"{PANEL} #export ha-dialog")
+        await overlay.locator("[data-act='colldlfmt:original']").wait_for()
+        offered = await overlay.locator("[data-act^='colldlfmt:']").evaluate_all(
+            "rows => rows.map((r) => r.dataset.act.split(':')[1])"
+        )
+        expect(offered == ["original", "m4a", "opus", "flac", "wav"], f"formats {offered}")
+        if shots is not None:
+            await page.mouse.move(0, 0)
+            await page.wait_for_timeout(500)
+            await page.screenshot(path=str(shots / "ui-library-export.png"))
         async with page.expect_download() as download:
-            await page.locator(f"{PANEL} ha-button[data-act=colldlok]").click()
+            await overlay.locator("[data-act='colldlfmt:original']").click()
         got = await download.value
         expect(got.suggested_filename == "Moon song.mp3", got.suggested_filename)
         data = await asyncio.to_thread(Path(await got.path()).read_bytes)
