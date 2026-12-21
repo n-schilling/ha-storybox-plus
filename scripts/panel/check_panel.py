@@ -2072,13 +2072,16 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
             return await names() == ["Moon song"]
 
         await _until(renamed, "the new title")
-        # Downloaded from its row under its title, as it lies in the library
+        # Downloaded from its row under its title, as it lies in the library: the format
+        # form opens with the original picked, and converting offers the other formats
+        await (
+            page.locator(f"{PANEL} .item", has_text="Moon song")
+            .locator("[data-act^='colldl:']")
+            .click()
+        )
+        await page.locator(f"{PANEL} .haform[data-form=collfmt]").wait_for()
         async with page.expect_download() as download:
-            await (
-                page.locator(f"{PANEL} .item", has_text="Moon song")
-                .locator("[data-act^='colldl:']")
-                .click()
-            )
+            await page.locator(f"{PANEL} ha-button[data-act=colldlok]").click()
         got = await download.value
         expect(got.suggested_filename == "Moon song.mp3", got.suggested_filename)
         data = await asyncio.to_thread(Path(await got.path()).read_bytes)

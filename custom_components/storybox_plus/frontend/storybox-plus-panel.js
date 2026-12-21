@@ -52,6 +52,14 @@ if (!customElements.get("storybox-plus-panel")) {
   const IMAGE_TYPES = "image/png,image/jpeg,image/webp";
   // The key of the library's uploads among those of the figures
   const COLLECTION = "@collection";
+  // What Home Assistant converts a file of the library into (export.FORMATS of the integration)
+  const EXPORT_FORMATS = [
+    { value: "mp3", label: "MP3" },
+    { value: "m4a", label: "M4A (AAC)" },
+    { value: "opus", label: "Opus" },
+    { value: "flac", label: "FLAC" },
+    { value: "wav", label: "WAV" },
+  ];
   // Home Assistant's editor for a new automation; a snippet is pasted there in YAML
   const AUTOMATION_NEW_PATH = "/config/automation/edit/new";
   // Period, days asked from the backend (null: since the setup)
@@ -1231,7 +1239,11 @@ if (!customElements.get("storybox-plus-panel")) {
           this._addFromCollection(arg);
           return;
         case "colldl":
-          this._downloadItem(arg);
+          if (!this._coll.busy) this._coll = { exporting: arg, format: "original" };
+          this._render();
+          return;
+        case "colldlok":
+          this._exportItem();
           return;
         case "dismiss":
           if (arg === "done") this._done = null;
@@ -3885,6 +3897,7 @@ if (!customElements.get("storybox-plus-panel")) {
           { title: c.title }, (v) => { c.title = v.title || ""; }, { enter: "collrenok" })}` +
           `${this._btn("collrenok", t.apply, "check", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>`;
       }
+      if (c.exporting && items.some((i) => i.id === c.exporting)) body += this._exportForm(c, busy);
       const rows = items.map((i) => {
         if (c.del === i.id) {
           const inAlbums = this._albumNamesOf(i.id);
@@ -3942,26 +3955,70 @@ if (!customElements.get("storybox-plus-panel")) {
       this._render();
     }
 
-    // A file of the library saved on this device, named after its title with its own ending;
+    // The formats a file of the library can be saved in: its own first, then those Home Assistant converts to
+    _exportForm(c, busy) {
+      const t = this._t;
+      const item = this._collItem(c.exporting);
+      const own = (/\.([^./]+)$/.exec(item.media_id)?.[1] || "").toLowerCase();
+      const options = [{ value: "original", label: fill(t.collOriginal, { e: own.toUpperCase() || "?" }) },
+        ...EXPORT_FORMATS.filter((f) => f.value !== own)];
+      if (c.busy) {
+        return `<div class="form-row"><ha-spinner size="small"></ha-spinner><span class="muted">${esc(fill(t.collConverting, { t: item.title }))}</span></div>`;
+      }
+      return `<div class="form-row">${this._formSlot("collfmt", [{ name: "format", label: `${t.collFormat}: ${item.title}`, required: true,
+        selector: { select: { mode: "dropdown", options } } }], { format: c.format }, (v) => { c.format = v.format || "original"; }, { enter: "colldlok" })}` +
+        `${this._btn("colldlok", t.collDownload, "download", { look: "filled", disabled: busy })}${this._btn("collno", t.cancel, "close", { disabled: busy })}</div>` +
+        `<div class="muted">${esc(t.collFormatHint)}</div>`;
+    }
+
+    // A file of the library saved on this device in the format picked: as it is, or converted by Home Assistant first
+    async _exportItem() {
+      const c = this._coll;
+      const item = this._collItem(c.exporting);
+      if (!this._hass || !item || c.busy) return;
+      if (!c.format || c.format === "original") {
+        this._coll = {};
+        this._render();
+        await this._downloadItem(item);
+        return;
+      }
+      c.busy = true;
+      this._note = null;
+      this._render();
+      try {
+        const { url, name } = await this._hass.callWS({ type: "storybox_plus/collection/export", item_id: item.id, format: c.format });
+        this._saveLink(url, name);
+        this._coll = {};
+      } catch (err) {
+        c.busy = false;
+        this._note = this._error(err);
+      }
+      this._render();
+    }
+
+    // A file of the library as it is, named after its title with its own ending;
     // Home Assistant hands out a signed address for it, the browser stores it as it comes
-    async _downloadItem(id) {
-      const item = this._collItem(id);
-      if (!this._hass || !item) return;
+    async _downloadItem(item) {
       try {
         const { url } = await this._hass.callWS({ type: "media_source/resolve_media", media_content_id: item.media_id });
         const ending = /\.[^./]+$/.exec(item.media_id)?.[0] || "";
         const name = item.title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, "_").trim() || "audio";
-        const link = document.createElement("a");
-        link.href = this._hass.hassUrl(url);
-        link.download = `${name}${ending}`;
-        link.rel = "noopener";
-        document.body.append(link);
-        link.click();
-        link.remove();
+        this._saveLink(url, `${name}${ending}`);
       } catch (err) {
         this._note = this._error(err);
         this._render();
       }
+    }
+
+    // Lets the browser save what a signed address of Home Assistant hands out
+    _saveLink(url, name) {
+      const link = document.createElement("a");
+      link.href = this._hass.hassUrl(url);
+      link.download = name;
+      link.rel = "noopener";
+      document.body.append(link);
+      link.click();
+      link.remove();
     }
 
     // The creative albums a file of the library is in, as quoted names

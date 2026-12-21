@@ -26,6 +26,7 @@ from .cloud import Auth, CloudAuthError, CloudClient, CloudError, PushClient, Pu
 from .const import CONF_REFRESH_TOKEN, CONF_USER_ID, DOMAIN, STORAGE_VERSION
 from .conversions import Conversions
 from .coordinator import RuntimeData, StoryboxConfigEntry, StoryboxCoordinator
+from .export import async_setup_export
 from .favourites import FavouriteChapters
 from .fetcher import async_setup_fetcher
 from .frontend import (
@@ -63,6 +64,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the actions for automations, whether an account is loaded or not."""
     async_setup_services(hass)
     await async_setup_upload(hass)
+    await async_setup_export(hass)
     await async_setup_fetcher(hass)
     return True
 

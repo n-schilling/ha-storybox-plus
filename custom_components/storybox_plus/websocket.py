@@ -32,7 +32,7 @@ from homeassistant.loader import async_get_integration
 from homeassistant.util import dt as dt_util
 from homeassistant.util.hass_dict import HassKey
 
-from . import bedtime, collection, fetcher, speech, upload
+from . import bedtime, collection, export, fetcher, speech, upload
 from .albums import (
     AGE_MAX,
     GENRE_MAX,
@@ -145,6 +145,7 @@ def async_register_websocket(hass: HomeAssistant) -> None:
     async_register_command(hass, websocket_collection_add)
     async_register_command(hass, websocket_collection_rename)
     async_register_command(hass, websocket_collection_remove)
+    async_register_command(hass, websocket_collection_export)
     async_register_command(hass, websocket_upload_access)
     async_register_command(hass, websocket_upload_allowed)
     async_register_command(hass, websocket_fetcher_set)
@@ -1127,6 +1128,32 @@ async def websocket_collection_remove(
     """Delete a file of the library; chapters made from it stay on their figures."""
     library = hass.data[collection.DATA_COLLECTION]
     await _answer_with_collection(hass, connection, msg, library.async_remove(msg["item_id"]))
+
+
+@require_admin
+@websocket_command(
+    {
+        probatio.Required("type"): f"{DOMAIN}/collection/export",
+        probatio.Required("item_id"): str,
+        probatio.Required("format"): probatio.In(list(export.FORMATS)),
+    }
+)
+@async_response
+async def websocket_collection_export(
+    hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """Convert a file of the library into a format; answers with a signed address to save it from."""
+    exports = hass.data[export.DATA_EXPORT]
+    try:
+        made = await exports.async_convert(msg["item_id"], msg["format"])
+    except collection.CollectionError as err:
+        connection.send_error(msg["id"], err.code, err.message)
+        return
+    except OSError as err:
+        _LOGGER.warning("A file of the library could not be converted: %s", err)
+        connection.send_error(msg["id"], "convert_failed", str(err))
+        return
+    connection.send_result(msg["id"], {"url": exports.signed_url(made), "name": made.name})
 
 
 @websocket_command({probatio.Required("type"): f"{DOMAIN}/upload/allowed"})

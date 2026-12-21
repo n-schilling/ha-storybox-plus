@@ -48,6 +48,9 @@ _MESSAGES = {
     "not_audio": "The cloud takes only the audio formats my.tonies.com lists",
     "empty_file": "The uploaded file is empty",
     "no_space": "Home Assistant's disk is almost full",
+    "unknown_format": "The file cannot be saved in this format",
+    "no_ffmpeg": "Home Assistant has no ffmpeg to convert the file with",
+    "convert_failed": "ffmpeg could not convert the file",
 }
 
 DATA_COLLECTION: HassKey[Collection] = HassKey(f"{DOMAIN}_collection")
