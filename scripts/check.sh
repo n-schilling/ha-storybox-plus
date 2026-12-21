@@ -74,7 +74,7 @@ run "Every language has every text" "$PYTHON" .github/scripts/check-translations
 run "Links of the README and the documents" "$PYTHON" .github/scripts/check-links.py
 run "Strict typing" "$MYPY" custom_components
 run "Tests" "$PYTEST" -q \
-    --cov=custom_components.storybox_plus --cov-report=term-missing:skip-covered --cov-fail-under=95
+    --cov=custom_components.storybox_plus --cov-report=term-missing:skip-covered --cov-fail-under=98
 
 no_hassfest=false
 no_page=false
