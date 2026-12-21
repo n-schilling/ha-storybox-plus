@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-21
+
 ### Added
 
 - A file of the library can be downloaded in another format: the download button of its row opens a small form with the format, **Original** (the file as it lies in the library) or MP3, M4A (AAC), Opus, FLAC and WAV. Home Assistant converts it with its own ffmpeg, so no app is needed; the converted file lies in the system's temporary files for 10 minutes, under a signed address, and is deleted then, so it never reaches the media folder or a backup. One conversion runs at a time, and asking again for the same file in the same format within those minutes hands out the same file. The new WebSocket command is `storybox_plus/collection/export`.
