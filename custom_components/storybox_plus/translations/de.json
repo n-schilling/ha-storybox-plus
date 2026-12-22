@@ -535,7 +535,7 @@
           },
           "delete": {
             "title": "Bibliothek löschen?",
-            "description": "Endgültig gelöscht werden: {files} Audiodateien der Bibliothek und {other} weitere Dateien von Storybox Plus (Albumbilder, Uploads, die auf die Cloud warten), etwa {size} MB in `{folder}`, sowie die Liste der Bibliothek, wer von anderen Geräten hochladen darf, und die Adresse der App Media Fetcher. Kapitel, die schon auf Figuren sind, bleiben in der Cloud. Andere Dateien im Ordner bleiben; der Ordner verschwindet nur, wenn er danach leer ist."
+            "description": "Endgültig gelöscht werden: {files} Audiodateien der Bibliothek und {other} weitere Dateien von Storybox Plus (Uploads, die auf die Cloud warten), etwa {size} MB in `{folder}`, sowie die Liste der Bibliothek, wer von anderen Geräten hochladen darf, und die Adresse der App Media Fetcher. Kapitel, die schon auf Figuren sind, bleiben in der Cloud. Andere Dateien im Ordner bleiben; der Ordner verschwindet nur, wenn er danach leer ist."
           }
         },
         "abort": {

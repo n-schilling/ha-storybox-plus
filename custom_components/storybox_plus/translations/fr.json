@@ -535,7 +535,7 @@
           },
           "delete": {
             "title": "Supprimer la bibliothèque ?",
-            "description": "Sont supprimés définitivement : {files} fichiers audio de la bibliothèque et {other} autres fichiers de Storybox Plus (images d'albums, téléversements en attente du cloud), environ {size} Mo dans `{folder}`, ainsi que la liste de la bibliothèque, qui peut téléverser depuis d'autres appareils et l'adresse de l'app Media Fetcher. Les chapitres déjà sur des figurines restent dans le cloud. Les autres fichiers du dossier restent ; le dossier ne disparaît que s'il est vide ensuite."
+            "description": "Sont supprimés définitivement : {files} fichiers audio de la bibliothèque et {other} autres fichiers de Storybox Plus (téléversements en attente du cloud), environ {size} Mo dans `{folder}`, ainsi que la liste de la bibliothèque, qui peut téléverser depuis d'autres appareils et l'adresse de l'app Media Fetcher. Les chapitres déjà sur des figurines restent dans le cloud. Les autres fichiers du dossier restent ; le dossier ne disparaît que s'il est vide ensuite."
           }
         },
         "abort": {

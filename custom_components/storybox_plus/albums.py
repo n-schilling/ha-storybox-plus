@@ -24,6 +24,7 @@ page and the dashboard card load without signing in.
 from __future__ import annotations
 
 from collections.abc import Iterable
+import contextlib
 from dataclasses import dataclass, field, replace
 from http import HTTPStatus
 import logging
@@ -338,15 +339,37 @@ def _remove_image(folder: Path, name: str) -> None:
     (folder / name).unlink(missing_ok=True)
 
 
-def _remove_images(folder: Path, names: set[str]) -> int:
-    """Delete the pictures by name, only such as the albums name them; returns how many went."""
+def _remove_images(folder: Path, names: set[str] | None) -> int:
+    """Delete pictures by name (None: every one), only such as albums name; returns how many went.
+
+    A picture that cannot be deleted is logged and left; with every picture gone,
+    the folder goes as well.
+    """
+    if not folder.is_dir():
+        return 0
     removed = 0
-    for name in names:
-        path = folder / name
-        if IMAGE_NAME.match(name) and path.is_file():
+    for path in folder.iterdir() if names is None else (folder / n for n in names):
+        if not IMAGE_NAME.match(path.name) or not path.is_file():
+            continue
+        try:
             path.unlink()
-            removed += 1
+        except OSError as err:
+            _LOGGER.warning("The album picture %s could not be deleted: %s", path.name, err)
+            continue
+        removed += 1
+    if names is None:
+        with contextlib.suppress(OSError):
+            folder.rmdir()
     return removed
+
+
+async def _async_remove(hass: HomeAssistant, names: set[str] | None) -> int:
+    """Delete pictures; a folder that cannot be read is logged, never raised."""
+    try:
+        return await hass.async_add_executor_job(_remove_images, image_folder(hass), names)
+    except OSError as err:
+        _LOGGER.warning("The album pictures could not be deleted: %s", err)
+        return 0
 
 
 async def async_remove_account_images(
@@ -368,9 +391,22 @@ async def async_remove_account_images(
         return 0
     for other in others:
         own -= await names(other)
-    removed = await hass.async_add_executor_job(_remove_images, image_folder(hass), own)
+    removed = await _async_remove(hass, own)
     if removed:
         _LOGGER.info("Deleted %s pictures of the removed account's albums", removed)
+    return removed
+
+
+async def async_remove_all_images(hass: HomeAssistant) -> int:
+    """Delete every album picture: the last account went, and with it every album.
+
+    Nothing else uses the folder: only an album's picture is written there, the
+    library does not list hidden folders, and an account set up again starts
+    without albums. Files of other names stay. Returns how many went.
+    """
+    removed = await _async_remove(hass, None)
+    if removed:
+        _LOGGER.info("Deleted %s pictures of the albums with the last account", removed)
     return removed
 
 

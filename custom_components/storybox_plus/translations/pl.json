@@ -535,7 +535,7 @@
           },
           "delete": {
             "title": "Usunąć bibliotekę?",
-            "description": "Zostaną trwale usunięte: {files} plików audio biblioteki i {other} innych plików Storybox Plus (obrazy albumów, przesłane pliki czekające na chmurę), około {size} MB w `{folder}`, a także lista biblioteki, to, kto może przesyłać z innych urządzeń, i adres aplikacji Media Fetcher. Rozdziały, które są już na figurkach, zostają w chmurze. Inne pliki w folderze zostają; folder znika tylko wtedy, gdy potem jest pusty."
+            "description": "Zostaną trwale usunięte: {files} plików audio biblioteki i {other} innych plików Storybox Plus (przesłane pliki czekające na chmurę), około {size} MB w `{folder}`, a także lista biblioteki, to, kto może przesyłać z innych urządzeń, i adres aplikacji Media Fetcher. Rozdziały, które są już na figurkach, zostają w chmurze. Inne pliki w folderze zostają; folder znika tylko wtedy, gdy potem jest pusty."
           }
         },
         "abort": {

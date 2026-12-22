@@ -535,7 +535,7 @@
           },
           "delete": {
             "title": "Bibliotheek verwijderen?",
-            "description": "Definitief verwijderd worden: {files} audiobestanden van de bibliotheek en {other} andere bestanden van Storybox Plus (albumafbeeldingen, uploads die op de cloud wachten), ongeveer {size} MB in `{folder}`, en de lijst van de bibliotheek, wie vanaf andere apparaten mag uploaden en het adres van de app Media Fetcher. Hoofdstukken die al op figuren staan, blijven in de cloud. Andere bestanden in de map blijven; de map verdwijnt alleen als ze daarna leeg is."
+            "description": "Definitief verwijderd worden: {files} audiobestanden van de bibliotheek en {other} andere bestanden van Storybox Plus (uploads die op de cloud wachten), ongeveer {size} MB in `{folder}`, en de lijst van de bibliotheek, wie vanaf andere apparaten mag uploaden en het adres van de app Media Fetcher. Hoofdstukken die al op figuren staan, blijven in de cloud. Andere bestanden in de map blijven; de map verdwijnt alleen als ze daarna leeg is."
           }
         },
         "abort": {

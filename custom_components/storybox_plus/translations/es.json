@@ -535,7 +535,7 @@
           },
           "delete": {
             "title": "¿Borrar la biblioteca?",
-            "description": "Se borran para siempre: {files} archivos de audio de la biblioteca y {other} archivos más de Storybox Plus (imágenes de álbumes, subidas que esperan a la nube), unos {size} MB en `{folder}`, además de la lista de la biblioteca, quién puede subir archivos desde otros dispositivos y la dirección de la app Media Fetcher. Los capítulos que ya están en figuras se quedan en la nube. Los demás archivos de la carpeta se quedan; la carpeta solo desaparece si después queda vacía."
+            "description": "Se borran para siempre: {files} archivos de audio de la biblioteca y {other} archivos más de Storybox Plus (subidas que esperan a la nube), unos {size} MB en `{folder}`, además de la lista de la biblioteca, quién puede subir archivos desde otros dispositivos y la dirección de la app Media Fetcher. Los capítulos que ya están en figuras se quedan en la nube. Los demás archivos de la carpeta se quedan; la carpeta solo desaparece si después queda vacía."
           }
         },
         "abort": {

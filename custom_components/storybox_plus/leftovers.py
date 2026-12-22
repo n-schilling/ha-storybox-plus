@@ -14,9 +14,12 @@ is only until the next restart; after it, the fix would be a bare confirmation
 that deletes nothing. So the issue is not persistent: a restart takes it away
 and leaves the data as it is. Setting an account up again takes it away too.
 
+The album pictures are not among it: no album is left to name them once the
+last account's store is gone, so they go with that account (see albums).
+
 Deleting touches only the integration's own files: the files of the library's
-entries, the album pictures and the uploads waiting for their conversion in
-the hidden folders the integration made, and unfinished uploads. Anything else
+entries, the uploads waiting for their conversion in the hidden folder the
+integration made, and unfinished uploads. Anything else
 in the folder stays, and the folder goes only when it is empty then.
 """
 
@@ -31,7 +34,6 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import issue_registry as ir
 
 from . import collection
-from .albums import IMAGE_FOLDER, IMAGE_NAME
 from .const import DOMAIN
 from .conversions import KEPT_FOLDER
 from .fetcher import DATA_FETCHER
@@ -50,7 +52,7 @@ class Leftovers:
     folder: Path
     # The files of the library's entries
     files: tuple[Path, ...]
-    # Album pictures, uploads waiting for their conversion, unfinished uploads
+    # Uploads waiting for their conversion, unfinished uploads
     other: tuple[Path, ...]
     size: int
     # Whether uploading from other devices is open, whether the app's address is set
@@ -80,8 +82,6 @@ def _own_files(base: Path, names: set[str]) -> tuple[list[Path], list[Path], int
     other: list[Path] = []
     if base.is_dir():
         other += [p for p in base.glob(f"{collection.PARTIAL}*") if p.is_file()]
-        if (pictures := base / IMAGE_FOLDER).is_dir():
-            other += [p for p in pictures.iterdir() if p.is_file() and IMAGE_NAME.match(p.name)]
         if (kept := base / KEPT_FOLDER).is_dir():
             # The integration's own folder: every file in it is an upload it keeps
             other += [p for p in kept.iterdir() if p.is_file()]
@@ -93,7 +93,7 @@ def _delete(found: Leftovers) -> None:
     """Delete the files found and the folders they leave empty (blocking)."""
     for path in (*found.files, *found.other):
         path.unlink(missing_ok=True)
-    for folder in (found.folder / IMAGE_FOLDER, found.folder / KEPT_FOLDER, found.folder):
+    for folder in (found.folder / KEPT_FOLDER, found.folder):
         # Not there, or something else lies in it
         with contextlib.suppress(OSError):
             folder.rmdir()

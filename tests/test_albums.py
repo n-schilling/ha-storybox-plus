@@ -547,6 +547,7 @@ async def test_removed_account_takes_its_pictures(
     own, shared, idle, missing, last = _pic("1"), _pic("2"), _pic("3"), _pic("4"), _pic("5")
     for name in (own, shared, idle, last, "holiday.png"):
         (folder / name).write_bytes(b"png")
+    (tmp_path / "Storybox Plus" / "lied.mp3").write_bytes(b"mp3")
 
     main = entry_for(cloud.main)
     second = entry_for(cloud.add_account("second", households=[{"id": "hh2", "name": "Zwei"}]))
@@ -571,10 +572,13 @@ async def test_removed_account_takes_its_pictures(
     await hass.async_block_till_done()
     assert sorted(p.name for p in folder.iterdir()) == sorted([shared, last, "holiday.png"])
 
-    # The last account leaves its pictures with the library: the repair decides
+    # With the last account every album picture goes, also one left before; others' files stay
+    (folder / idle).write_bytes(b"png")
     await hass.config_entries.async_remove(second.entry_id)
     await hass.async_block_till_done()
-    assert sorted(p.name for p in folder.iterdir()) == sorted([shared, last, "holiday.png"])
+    assert [p.name for p in folder.iterdir()] == ["holiday.png"]
+    # The audio of the library stays for the repair to decide
+    assert (tmp_path / "Storybox Plus" / "lied.mp3").exists()
 
 
 async def test_account_without_pictures(
@@ -589,3 +593,47 @@ async def test_account_without_pictures(
         await albums.async_remove_account_images(hass, Store(hass, 1, f"{DOMAIN}.e.albums"), [])
         == 0
     )
+
+
+async def test_last_account_pictures_alone_and_errors(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    tmp_path: Path,
+) -> None:
+    """Pictures alone leave nothing to tell; a picture that resists is logged, not raised."""
+    from homeassistant.helpers import issue_registry as ir
+    from homeassistant.setup import async_setup_component
+
+    from custom_components.storybox_plus import leftovers
+
+    from .conftest import entry_for
+
+    hass.config.media_dirs = {"local": str(tmp_path)}
+    folder = tmp_path / "Storybox Plus" / albums.IMAGE_FOLDER
+    folder.mkdir(parents=True)
+    (folder / _pic("1")).write_bytes(b"png")
+    (folder / _pic("2")).write_bytes(b"png")
+    entry = entry_for(cloud.main)
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert await async_setup_component(hass, "repairs", {})
+
+    real = Path.unlink
+
+    def stubborn(path: Path, missing_ok: bool = False) -> None:
+        if path.name == _pic("2"):
+            raise PermissionError("read-only")
+        real(path, missing_ok)
+
+    with patch.object(Path, "unlink", stubborn):
+        await hass.config_entries.async_remove(entry.entry_id)
+        await hass.async_block_till_done()
+    assert hass.config_entries.async_entries(DOMAIN) == []
+    assert [p.name for p in folder.iterdir()] == [_pic("2")]
+    assert ir.async_get(hass).async_get_issue(DOMAIN, leftovers.ISSUE_ID) is None
+
+    # A folder that cannot be read at all is logged as well
+    with patch.object(Path, "iterdir", side_effect=PermissionError("no")):
+        assert await albums.async_remove_all_images(hass) == 0

@@ -535,7 +535,7 @@
           },
           "delete": {
             "title": "Eliminare la libreria?",
-            "description": "Vengono eliminati per sempre: {files} file audio della libreria e altri {other} file di Storybox Plus (immagini degli album, caricamenti in attesa del cloud), circa {size} MB in `{folder}`, oltre alla lista della libreria, a chi può caricare da altri dispositivi e all'indirizzo dell'app Media Fetcher. I capitoli già sui personaggi restano nel cloud. Gli altri file della cartella restano; la cartella sparisce solo se poi è vuota."
+            "description": "Vengono eliminati per sempre: {files} file audio della libreria e altri {other} file di Storybox Plus (caricamenti in attesa del cloud), circa {size} MB in `{folder}`, oltre alla lista della libreria, a chi può caricare da altri dispositivi e all'indirizzo dell'app Media Fetcher. I capitoli già sui personaggi restano nel cloud. Gli altri file della cartella restano; la cartella sparisce solo se poi è vuota."
           }
         },
         "abort": {

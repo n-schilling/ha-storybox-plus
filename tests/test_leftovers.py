@@ -29,9 +29,10 @@ async def _fill(hass: HomeAssistant, tmp_path: Path) -> Path:
     base.mkdir(parents=True, exist_ok=True)
     (base / "lied.mp3").write_bytes(b"x" * 1500)
     await hass.data[collection.DATA_COLLECTION].async_items()
-    # The integration's own: an album picture, an upload waiting for the cloud, an unfinished upload
+    # An album picture: it goes with the last account, whatever is chosen
     (base / ".albums").mkdir()
     (base / ".albums" / PICTURE).write_bytes(b"png")
+    # The integration's own: an upload waiting for the cloud, an unfinished upload
     (base / ".converting").mkdir()
     (base / ".converting" / "0123.mp3").write_bytes(b"mp3")
     (base / f"{collection.PARTIAL}abc.mp3").write_bytes(b"half")
@@ -84,7 +85,7 @@ async def test_last_account_keeps_the_library(
     assert issue.translation_placeholders == {
         "folder": str(base),
         "files": "1",
-        "other": "3",
+        "other": "2",
         "size": "1",
     }
 
@@ -96,7 +97,8 @@ async def test_last_account_keeps_the_library(
     assert done["type"] == FlowResultType.CREATE_ENTRY
     assert _issue(hass) is None
     assert len(_audio(base)) == 1
-    assert (base / ".albums" / PICTURE).exists()
+    # The album picture went with the account: no album is left to show it
+    assert not (base / ".albums").exists()
     assert hass.data[upload.DATA_UPLOAD].access == upload.ACCESS_USERS
     assert f"{DOMAIN}.collection" in hass_storage
 
@@ -123,7 +125,7 @@ async def test_delete_only_own_files(
     assert confirm["type"] == FlowResultType.FORM
     assert confirm["step_id"] == "delete"
     assert confirm["description_placeholders"]["files"] == "1"
-    assert confirm["description_placeholders"]["other"] == "3"
+    assert confirm["description_placeholders"]["other"] == "2"
     # Nothing is deleted before the confirmation
     assert len(_audio(base)) == 2
 

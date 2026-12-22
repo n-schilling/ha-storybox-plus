@@ -19,7 +19,12 @@ from homeassistant.helpers.typing import ConfigType
 from homeassistant.util import dt as dt_util
 from homeassistant.util.ssl import client_context
 
-from .albums import CreativeAlbums, async_register_image_view, async_remove_account_images
+from .albums import (
+    CreativeAlbums,
+    async_register_image_view,
+    async_remove_account_images,
+    async_remove_all_images,
+)
 from .analytics import Analytics, AnalyticsData
 from .battery import BatteryStats
 from .cloud import Auth, CloudAuthError, CloudClient, CloudError, PushClient, PushEvent, TokenSet
@@ -303,7 +308,8 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     """Forget the sums, the learned chapters, the favourites and lists of a removed account.
 
     The pictures of its albums go too, unless an album of another account names
-    them. The log's settings and files go with the last account. The library and the
+    them; with the last account every album picture goes. The log's settings and
+    files go with the last account. The library and the
     settings for uploads and the Media Fetcher app stay; a repair issue offers
     to delete them (see leftovers).
     """
@@ -312,9 +318,10 @@ async def async_remove_entry(hass: HomeAssistant, entry: StoryboxConfigEntry) ->
     if last:
         await async_remove_log(hass)
         await async_remove_card_resource(hass)
+        # No album is left to name a picture, also none of an account removed before
+        await async_remove_all_images(hass)
     else:
-        # Read before the account's store goes; the pictures of the last account
-        # stay with the library until the repair decides (see leftovers)
+        # Read before the account's store goes
         await async_remove_account_images(
             hass,
             albums_store(hass, entry.entry_id),
