@@ -50,7 +50,7 @@ A single failed poll keeps the last values; after three failed polls in a row th
 
 ## Figures and chapters
 
-The cloud names the chapters of bought figures but not their lengths; the lengths are learned from a Toniebox 2 the first time the figure plays on it, and kept. A box that knows nothing yet is asked again an hour later or when the figure is placed anew. Creative figures are always shown as the cloud describes them.
+The cloud names the chapters of bought figures but not their lengths; the lengths are learned from a Toniebox 2 the first time the figure plays on it, and kept. A box that knows nothing yet is asked again an hour later or when the figure is placed anew. Some figures get new chapters over time, an advent calendar one a day: when the box names another version of the content, or plays a chapter that is not known or lasts differently, the chapters are read again. Until they fit, the player shows the figure's name instead of a wrong title. The log (Setup → Log) names each such difference with the content version before and now. Creative figures are always shown as the cloud describes them.
 
 The chapters of a creative figure are changed on the page: audio files are uploaded as new chapters, and in the edit mode chapters are moved and removed. All changes go to the cloud together when saved, because every change makes the cloud convert the figure anew and a box download it again. While the cloud converts, the page reads the figure again every 15 seconds; chapters the cloud dropped (unsupported format, more than 90 minutes in total) are named.
 

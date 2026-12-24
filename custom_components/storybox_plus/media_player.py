@@ -284,6 +284,7 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             playback
             and playback.chapter is not None
             and 0 <= playback.chapter < len(played.chapters)
+            and self.coordinator.chapter_fits(playback)
         ):
             return played.chapters[playback.chapter].title or played.name
         return played.name

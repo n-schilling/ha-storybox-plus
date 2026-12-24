@@ -467,7 +467,9 @@ def _playback_dict(
         "chapter": chapter,
         "chapter_title": (
             chapters[chapter].title
-            if chapter is not None and 0 <= chapter < len(chapters)
+            if chapter is not None
+            and 0 <= chapter < len(chapters)
+            and coordinator.chapter_fits(play)
             else None
         ),
         "chapters": len(chapters) if played else None,

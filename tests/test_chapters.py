@@ -17,7 +17,7 @@ from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 
 from custom_components.storybox_plus.const import DOMAIN
-from custom_components.storybox_plus.coordinator import DETAILS_PER_POLL
+from custom_components.storybox_plus.coordinator import DETAILS_PER_POLL, LENGTHS_RETRY
 
 from .conftest import (
     BOX_ID,
@@ -106,7 +106,7 @@ async def test_chapters_are_learned_from_the_box_at_setup(
     assert tonie.series == TONIE_SERIES
     assert tonie.image_url == f"https://img.example.com/{TONIE_ID}.png"
     # The media player names the chapter that plays
-    push.last.playback(chapter=1)
+    push.last.playback(chapter=1, duration=240.0)
     assert _media_title(hass) == "Box-Kapitel 2"
     # The page lists the chapters
     client = await hass_ws_client(hass)
@@ -131,7 +131,7 @@ async def test_box_fills_only_what_the_library_lacks(
     assert tonie.name == TONIE_NAME
     assert tonie.series == PLAYBACK_INFO_SERIES
     assert tonie.image_url == PLAYBACK_INFO_IMAGE
-    push.last.playback(chapter=0)
+    push.last.playback(chapter=0, duration=180.0)
     attributes = hass.states.get(entity_id(hass, MP_DOMAIN, BOX_ID)).attributes
     assert attributes["media_title"] == "Box-Kapitel 1"
     assert attributes["media_artist"] == PLAYBACK_INFO_SERIES
@@ -203,6 +203,7 @@ async def test_learned_chapters_survive_a_restart(
                 "title": TONIE_NAME,
                 "series": PLAYBACK_INFO_SERIES,
                 "image_url": PLAYBACK_INFO_IMAGE,
+                "content_version": None,
                 "chapters": [
                     {"id": "0", "title": "Box-Kapitel 1", "seconds": 180, "transcoding": False},
                     {"id": "1", "title": "Box-Kapitel 2", "seconds": 240, "transcoding": False},
@@ -219,7 +220,7 @@ async def test_learned_chapters_survive_a_restart(
     tonie = config_entry.runtime_data.coordinator.data.tonies[TONIE_ID]
     assert [c.title for c in tonie.chapters] == BOX_CHAPTERS
     assert tonie.series == TONIE_SERIES
-    push.last.playback(chapter=2)
+    push.last.playback(chapter=2, duration=60.0)
     assert _media_title(hass) == "Box-Kapitel 3"
 
 
@@ -405,7 +406,9 @@ async def test_outdated_content_is_asked_again(
     assert coordinator.data.tonies[TONIE_ID].chapters == ()
     # The box reports its content version; placing the figure again asks with it
     push.last.removed()
-    push.last.playback(tonie_id=TONIE_ID, chapter=0, content_version=CONTENT_VERSION)
+    push.last.playback(
+        tonie_id=TONIE_ID, chapter=0, content_version=CONTENT_VERSION, duration=180.0
+    )
     await _background_done(hass, push)
     assert cloud.playback_info_versions == [0, CONTENT_VERSION]
     # So does the next poll, as long as the answer stays outdated
@@ -431,7 +434,7 @@ async def test_placing_a_figure_fetches_its_chapters(
     await _setup(hass, config_entry)
     assert cloud.playback_info_calls == []
 
-    push.last.playback(tonie_id=TONIE_ID, chapter=2, content_version=CONTENT_VERSION)
+    push.last.playback(tonie_id=TONIE_ID, chapter=2, content_version=CONTENT_VERSION, duration=60.0)
     # Asked at once, with the content version the box reported; until the cloud
     # answers the figure's name stands in for the chapter
     assert cloud.playback_info_calls == [(BOX_ID, TONIE_ID)]
@@ -444,7 +447,7 @@ async def test_placing_a_figure_fetches_its_chapters(
     assert [c.title for c in coordinator.data.tonies[TONIE_ID].chapters] == BOX_CHAPTERS
     # Taking it off and placing it again asks nothing new
     push.last.removed()
-    push.last.playback(tonie_id=TONIE_ID, chapter=0)
+    push.last.playback(tonie_id=TONIE_ID, chapter=0, duration=180.0)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert cloud.playback_info_calls == [(BOX_ID, TONIE_ID)]
     assert _media_title(hass) == "Box-Kapitel 1"
@@ -512,6 +515,7 @@ async def test_details_are_asked_in_batches_when_the_library_has_no_chapters(
         "title": "Figur 1",
         "series": TONIE_SERIES,
         "image_url": "https://img.example.com/t1.png",
+        "content_version": None,
         "chapters": [
             {"id": "0", "title": "Kapitel 1", "seconds": None, "transcoding": False},
             {"id": "1", "title": "Kapitel 2", "seconds": None, "transcoding": False},
@@ -618,7 +622,7 @@ async def test_stored_names_do_not_stop_the_box_being_asked(
     # Timed now: neither the next poll nor placing it again asks anything new
     await coordinator.async_refresh()
     push.last.removed()
-    push.last.playback(tonie_id=TONIE_ID, chapter=0)
+    push.last.playback(tonie_id=TONIE_ID, chapter=0, duration=180.0)
     await _background_done(hass, push)
     assert cloud.playback_info_calls == [(BOX_ID, TONIE_ID)]
 
@@ -710,3 +714,136 @@ async def test_creative_figure_keeps_the_chapters_of_the_cloud(
     await coordinator.async_refresh()
     assert cloud.playback_info_calls == []
     assert [c.id for c in coordinator.data.tonies[CREATIVE_ID].chapters] == ["ch1"]
+
+
+# ------------------------------------------------ figures that get new chapters
+
+GROWN = [
+    {"title": "Türchen 2", "seconds": 200},
+    {"title": "Box-Kapitel 2", "seconds": 240},
+    {"title": "Türchen 1", "seconds": 100},
+    {"title": "Anleitung", "seconds": 60},
+]
+
+
+async def _settled(hass: HomeAssistant) -> None:
+    """Let the chapters be read again; the push channel's loop goes on."""
+    for _ in range(5):
+        await hass.async_block_till_done()
+        await asyncio.sleep(0)
+
+
+async def _learned(
+    hass: HomeAssistant, cloud: FakeCloud, push: PushChannels, entry: MockConfigEntry
+) -> None:
+    """Set up with chapters learned from the box under version 1; the calls so far are dropped."""
+    _bought_without_chapters(cloud)
+    await _setup(hass, entry)
+    push.last.playback(chapter=1, duration=240.0, content_version=1)
+    await _settled(hass)
+    assert _media_title(hass) == "Box-Kapitel 2"
+    cloud.playback_info_versions.clear()
+
+
+@pytest.mark.parametrize(
+    ("chapter", "duration", "version", "said", "title"),
+    [
+        (1, 240.0, 2, "another content version; content version 2, kept 1", "Box-Kapitel 2"),
+        (3, 60.0, 1, "chapter 4 plays, 3 are kept; content version 1, kept 1", "Anleitung"),
+        (2, 100.0, 1, "chapter 3 lasts 100 s, 60 s are kept; content version 1", "Türchen 1"),
+        (
+            3,
+            60.0,
+            None,
+            "chapter 4 plays, 3 are kept; content version unknown, kept 1",
+            "Anleitung",
+        ),
+    ],
+)
+async def test_a_figure_that_grew_is_read_again(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    chapter: int,
+    duration: float,
+    version: int | None,
+    said: str,
+    title: str,
+) -> None:
+    """Another version, an unknown chapter or another length: read again, logged with the versions."""
+    await _learned(hass, cloud, push, config_entry)
+    cloud.main.playback_info[(BOX_ID, TONIE_ID)] = playback_info(chapters=GROWN)
+    caplog.clear()
+    push.last.playback(chapter=chapter, duration=duration, content_version=version)
+    await _settled(hass)
+    assert cloud.playback_info_versions == [version or 0]
+    assert _media_title(hass) == title
+    lines = [r.getMessage() for r in caplog.records if r.levelno == logging.INFO]
+    assert any(said in line for line in lines)
+    assert any("read again: 4, before 3; changed" in line for line in lines)
+    # They fit now: nothing more is asked
+    push.last.playback(chapter=chapter, duration=duration, content_version=version)
+    await _settled(hass)
+    assert len(cloud.playback_info_versions) == 1
+
+
+async def test_chapters_that_do_not_fit_and_no_answer(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    caplog: pytest.LogCaptureFixture,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """Without new chapters the old ones stay, no wrong title shows, and the asking is rationed."""
+    await _learned(hass, cloud, push, config_entry)
+    cloud.main.playback_info[(BOX_ID, TONIE_ID)] = playback_info(chapters=[], status="outdated")
+    push.last.playback(chapter=0, duration=99.0, content_version=1)
+    await _settled(hass)
+    assert "No chapters for a figure (status outdated, content version 1)" in caplog.text
+    assert _media_title(hass) == TONIE_NAME
+    coordinator = config_entry.runtime_data.coordinator
+    assert [c.title for c in coordinator.data.tonies[TONIE_ID].chapters] == BOX_CHAPTERS
+    # A chapter that fits keeps its title, and a story that ended names no length
+    push.last.playback(chapter=1, duration=240.4, content_version=1)
+    assert _media_title(hass) == "Box-Kapitel 2"
+    push.last.playback(chapter=0, duration=None, position=None, content_version=1)
+    assert _media_title(hass) == "Box-Kapitel 1"
+    push.last.playback(chapter=0, duration=99.0, content_version=1)
+    await _settled(hass)
+    assert cloud.playback_info_versions == [1]
+    # Another version is asked at once, the same one after an hour
+    push.last.playback(chapter=0, duration=99.0, content_version=2)
+    await _settled(hass)
+    assert cloud.playback_info_versions == [1, 2]
+    freezer.tick(LENGTHS_RETRY)
+    push.last.playback(chapter=0, duration=99.0, content_version=2)
+    await _settled(hass)
+    assert cloud.playback_info_versions == [1, 2, 2]
+    # So does placing the figure anew
+    push.last.removed()
+    push.last.playback(chapter=0, duration=99.0, content_version=2)
+    await _settled(hass)
+    assert cloud.playback_info_versions == [1, 2, 2, 2]
+
+
+async def test_the_content_version_survives_a_restart(
+    hass: HomeAssistant,
+    cloud: FakeCloud,
+    push: PushChannels,
+    config_entry: MockConfigEntry,
+    hass_storage: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    """The version is kept with the chapters, so the same content is not read again."""
+    await _learned(hass, cloud, push, config_entry)
+    await _save(hass, freezer)
+    stored = hass_storage[_chapters_key(config_entry)]["data"]["tonies"][TONIE_ID]
+    assert stored["content_version"] == 1
+    assert await hass.config_entries.async_reload(config_entry.entry_id)
+    await hass.async_block_till_done()
+    push.last.playback(chapter=1, duration=240.0, content_version=1)
+    await _settled(hass)
+    assert cloud.playback_info_versions == []

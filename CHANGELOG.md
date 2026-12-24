@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions
 [Semantic Versioning](https://semver.org/).
 
+## [2.17.1] - 2026-12-24
+
+### Fixed
+
+- The chapters of a bought figure that gets new ones over time, such as an advent calendar, are read again when the box names another content version, plays a chapter that is not known, or one that lasts differently. Before, they stayed as they were first learned. Until they fit, the player shows the figure's name instead of a wrong chapter title. The log names each difference with the content version before and now.
+
 ## [2.17.0] - 2026-12-22
 
 ### Added

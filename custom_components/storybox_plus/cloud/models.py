@@ -103,6 +103,8 @@ class TonieDetails:
 
     status: "available" with the chapters, "outdated" when the box's content
     version is behind (chapters missing), "unavailable" when the cloud has none.
+    content_version: the version of the content the box named when these
+    chapters were read; None while it had not named one.
     """
 
     title: str | None = None
@@ -110,6 +112,7 @@ class TonieDetails:
     image_url: str | None = None
     chapters: tuple[Chapter, ...] = ()
     status: str | None = None
+    content_version: int | None = None
 
 
 # The settings of a box the API takes, by our name: the API's name and the values it allows

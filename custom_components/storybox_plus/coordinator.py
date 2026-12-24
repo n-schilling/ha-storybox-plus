@@ -76,7 +76,7 @@ from .cloud.models import (
     STEPPED_SETTINGS,
     VOLUME_STEPS,
 )
-from .cloud.rest import CHAPTER_TITLE_MAX
+from .cloud.rest import CHAPTER_TITLE_MAX, short_ids
 from .const import (
     ALBUM_PREFIX,
     CLASSIC_ONLINE_WINDOW,
@@ -136,6 +136,9 @@ DETAILS_PER_POLL = 5
 # A box that told nothing about a figure's chapters is asked again after this
 # long, or as soon as the figure is placed again
 LENGTHS_RETRY = timedelta(hours=1)
+# A chapter that plays may be this many seconds off the length kept for it
+# (the box names whole seconds); further off, it is another chapter
+LENGTH_TOLERANCE = 2.0
 
 
 class BoxError(HomeAssistantError):
@@ -364,6 +367,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._details_missing: set[str] = set()
         # Figures a box told nothing (more) about, with the time it was asked
         self._lengths_asked: dict[str, datetime] = {}
+        # Figures whose kept chapters did not fit what a box plays: the content
+        # version it named, whether the chapter that played differed (else only the
+        # version did) and when the chapters were read again for it
+        self._reread: dict[str, tuple[int | None, bool, datetime]] = {}
         # Per figure: when the cloud last told a box that its content changed, and the
         # read of a figure the cloud showed a change of late
         self._fresh: dict[str, datetime] = {}
@@ -1388,6 +1395,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             if placed is not None:
                 # Placed anew: the box may know now what it did not before
                 self._lengths_asked.pop(placed, None)
+                self._reread.pop(placed, None)
                 if self.analytics is not None and self.counts_box(box_state.box.id):
                     self.analytics.placed(box_state.box.id, self.played_id(placed))
                     self.analytics.save_soon()
@@ -1397,6 +1405,8 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                     self._async_details_for_placement(box_state.box.id, placed),
                     f"{DOMAIN} chapters",
                 )
+        if event.topic == TOPIC_PLAYBACK:
+            self._check_kept_chapters(box_state)
         # Only these change whether and what the box plays
         if event.topic in (TOPIC_PLAYBACK, TOPIC_ONLINE):
             self._enforce_limits(box_state)
@@ -2725,22 +2735,129 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             image_url=tonie.image_url or details.image_url,
         )
 
-    async def _async_fetch_details(self, box_id: str, tonie_id: str, named: bool) -> bool:
+    def _kept_for(self, playback: Playback | None) -> TonieDetails | None:
+        """Return the timed chapters a box told earlier about the bought figure that plays.
+
+        None for a figure that plays something else: a creative figure its
+        own chapters, one that carries a Tune the Tune's.
+        """
+        if playback is None or playback.tonie_id is None:
+            return None
+        tonie = self.data.tonies.get(playback.tonie_id)
+        details = self._details.get(playback.tonie_id)
+        if (
+            tonie is None
+            or tonie.kind is TonieKind.CREATIVE
+            or details is None
+            or not any(c.seconds for c in details.chapters)
+            or self.tune_on(tonie.id) is not None
+        ):
+            return None
+        return details
+
+    def _chapter_difference(self, playback: Playback | None) -> str | None:
+        """Say how the chapter that plays differs from the one kept under its number, if it does."""
+        details = self._kept_for(playback)
+        if details is None or playback is None or playback.chapter is None:
+            return None
+        number = playback.chapter + 1
+        if playback.chapter >= len(details.chapters):
+            return f"chapter {number} plays, {len(details.chapters)} are kept"
+        kept = details.chapters[playback.chapter].seconds
+        if (
+            playback.duration is not None
+            and kept
+            and abs(playback.duration - kept) > LENGTH_TOLERANCE
+        ):
+            return f"chapter {number} lasts {playback.duration:.0f} s, {kept:.0f} s are kept"
+        return None
+
+    def chapter_fits(self, playback: Playback | None) -> bool:
+        """Return whether the kept title belongs to the chapter that plays; a wrong one is not shown."""
+        return self._chapter_difference(playback) is None
+
+    def _check_kept_chapters(self, box_state: BoxState) -> None:
+        """Read a figure's chapters again once the box plays other content than they describe.
+
+        Some figures grow: an advent calendar gets a chapter a day. The box
+        then names another content version, or plays a chapter that is not
+        kept or lasts differently. Each is logged with both versions. The
+        cloud is asked once per version and kind of difference, and again an hour later or when the
+        figure is placed anew, while the difference lasts.
+        """
+        playback = box_state.playback
+        details = self._kept_for(playback)
+        if details is None or playback is None or playback.tonie_id is None:
+            return
+        tonie_id = playback.tonie_id
+        version = playback.content_version
+        difference = self._chapter_difference(playback)
+        chapter_differs = difference is not None
+        if difference is None:
+            if version is None or version == details.content_version:
+                return
+            difference = "another content version"
+        now = dt_util.utcnow()
+        asked = self._reread.get(tonie_id)
+        if (
+            asked is not None
+            and asked[:2] == (version, chapter_differs)
+            and now - asked[2] < LENGTHS_RETRY
+        ):
+            return
+        self._reread[tonie_id] = (version, chapter_differs, now)
+        _LOGGER.info(
+            "Chapters of figure %s do not fit the box: %s; content version %s, kept %s",
+            short_ids(tonie_id),
+            difference,
+            _version_text(version),
+            _version_text(details.content_version),
+        )
+        self.config_entry.async_create_background_task(
+            self.hass,
+            self._async_reread_chapters(box_state.box.id, tonie_id, details),
+            f"{DOMAIN} chapters again",
+        )
+
+    async def _async_reread_chapters(
+        self, box_id: str, tonie_id: str, before: TonieDetails
+    ) -> None:
+        """Read the chapters again and log what came of it; without an answer the old ones stay."""
+        await self._async_details_for_placement(box_id, tonie_id, again=True)
+        after = self._details.get(tonie_id)
+        if after is None or after is before:
+            return
+        _LOGGER.info(
+            "Chapters of figure %s read again: %s, before %s; %s; content version %s, before %s",
+            short_ids(tonie_id),
+            len(after.chapters),
+            len(before.chapters),
+            "unchanged" if after.chapters == before.chapters else "changed",
+            _version_text(after.content_version),
+            _version_text(before.content_version),
+        )
+
+    async def _async_fetch_details(
+        self, box_id: str, tonie_id: str, named: bool, again: bool = False
+    ) -> bool:
         """Ask the cloud for the chapters of the figure on a box; True when learned.
 
         ``named`` says whether the library already names the chapters: then
-        only lengths are worth keeping.
+        only lengths are worth keeping. ``again``: kept chapters no longer
+        fit, so an answer without chapters is worth a line in the log.
         """
+        level = logging.INFO if again else logging.DEBUG
         box_state = self.data.boxes.get(box_id) if self.data else None
         playback = box_state.playback if box_state else None
         version = playback.content_version if playback and playback.content_version else 0
         try:
             details = await self.client.async_playback_info(box_id, tonie_id, version)
         except CloudError as err:
-            _LOGGER.debug("Chapters of a figure not read: %s", err)
+            _LOGGER.log(level, "Chapters of a figure not read: %s", err)
             return False
         if details is None or not details.chapters:
-            _LOGGER.debug(
+            _LOGGER.log(
+                level,
                 "No chapters for a figure (status %s, content version %s)",
                 details.status if details else None,
                 version,
@@ -2751,11 +2868,11 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             return False
         if not any(c.seconds for c in details.chapters):
             # Names without lengths: kept only where nothing names them yet, asked again later
-            _LOGGER.debug("The box named the chapters of a figure but did not time them")
+            _LOGGER.log(level, "The box named the chapters of a figure but did not time them")
             self._lengths_asked[tonie_id] = dt_util.utcnow()
             if named or tonie_id in self._details:
                 return False
-        self._details[tonie_id] = details
+        self._details[tonie_id] = replace(details, content_version=version or None)
         self._details_store.async_delay_save(self._details_to_save, 10)
         return True
 
@@ -2786,12 +2903,14 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             )
             self._details_store.async_delay_save(self._details_to_save, 10)
 
-    async def _async_details_for_placement(self, box_id: str, tonie_id: str) -> None:
-        """A figure with unknown chapters was placed: learn them and tell the entities."""
+    async def _async_details_for_placement(
+        self, box_id: str, tonie_id: str, again: bool = False
+    ) -> None:
+        """A figure with unknown or outdated chapters stands on a box: learn them, tell the entities."""
         tonie = self.data.tonies.get(tonie_id)
         named = bool(tonie and tonie.chapters)
         if (
-            await self._async_fetch_details(box_id, tonie_id, named)
+            await self._async_fetch_details(box_id, tonie_id, named, again)
             and tonie_id in self.data.tonies
         ):
             self.data.tonies[tonie_id] = self._with_details(self.data.tonies[tonie_id])
@@ -3287,11 +3406,16 @@ def _online_from_rest(box: Box) -> bool | None:
     return dt_util.utcnow() - box.last_seen <= CLASSIC_ONLINE_WINDOW
 
 
+def _version_text(version: int | None) -> str:
+    return "unknown" if version is None else str(version)
+
+
 def _details_to_dict(details: TonieDetails) -> dict[str, Any]:
     return {
         "title": details.title,
         "series": details.series,
         "image_url": details.image_url,
+        "content_version": details.content_version,
         "chapters": [
             {"id": c.id, "title": c.title, "seconds": c.seconds, "transcoding": c.transcoding}
             for c in details.chapters
@@ -3316,4 +3440,5 @@ def _details_from_dict(raw: dict[str, Any]) -> TonieDetails:
         series=raw.get("series") if isinstance(raw.get("series"), str) else None,
         image_url=raw.get("image_url") if isinstance(raw.get("image_url"), str) else None,
         chapters=chapters,
+        content_version=version if isinstance(version := raw.get("content_version"), int) else None,
     )
