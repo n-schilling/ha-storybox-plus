@@ -193,6 +193,35 @@ def test_the_push_channel_keeps_the_keys_it_saw() -> None:
     }
 
 
+@pytest.mark.parametrize("flag", ["paused", "ended", "downloading"])
+def test_only_a_box_that_plays_is_checked(flag: str) -> None:
+    """A message without length and position is normal unless the box plays; then it is a change."""
+    push = PushClient.__new__(PushClient)
+    push.seen_keys = {}
+    topic = f"external/toniebox/{MAC}/playback/state"
+    flags = {"paused": False, "ended": False, "downloading": False}
+    bare = {"tonie": "t1", "chapter": 0, **flags}
+    full = {**bare, "chapterDuration": 200, "chapterUntilMs": 1}
+
+    def status() -> str:
+        return next(r.status for r in check_topics(push.seen_keys) if "playback" in r.name)
+
+    # Nothing played yet: nothing to compare
+    assert push._parse(topic, json.dumps({**bare, flag: True}).encode())
+    assert status() == "unseen"
+    # The last message of the box while it played counts, not the one after it
+    assert push._parse(topic, json.dumps(full).encode())
+    assert push._parse(topic, json.dumps({**bare, flag: True}).encode())
+    assert status() == "ok"
+    # The flag itself is gone: that is a change
+    assert push._parse(topic, json.dumps({k: v for k, v in full.items() if k != flag}).encode())
+    assert status() == "changed"
+    # So is a box that plays without length and position
+    assert push._parse(topic, json.dumps(full).encode())
+    assert push._parse(topic, json.dumps(bare).encode())
+    assert status() == "changed"
+
+
 # ---------------------------------------------------------------- the check
 
 

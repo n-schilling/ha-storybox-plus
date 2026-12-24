@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- The check of the cloud interface no longer reports `Push playback/state` as changed when the last message of the box came after the end of a story, from a paused box or while a figure was loading: such messages may lack the length and the position. It looks at the last message of a box that played.
+
 ## [2.17.1] - 2026-12-24
 
 ### Fixed

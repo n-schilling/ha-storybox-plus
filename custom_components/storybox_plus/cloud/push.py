@@ -117,6 +117,18 @@ class PushEvent:
     data: PushData
 
 
+def _plays(data: dict[str, Any]) -> bool:
+    """Return whether a playback message is one of a box that plays, which carries every key.
+
+    Without a figure, after the end of a story or while a figure just placed
+    loads, the box leaves out the length and the position. Only a flag that
+    says so counts: a message that lacks the flag itself is one to look at.
+    """
+    return bool(data.get("tonie")) and not any(
+        data.get(flag) is True for flag in ("paused", "ended", "downloading")
+    )
+
+
 class PushClient:
     """Keeps the push channel open and forwards what the boxes report."""
 
@@ -361,9 +373,8 @@ class PushClient:
                 return None
         if not isinstance(data, dict):
             data = {}
-        if data and subtopic in SUBSCRIBED and (subtopic != TOPIC_PLAYBACK or data.get("tonie")):
-            # For the check of the interface: the keys of the last message per topic.
-            # A box whose figure was taken off names no more than that
+        if data and subtopic in SUBSCRIBED and (subtopic != TOPIC_PLAYBACK or _plays(data)):
+            # For the check of the interface: the keys of the last message per topic
             self.seen_keys[subtopic] = frozenset(data)
         if subtopic == TOPIC_BATTERY:
             return PushEvent(mac, subtopic, parse_battery(data))
