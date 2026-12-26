@@ -110,6 +110,8 @@ An album is laid on a creative figure only as a whole: from the album's view **L
 
 There is no automatic sync. An album changed after it was laid on leaves the figure as it was: the figure's page, the player and the media player's `album_outdated` say so, and **Update to the latest version of the creative album** on the figure brings it up to date. Only what changed goes to the cloud: chapters already there are kept or reordered, new files are uploaded, removed ones deleted. A figure whose chapters were changed elsewhere (in the app, on my.tonies.com, or here by hand) is a plain creative figure again. Its page offers to restore the album or to forget it.
 
+A box fetches a figure's new chapters when the figure is placed, and plays the old ones until then. The cloud names only the new ones, so the integration compares the length of the chapter that plays with the one the cloud names: where they differ, the player shows no chapter title and says that the box still plays the old version (`box_behind` of the media player). It cannot tell while the cloud is still converting, or where old and new chapter last the same to within two seconds. Chapters written while the cloud converts them are saved once more, unchanged, when it is done: without that a box was seen to keep the old ones however often the figure was placed anew.
+
 ### Uploading from other devices
 
 Other devices can put files into the library, never onto a figure: what comes in this way waits in the library until somebody adds it on the page. Who may is one setting for the integration under **Setup → Preferences**, off until changed; **Figures → Library** shows at the top how other devices get there, with the link to open or copy:

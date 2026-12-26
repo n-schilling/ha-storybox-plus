@@ -787,6 +787,7 @@ export default {
   "vAlbum": "Edytuj",
   "albums": "Albumy kreatywne",
   "albumsHelp": "Pliki z biblioteki, które należą do siebie. Album kreatywny trafia w całości na Creative-Tonie i gra wtedy jak osobny Tonie: gwiazdki, listy, ustawienia i czas słuchania należą do albumu.",
+  "boxBehind": "Stara wersja: postaw figurkę ponownie",
   "albumNew": "Nowy album kreatywny",
   "albumName": "Nazwa",
   "albumCreate": "Utwórz",

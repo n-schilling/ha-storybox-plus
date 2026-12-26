@@ -4,10 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.17.2] - 2026-12-26
 
 ### Fixed
 
+- Laying a creative album on from the page of a creative figure (Add) takes the album picked in the list. Before, it was always the first of the list, whatever was picked.
+- A box that still plays a creative figure's old chapters no longer shows the titles of the new ones. The player says that the box plays the old version and what to do; the media player has the new attribute `box_behind` for it.
+- Chapters of a creative figure that are written while the cloud still converts them, as when a creative album is laid on, are saved once more when it is done. A box could otherwise keep playing the old ones, however often the figure was placed anew.
 - The check of the cloud interface no longer reports `Push playback/state` as changed when the last message of the box came after the end of a story, from a paused box or while a figure was loading: such messages may lack the length and the position. It looks at the last message of a box that played.
 
 ## [2.17.1] - 2026-12-24

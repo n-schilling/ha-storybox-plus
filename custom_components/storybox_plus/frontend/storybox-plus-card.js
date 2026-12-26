@@ -390,6 +390,7 @@ if (!customElements.get(CARD)) {
           album_title: typeof a.album === "string" ? a.album : null,
           album_image_url: typeof a.album_image === "string" ? hass.hassUrl(a.album_image) : null,
           album_outdated: a.album_outdated === true,
+          box_behind: a.box_behind === true,
           chapter: track === null ? null : track - 1,
           chapter_title: a.media_title && a.media_title !== figure ? a.media_title : null,
           chapters: number(a.chapters),

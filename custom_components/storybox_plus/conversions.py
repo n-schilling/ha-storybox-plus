@@ -73,6 +73,8 @@ class Conversions:
         self._origins: dict[str, str] = {}
         # chapter_id -> the upload kept until it is converted
         self._kept: dict[str, Kept] = {}
+        # Figures whose chapters are to be written once more when they are converted
+        self._save_again: set[str] = set()
 
     def _folder(self) -> Path | None:
         return collection.folder(self._hass) / KEPT_FOLDER if self._hass is not None else None
@@ -101,6 +103,9 @@ class Conversions:
                     self._kept[str(chapter_id)] = Kept(
                         item["file"], item["original"], item["content_type"]
                     )
+            again = raw.get("save_again")
+            if isinstance(again, list):
+                self._save_again = {t for t in again if isinstance(t, str)}
         if (folder := self._folder()) is not None and self._hass is not None:
             names = {k.file for k in self._kept.values()}
             await self._hass.async_add_executor_job(_tidy, folder, names)
@@ -152,6 +157,18 @@ class Conversions:
             self._told.update(new)
             self._save()
         return new
+
+    @property
+    def save_again(self) -> set[str]:
+        """The figures whose chapters are to be written once more when they are converted."""
+        return set(self._save_again)
+
+    def set_save_again(self, tonie_id: str, wanted: bool) -> None:
+        """Note that a figure is to be written once more, or that it was."""
+        if (tonie_id in self._save_again) is wanted:
+            return
+        self._save_again ^= {tonie_id}
+        self._save()
 
     # ------------------------------------------------------------ files
 
@@ -239,6 +256,7 @@ class Conversions:
                 c: {"file": k.file, "original": k.original, "content_type": k.content_type}
                 for c, k in sorted(self._kept.items())
             },
+            "save_again": sorted(self._save_again),
         }
 
 

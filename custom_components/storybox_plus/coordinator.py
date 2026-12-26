@@ -139,6 +139,13 @@ LENGTHS_RETRY = timedelta(hours=1)
 # A chapter that plays may be this many seconds off the length kept for it
 # (the box names whole seconds); further off, it is another chapter
 LENGTH_TOLERANCE = 2.0
+# A figure whose chapters were written while the cloud converted them is written once more
+# when it is done: how often it is read for that, how many reads at that pace, the pace
+# after them (a conversion that hangs), and how many failures end it
+SAVE_AGAIN_PAUSE = 20.0
+SAVE_AGAIN_QUICK = 30
+SAVE_AGAIN_SLOW = 300.0
+SAVE_AGAIN_FAILURES = 3
 
 
 class BoxError(HomeAssistantError):
@@ -194,6 +201,17 @@ class _Ring:
     before: int
     heard: bool = False
     until: datetime | None = None
+
+
+@dataclass(slots=True)
+class _Heard:
+    """What a box reported of the creative figure on it: the content version, the length
+    per chapter it played, and whether the figure was read again as they did not fit."""
+
+    tonie_id: str
+    version: int | None
+    seconds: dict[int, float] = field(default_factory=dict)
+    read: bool = False
 
 
 class ChapterError(HomeAssistantError):
@@ -375,6 +393,13 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         # read of a figure the cloud showed a change of late
         self._fresh: dict[str, datetime] = {}
         self._fresh_timers: dict[str, CALLBACK_TYPE] = {}
+        # Per figure to be written once more: the next look, the looks and failures so far
+        self._save_again_timers: dict[str, CALLBACK_TYPE] = {}
+        self._save_again_looks: dict[str, tuple[int, int]] = {}
+        # Reading a figure and writing it back leaves no gap for a chapter added meanwhile
+        self._chapters_lock = asyncio.Lock()
+        # Per box: the lengths it reported of the creative figure on it
+        self._heard: dict[str, _Heard] = {}
         # Per box: the wake-up the integration armed last, when it last sent a command,
         # how often it tried for which step since the box came online, and the next check
         self._armed: dict[str, datetime] = {}
@@ -399,6 +424,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._polled = False
         entry.async_on_unload(self._cancel_alarm_timers)
         entry.async_on_unload(self._cancel_fresh_timers)
+        entry.async_on_unload(self._cancel_save_again_timers)
         entry.async_on_unload(self._cancel_asleep_timers)
         entry.async_on_unload(self._cancel_held_timers)
         entry.async_on_unload(self._cancel_night_timers)
@@ -414,6 +440,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         """Note the chapters that convert, then tell the entities."""
         if self.data is not None:
             self.conversions.note(self.data.tonies.values())
+            # Also those a restart interrupted
+            for tonie_id in self.conversions.save_again - self._save_again_timers.keys():
+                if tonie_id not in self._save_again_looks:
+                    self._save_again_later(tonie_id)
         super().async_update_listeners()
 
     async def async_load_details(self) -> None:
@@ -794,9 +824,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         figure = tonie
         if len(kept) != len(tonie.chapters):
             progress({"stage": "clear"})
-            answer = await self.client.async_set_chapters(
-                tonie.household_id, tonie.id, list(kept.values())
-            )
+            answer = await self._async_write_chapters(tonie, list(kept.values()))
             figure = await self._async_take_creative(tonie, answer)
         placed = {i: Placed(c.id, i, c.title) for i, c in kept.items()}
         if album is None:
@@ -848,7 +876,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         chapters = [replace(by_id[placed[i].chapter_id], title=title) for i, title in wanted]
         if [(c.id, c.title) for c in chapters] != [(c.id, c.title) for c in figure.chapters]:
             progress({"stage": "arrange"})
-            answer = await self.client.async_set_chapters(tonie.household_id, tonie.id, chapters)
+            answer = await self._async_write_chapters(tonie, chapters)
             figure = await self._async_take_creative(tonie, answer)
         await self.albums.async_place(
             tonie.id,
@@ -1407,6 +1435,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 )
         if event.topic == TOPIC_PLAYBACK:
             self._check_kept_chapters(box_state)
+            self._hear_creative(box_state)
         # Only these change whether and what the box plays
         if event.topic in (TOPIC_PLAYBACK, TOPIC_ONLINE):
             self._enforce_limits(box_state)
@@ -2463,6 +2492,12 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         self._fresh_timers.clear()
 
     @callback
+    def _cancel_save_again_timers(self) -> None:
+        for cancel in self._save_again_timers.values():
+            cancel()
+        self._save_again_timers.clear()
+
+    @callback
     def _cancel_alarm_timers(self) -> None:
         for cancel in self._alarm_timers.values():
             cancel()
@@ -2772,9 +2807,85 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             return f"chapter {number} lasts {playback.duration:.0f} s, {kept:.0f} s are kept"
         return None
 
-    def chapter_fits(self, playback: Playback | None) -> bool:
-        """Return whether the kept title belongs to the chapter that plays; a wrong one is not shown."""
-        return self._chapter_difference(playback) is None
+    def chapter_fits(self, box_state: BoxState) -> bool:
+        """Return whether the known title belongs to the chapter that plays; a wrong one is not shown."""
+        return self._chapter_difference(box_state.playback) is None and not self.box_behind(
+            box_state
+        )
+
+    def box_behind(self, box_state: BoxState) -> bool:
+        """Return whether the box plays a creative figure as it was before its chapters changed.
+
+        A box keeps the figure's content and goes on playing it until it
+        fetched the new one; the cloud names only the new chapters. The box
+        tells number and length of the chapter that plays: one the figure does
+        not have, or one that lasts differently, is of the old content, and so
+        is everything else the box plays until it names another version or the
+        figure is taken off. A chapter the cloud has not converted yet has no
+        length to compare.
+        """
+        playback = box_state.playback
+        heard = self._heard.get(box_state.box.id)
+        if (
+            playback is None
+            or playback.tonie_id is None
+            or heard is None
+            or heard.tonie_id != playback.tonie_id
+            or self.tune_on(heard.tonie_id) is not None
+        ):
+            return False
+        tonie = self.data.tonies.get(heard.tonie_id)
+        # A figure without any chapter was emptied: the box may still play what it had
+        if tonie is None or tonie.kind is not TonieKind.CREATIVE:
+            return False
+        return any(
+            chapter >= len(tonie.chapters)
+            or bool(
+                (known := tonie.chapters[chapter].seconds)
+                and abs(seconds - known) > LENGTH_TOLERANCE
+            )
+            for chapter, seconds in heard.seconds.items()
+        )
+
+    def _hear_creative(self, box_state: BoxState) -> None:
+        """Keep the length of the chapter a box plays of a creative figure, to compare it.
+
+        Where it does not fit, the figure is read once: it may have been
+        changed in the app, and the box be ahead of what is known here.
+        """
+        playback = box_state.playback
+        box_id = box_state.box.id
+        tonie = self.data.tonies.get(playback.tonie_id or "") if playback else None
+        if playback is None or tonie is None or tonie.kind is not TonieKind.CREATIVE:
+            self._heard.pop(box_id, None)
+            return
+        heard = self._heard.get(box_id)
+        chapter, seconds = playback.chapter, playback.duration
+        before = heard.seconds.get(chapter) if heard and chapter is not None else None
+        if (
+            heard is None
+            or heard.tonie_id != tonie.id
+            or heard.version != playback.content_version
+            # The same chapter lasts differently now: the box has new content
+            or (before and seconds and abs(before - seconds) > LENGTH_TOLERANCE)
+        ):
+            heard = self._heard[box_id] = _Heard(tonie.id, playback.content_version)
+        if chapter is not None and seconds:
+            heard.seconds[chapter] = seconds
+        if heard.read or not self.box_behind(box_state):
+            return
+        heard.read = True
+        _LOGGER.info(
+            "A box plays %s with other chapters than the cloud names (chapter %s, %s s; "
+            "content version %s)",
+            self._figure_name(tonie.id),
+            chapter + 1 if chapter is not None else None,
+            round(seconds) if seconds else None,
+            _version_text(playback.content_version),
+        )
+        self.config_entry.async_create_background_task(
+            self.hass, self._async_read_creative(tonie), f"{DOMAIN} read figure again"
+        )
 
     def _check_kept_chapters(self, box_state: BoxState) -> None:
         """Read a figure's chapters again once the box plays other content than they describe.
@@ -2952,7 +3063,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
             replace(by_id[c], title=titles[c][:CHAPTER_TITLE_MAX]) if c in titles else by_id[c]
             for c in chapter_ids
         ]
-        answer = await self.client.async_set_chapters(tonie.household_id, tonie_id, chapters)
+        answer = await self._async_write_chapters(tonie, chapters)
         return await self._async_take_creative(tonie, answer)
 
     async def async_update_figure(self, tonie_id: str, fields: dict[str, Any]) -> Tonie:
@@ -2996,7 +3107,10 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         _LOGGER.info("Adding chapter %r to %s", title, self._figure_name(tonie_id))
         asked = dt_util.utcnow()
         file_id = await self.client.async_upload_file(data, filename, content_type)
-        answer = await self.client.async_add_chapter(tonie.household_id, tonie_id, title, file_id)
+        async with self._chapters_lock:
+            answer = await self.client.async_add_chapter(
+                tonie.household_id, tonie_id, title, file_id
+            )
         figure = await self._async_take_creative(tonie, answer)
 
         def has_it(figure: Tonie) -> bool:
@@ -3191,7 +3305,7 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
                 for c in figure.chapters
                 if c.id not in added
             ]
-            answer = await self.client.async_set_chapters(tonie.household_id, tonie_id, chapters)
+            answer = await self._async_write_chapters(tonie, chapters)
             figure = await self._async_take_creative(tonie, answer)
             placement = self.albums.placement(tonie_id)
             if placement is not None and set(swap) & set(placement.chapter_ids):
@@ -3308,20 +3422,110 @@ class StoryboxCoordinator(DataUpdateCoordinator[CloudState]):
         tonie = self._creative(tonie_id)
         return await self._async_take_creative(tonie, None)
 
+    async def _async_write_chapters(self, tonie: Tonie, chapters: list[Chapter]) -> Tonie | None:
+        """Replace the chapters of a creative figure in the cloud.
+
+        Written while the cloud still converts some of them, the box may never
+        be given the new content (seen 26.12.2026: it played the old one, however
+        often the figure was placed anew, until the chapters were saved once more
+        without a change on my.tonies.com). So the figure is written once more
+        when all are converted (see _async_save_again).
+        """
+        async with self._chapters_lock:
+            answer = await self.client.async_set_chapters(tonie.household_id, tonie.id, chapters)
+        self._save_again_done(tonie.id)
+        if any(c.transcoding for c in chapters):
+            self.conversions.set_save_again(tonie.id, True)
+            self._save_again_later(tonie.id)
+        return answer
+
+    @callback
+    def _save_again_done(self, tonie_id: str) -> None:
+        """Forget that a figure is to be written once more."""
+        if (cancel := self._save_again_timers.pop(tonie_id, None)) is not None:
+            cancel()
+        self._save_again_looks.pop(tonie_id, None)
+        self.conversions.set_save_again(tonie_id, False)
+
+    @callback
+    def _save_again_later(self, tonie_id: str) -> None:
+        """Look in a while whether the figure is converted, to write it once more."""
+
+        @callback
+        def _later(_now: datetime) -> None:
+            self._save_again_timers.pop(tonie_id, None)
+            self.config_entry.async_create_background_task(
+                self.hass, self._async_save_again(tonie_id), f"{DOMAIN} save figure again"
+            )
+
+        looks, _failures = self._save_again_looks.setdefault(tonie_id, (0, 0))
+        self._save_again_timers[tonie_id] = async_call_later(
+            self.hass, SAVE_AGAIN_PAUSE if looks < SAVE_AGAIN_QUICK else SAVE_AGAIN_SLOW, _later
+        )
+
+    async def _async_save_again(self, tonie_id: str) -> None:
+        """Write the chapters of a figure once more, as they are, when the cloud converted all."""
+        tonie = self.data.tonies.get(tonie_id)
+        if tonie is None or tonie.kind is not TonieKind.CREATIVE:
+            self._save_again_done(tonie_id)
+            return
+        looks, failures = self._save_again_looks.get(tonie_id, (0, 0))
+        written = False
+        try:
+            if tonie_id not in self._album_busy and self.tune_on(tonie_id) is None:
+                async with self._chapters_lock:
+                    # Read right before: a change made in the app meanwhile stays
+                    figure = await self.client.async_creative_tonie(tonie.household_id, tonie_id)
+                    if figure is not None and not any(c.transcoding for c in figure.chapters):
+                        if figure.chapters:
+                            figure = (
+                                await self.client.async_set_chapters(
+                                    tonie.household_id, tonie_id, list(figure.chapters)
+                                )
+                                or figure
+                            )
+                        written = True
+                if figure is not None:
+                    await self._async_take_creative(tonie, figure)
+        except CloudError as err:
+            failures += 1
+            _LOGGER.debug("%s not saved again: %s", self._figure_name(tonie_id), err)
+            if failures >= SAVE_AGAIN_FAILURES:
+                _LOGGER.warning(
+                    "The chapters of %s could not be saved once more after their conversion; "
+                    "a box may keep playing the old ones: %s",
+                    self._figure_name(tonie_id),
+                    err,
+                )
+                self._save_again_done(tonie_id)
+                return
+        if tonie_id in self._save_again_timers:
+            # Written anew meanwhile: that write asked for its own look
+            return
+        if written:
+            _LOGGER.info(
+                "The chapters of %s are converted and saved once more", self._figure_name(tonie_id)
+            )
+            self._save_again_done(tonie_id)
+            return
+        self._save_again_looks[tonie_id] = (looks + 1, failures)
+        self._save_again_later(tonie_id)
+
+    async def _async_read_creative(self, tonie: Tonie) -> None:
+        """Read a creative figure again; a failure is only logged."""
+        try:
+            await self._async_take_creative(tonie, None)
+        except (CloudError, ChapterError) as err:
+            _LOGGER.debug("%s not read again: %s", self._figure_name(tonie.id), err)
+
     def _read_creative_later(self, tonie: Tonie) -> None:
         """Read a creative figure again in a while, for a change the cloud shows late."""
-
-        async def _read() -> None:
-            try:
-                await self._async_take_creative(tonie, None)
-            except (CloudError, ChapterError) as err:
-                _LOGGER.debug("%s not read again: %s", self._figure_name(tonie.id), err)
 
         @callback
         def _later(_now: datetime) -> None:
             self._fresh_timers.pop(tonie.id, None)
             self.config_entry.async_create_background_task(
-                self.hass, _read(), f"{DOMAIN} read figure again"
+                self.hass, self._async_read_creative(tonie), f"{DOMAIN} read figure again"
             )
 
         # One read per figure: a later upload moves it on

@@ -608,7 +608,8 @@ def install() -> None:
                 self._on_event(PushEvent(KIDS_MAC, topic, data))
             # The room the box stands in: the page check writes into this file what
             # somebody does there (takes the figure off, puts it back, switches the box
-            # off, its alarm rings and is stopped), and the box reports it as a real one would
+            # off, its alarm rings and is stopped), and the box reports it as a real one would;
+            # "behind": it plays a creative figure as it was before its chapters changed
             # "stalled": the cloud takes files and never converts them, and a chapter counts as
             # stuck at once instead of after half an hour; "flowing" ends that
             world = Path(os.environ["STORYBOX_DEMO_WORLD"])
@@ -629,7 +630,18 @@ def install() -> None:
                     tone = "alarmLoop3.opus" if said == "ring" else None
                     self._on_event(PushEvent(KIDS_MAC, TOPIC_ALARM, AlarmRing(tone)))
                     continue
-                if said == "removed":
+                if said == "behind":
+                    # A creative figure's first chapter, as long as it was before a change
+                    playback = Playback(
+                        tonie_id="fig-grandma",
+                        chapter=0,
+                        paused=False,
+                        duration=133,
+                        position=51,
+                        content_version=1,
+                        received_at=datetime.now(UTC),
+                    )
+                elif said == "removed":
                     playback = Playback(tonie_id=None)
                 elif said == "placed":
                     self._on_event(PushEvent(KIDS_MAC, TOPIC_ONLINE, True))

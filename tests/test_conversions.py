@@ -325,6 +325,7 @@ async def test_store(hass: HomeAssistant, hass_storage: dict[str, Any], tmp_path
         "data": {
             "since": {"a": "2026-12-07T18:16:00+00:00", "b": "not a time", "c": 5},
             "told": ["a", "gone"],
+            "save_again": ["figure", 5],
             "origins": {"a": "item-a", "x": 7},
             "kept": {
                 "k": {"file": "k.mp3", "original": "K.mp3", "content_type": "audio/mpeg"},
@@ -382,7 +383,13 @@ async def test_store(hass: HomeAssistant, hass_storage: dict[str, Any], tmp_path
     conversions.set_origin("n", None)
     assert conversions.origin("n") is None
     await conversions.async_save()
-    assert hass_storage["conv"]["data"] == {"since": {}, "told": [], "origins": {}, "kept": {}}
+    assert hass_storage["conv"]["data"] == {
+        "since": {},
+        "told": [],
+        "origins": {},
+        "kept": {},
+        "save_again": ["figure"],
+    }
 
 
 async def test_keeping_can_fail(hass: HomeAssistant, tmp_path: Path) -> None:

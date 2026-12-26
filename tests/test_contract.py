@@ -288,7 +288,7 @@ async def test_stores(
     assert stores == {
         "analytics": (1, {"active", "chapters", "days", "hours", "placements", "seen"}),
         "battery": (1, {"cycles", "open"}),
-        "conversions": (1, {"kept", "origins", "since", "told"}),
+        "conversions": (1, {"kept", "origins", "save_again", "since", "told"}),
         "favourites": (1, {"figures", "firsts", "gone", "runs", "tonies"}),
         "notices": (1, {"seen"}),
         "settings": (

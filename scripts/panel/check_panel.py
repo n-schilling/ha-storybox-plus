@@ -2225,6 +2225,46 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         await page.locator(f"{PANEL} ha-button[data-act='album:offyes:fig-empty']").click()
         await _until(lambda: _is(state(), None), "the album taken off")
         expect((await _library(api, instance))["fig-empty"]["chapters"] == [], "chapters left")
+        # From the figure's page with two albums: the picked one is laid on, not the first
+        other = await api.ws(
+            instance.token,
+            {
+                "type": "storybox_plus/album/create",
+                "entry_id": album["entry_id"],
+                "name": "Animal songs",
+            },
+        )
+        expect(other["success"], str(other))
+        first = next(a for a in await albums() if a["name"] == "Animal songs")
+        await api.ws(
+            instance.token,
+            {
+                "type": "storybox_plus/album/update",
+                "album_id": first["id"],
+                "items": [next(a for a in await albums() if a["id"] == album["id"])["items"][0]],
+            },
+        )
+        await _goto(page, instance, "figures/list?key=fig-empty&view=add", "ha-card")
+        choice = page.locator(f"{PANEL} .haform[data-form='albumpick:fig-empty'] ha-select")
+        await choice.click()
+        await choice.get_by_role("menuitem", name="Weather songs").click()
+        if shots is not None:
+            await page.wait_for_timeout(400)
+            await page.screenshot(path=str(shots / "ui-album-pick.png"))
+        await page.locator(f"{PANEL} ha-button[data-act='album:lay:fig-empty']").click()
+
+        async def laid() -> list[str]:
+            return [a["name"] for a in await albums() if a["placed"].get("fig-empty") == "current"]
+
+        await _until(lambda: _is_set(laid), "an album on the figure")
+        expect(await laid() == ["Weather songs"], f"laid on: {await laid()}")
+        await _goto(page, instance, "figures/list?key=fig-empty&view=chapters", "ha-card")
+        await page.locator(f"{PANEL} ha-button[data-act='album:off:fig-empty']").click()
+        await page.locator(f"{PANEL} ha-button[data-act='album:offyes:fig-empty']").click()
+        await _until(lambda: _is(laid(), []), "the picked album taken off")
+        await api.ws(
+            instance.token, {"type": "storybox_plus/album/remove", "album_id": first["id"]}
+        )
         # Deleted, asked first; the files stay in the library
         await _goto(page, instance, f"figures/list?key={album['key']}&view=album", "ha-card")
         await page.locator(f"{PANEL} ha-button[data-act='album:del:{album['id']}']").click()
@@ -3360,6 +3400,19 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
                 "els => els.map((el) => el.shadowRoot.querySelectorAll('[data-act]').length)"
             )
             expect(not any(buttons), f"buttons on a box that is off: {buttons}")
+            # A box that plays a creative figure's old chapters: said, and no title of the new ones
+            instance.world.write_text("behind")
+            behind = await says("Grandma's Stories")
+            expect(all(f["fits"] for f in behind), f"cut off while the box is behind: {behind}")
+            await _goto(page, instance, "boxes/overview", ".play")
+            player = page.locator(f"{PANEL} .play", has_text="Grandma's Stories")
+            hint = player.get_by_text("Old version: place the figure again")
+            await hint.wait_for()
+            whole = await hint.evaluate("el => el.scrollWidth <= el.clientWidth")
+            expect(whole, "the note that the box is behind is cut off")
+            expect(not await _has_text(player, "The Red Bicycle"), "a title of the new chapters")
+            if shots is not None:
+                await page.screenshot(path=str(shots / "ui-box-behind.png"))
             instance.world.write_text("placed")
             await says("The Clever Fox")
             if shots is not None:

@@ -386,6 +386,7 @@ export const TEXTS = {
     vAlbum: "Edit",
     albums: "Creative albums",
     albumsHelp: "Files of the library that belong together. A creative album goes onto a Creative-Tonie as a whole and then plays like a Tonie of its own: its stars, lists, settings and listening time belong to the album.",
+    boxBehind: "Old version: place the figure again",
     albumNew: "New creative album",
     albumName: "Name",
     albumCreate: "Create",
@@ -778,6 +779,7 @@ export const TEXTS = {
     vAlbum: "Bearbeiten",
     albums: "Kreativalben",
     albumsHelp: "Dateien der Bibliothek, die zusammengehören. Ein Kreativalbum kommt als Ganzes auf einen Kreativ-Tonie und spielt dann wie ein eigener Tonie: Sterne, Listen, Einstellungen und Hörzeit gehören dem Album.",
+    boxBehind: "Alte Fassung: Figur neu aufstellen",
     albumNew: "Neues Kreativalbum",
     albumName: "Name",
     albumCreate: "Anlegen",
@@ -1063,7 +1065,7 @@ ha-icon-button.fav-all.on { color: var(--primary-color); }
 .pic img.broken { display: none; }
 .pic.split img.own { clip-path: inset(0 50% 0 0); }
 .pic.split img.tune { clip-path: inset(0 0 0 50%); }
-.album-new { color: var(--warning-color, #ffa600); }
+.play .supporting.album-new { color: var(--warning-color, #ffa600); }
 .pic.split::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--divider-color); }
 .pic.small { width: 40px; height: 40px; border-radius: 6px; }
 .pic.small ha-svg-icon { --mdc-icon-size: 20px; }
@@ -1756,7 +1758,7 @@ export const BoxView = (Base) => class extends Base {
       const [state, kind, ic] = p.playing ? [p.state_text || t.playing, "ok", "play"] : p.paused ? [p.state_text || t.paused, "warn", "pause"] : [t.placed, "", ""];
       let chapter = "";
       if (p.chapter != null) {
-        chapter = `${esc(t.chapter)} ${p.chapter + 1}${Number.isFinite(p.chapters) ? ` / ${p.chapters}` : ""}` +
+        chapter = `${esc(t.chapter)} ${p.chapter + 1}${Number.isFinite(p.chapters) && !p.box_behind ? ` / ${p.chapters}` : ""}` +
           (p.chapter_title ? ` · ${esc(p.chapter_title)}` : "");
       } else if (Number.isFinite(p.chapters)) chapter = esc(fill(p.chapters === 1 ? t.chapter1 : t.chaptersN, { n: this._fmt(p.chapters) }));
       // Whether the chapter that plays is a favourite: the dashboard card reads it from the
@@ -1785,6 +1787,8 @@ export const BoxView = (Base) => class extends Base {
       const name = playName(p, t.unknownFigure);
       let html = `<div class="play">${pic}<div class="text"><span class="headline${figure ? " fig-open" : ""}"${open}>${esc(name)}</span>` +
         `${chapter ? `<span class="supporting">${chapter}</span>` : ""}` +
+        // The box has not fetched the figure's new chapters yet
+        (p.box_behind ? `<span class="supporting album-new">${esc(t.boxBehind)}</span>` : "") +
         // A creative album changed since it was laid on: brought up to date on the figure's page
         (p.album_outdated ? `<span class="supporting album-new${this._isPage && figure ? " fig-open" : ""}"` +
           (this._isPage && figure ? ` role="button" tabindex="0" data-act="openfig" data-key="${esc(figure)}"` : "") +

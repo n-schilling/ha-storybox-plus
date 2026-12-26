@@ -787,6 +787,7 @@ export default {
   "vAlbum": "Bewerken",
   "albums": "Creatieve albums",
   "albumsHelp": "Bestanden uit de bibliotheek die bij elkaar horen. Een creatief album gaat in zijn geheel op een Creative-Tonie en speelt dan als een eigen Tonie: sterren, lijsten, instellingen en luistertijd horen bij het album.",
+  "boxBehind": "Oude versie: figuur opnieuw plaatsen",
   "albumNew": "Nieuw creatief album",
   "albumName": "Naam",
   "albumCreate": "Aanmaken",

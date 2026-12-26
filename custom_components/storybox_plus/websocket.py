@@ -464,12 +464,14 @@ def _playback_dict(
         "album_title": album[0].name if album else None,
         "album_image_url": album[0].image_url if album else None,
         "album_outdated": album[1] if album else None,
+        # The box still plays a creative figure as it was before its chapters changed
+        "box_behind": coordinator.box_behind(box_state),
         "chapter": chapter,
         "chapter_title": (
             chapters[chapter].title
             if chapter is not None
             and 0 <= chapter < len(chapters)
-            and coordinator.chapter_fits(play)
+            and coordinator.chapter_fits(box_state)
             else None
         ),
         "chapters": len(chapters) if played else None,

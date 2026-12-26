@@ -787,6 +787,7 @@ export default {
   "vAlbum": "Modifier",
   "albums": "Albums créatifs",
   "albumsHelp": "Des fichiers de la bibliothèque qui vont ensemble. Un album créatif va en entier sur un Creative-Tonie et joue alors comme un Tonie à part : ses étoiles, listes, réglages et temps d'écoute appartiennent à l'album.",
+  "boxBehind": "Ancienne version : reposez la figurine",
   "albumNew": "Nouvel album créatif",
   "albumName": "Nom",
   "albumCreate": "Créer",

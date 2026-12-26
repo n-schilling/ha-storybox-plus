@@ -2579,6 +2579,12 @@ if (!customElements.get("storybox-plus-panel")) {
       return this._albums().filter((a) => (!entry || a.entry_id === entry) && a.items.length && !a.missing.length);
     }
 
+    // The album chosen to lay on a figure: the one picked while it fits, else the first
+    _albumPicked(tonieId) {
+      const fits = this._albumsFor(tonieId);
+      return (fits.find((a) => a.id === this._albumPick[tonieId]) || fits[0])?.id;
+    }
+
     _albumBusyOn(tonieId) {
       const up = this._uploads[tonieId];
       return !!up && !up.error;
@@ -2640,15 +2646,15 @@ if (!customElements.get("storybox-plus-panel")) {
       const fits = this._albumsFor(f.id);
       if (!fits.length) return this._section(t.kind1_album, `<div class="muted">${esc(t.albumNoneFits)}</div>`, { help: t.albumLayHint });
       const busy = this._albumBusyOn(f.id);
-      const pick = fits.some((a) => a.id === this._albumPick[f.id]) ? this._albumPick[f.id] : fits[0].id;
       const ask = this._albumAsk;
       const body = ask?.kind === "lay" && ask.tonie === f.id
         ? this._albumAskHtml(fill(t.albumLayAsk, { f: f.name, n: this._fmt(f.chapters.length) }), `album:layyes:${f.id}`, t.albumLayYes)
         : this._formSlot(`albumpick:${f.id}`, [{ name: "album", label: t.albumPick, required: true,
           selector: { select: { mode: "dropdown", options: fits.map((a) => ({ value: a.id, label: a.name })) } } }],
-        { album: pick }, (v) => { this._albumPick[f.id] = v.album; });
+        { album: this._albumPicked(f.id) }, (v) => { this._albumPick[f.id] = v.album; });
+      // The button names no album: a pick does not redraw it, so the click reads the pick
       return this._section(t.kind1_album, body, { help: t.albumLayHint,
-        actions: this._btn(`album:lay:${f.id}`, t.albumLay, "album", { look: "filled", disabled: busy || !!ask, data: ` data-album="${esc(pick)}"` }) });
+        actions: this._btn(`album:lay:${f.id}`, t.albumLay, "album", { look: "filled", disabled: busy || !!ask }) });
     }
 
     // On the page of an album: where it lies, and the creative figures it can be laid on
@@ -2810,7 +2816,7 @@ if (!customElements.get("storybox-plus-panel")) {
           break;
         case "lay": {
           // A figure with chapters that are not the album's own asks first
-          const album = el?.dataset?.album || this._albumPick[arg] || this._albumsFor(arg)[0]?.id;
+          const album = el?.dataset?.album || this._albumPicked(arg);
           const f = this._figure(arg);
           if (!album || !f) return;
           const own = this._albumOn(arg);

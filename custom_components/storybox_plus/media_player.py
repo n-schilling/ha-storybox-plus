@@ -203,6 +203,10 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             "album_image": album[0].image_url if album else None,
             # Whether the album changed since it was laid on (the figure plays it as it was)
             "album_outdated": album[1] if album else None,
+            # Whether the box still plays the creative figure as it was before its chapters changed
+            "box_behind": (
+                self.coordinator.box_behind(self.box_state) if self.box_state else False
+            ),
             # Whether the chapter that plays is a favourite; None while no chapter is known
             "favourite": favourite,
             # The figure on the box: its ID, as the media IDs of its chapters carry it
@@ -284,7 +288,8 @@ class BoxPlayer(BoxEntity, MediaPlayerEntity):
             playback
             and playback.chapter is not None
             and 0 <= playback.chapter < len(played.chapters)
-            and self.coordinator.chapter_fits(playback)
+            and self.box_state is not None
+            and self.coordinator.chapter_fits(self.box_state)
         ):
             return played.chapters[playback.chapter].title or played.name
         return played.name
