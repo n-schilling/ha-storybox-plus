@@ -4516,7 +4516,7 @@ if (!customElements.get("storybox-plus-panel")) {
           `  - action: media_player.media_pause\n${box}`]);
         out.push([t.autoTellTitle, t.autoTellHint,
           `alias: ${q(fill(t.autoTellAlias, { n: f.name }))}\n${placed}actions:\n` +
-          `  - action: persistent_notification.create\n    data:\n      title: ${q(f.name)}\n` +
+          `  - action: persistent_notification.create\n    data:\n      notification_id: ${q(`storybox_plus_placed_${f.id}`)}\n      title: ${q(f.name)}\n` +
           `      message: ${q(fill(t.autoTellText, { n: f.name, box: "{{ state_attr(trigger.id, 'friendly_name') }}" }))}\n`]);
       }
       if (f.kind === "creative") {
@@ -4554,11 +4554,13 @@ if (!customElements.get("storybox-plus-panel")) {
     }
 
     // The actions of an automation with a suggestion: ask for one, note it under the title
-    _suggestActions(filters, title) {
+    _suggestActions(filters, title, id) {
       const t = this._t;
       const q = (v) => JSON.stringify(v);
       return `actions:\n  - action: storybox_plus.suggest_figure\n${this._suggestData(filters, 6)}    response_variable: idea\n` +
         `  - if: "{{ idea.figure is not none }}"\n    then:\n      - action: persistent_notification.create\n        data:\n` +
+        // Nothing to wait for: the next suggestion replaces this one
+        `          notification_id: ${q(id)}\n` +
         `          title: ${q(title)}\n          message: ${q(fill(t.autoSuggestText, { n: "{{ idea.figure.name }}" }))}\n`;
     }
 
@@ -4566,7 +4568,7 @@ if (!customElements.get("storybox-plus-panel")) {
     _suggestYaml(s) {
       const t = this._t;
       return `alias: ${JSON.stringify(t.autoSuggestAlias)}\ntriggers:\n  - trigger: time\n    at: "15:30:00"\n` +
-        this._suggestActions(s, t.sggTitle);
+        this._suggestActions(s, t.sggTitle, "storybox_plus_suggestion");
     }
 
     // Ready-made automations for a Toniebox 2: quieter in the evening and back in the
@@ -4593,13 +4595,22 @@ if (!customElements.get("storybox-plus-panel")) {
           `    not_from: [unavailable, unknown]\nconditions:\n  - condition: template\n` +
           `    value_template: "{{ trigger.to_state.attributes.event_type == 'removed' }}"\n` +
           // No filters: the hint says to add genre, age and language under data
-          this._suggestActions({}, name)]);
+          this._suggestActions({}, name, `storybox_plus_suggestion_${b.id}`)]);
       }
       if (b.entities.battery) {
+        // Raised below, cleared above; switched off, the box tells neither
+        const { battery } = b.entities;
+        const note = battery.split(".")[1];
         out.push([t.autoBatteryTitle, t.autoBatteryHint,
-          `alias: ${q(fill(t.autoBatteryAlias, { n: name }))}\ntriggers:\n  - trigger: numeric_state\n` +
-          `    entity_id: ${b.entities.battery}\n    below: 20\nactions:\n` +
-          `  - action: persistent_notification.create\n    data:\n      title: ${q(name)}\n      message: ${q(t.autoBatteryText)}\n`]);
+          `alias: ${q(fill(t.autoBatteryAlias, { n: name }))}\ntriggers:\n` +
+          `  - trigger: numeric_state\n    entity_id: ${battery}\n    below: 20\n` +
+          `  - trigger: numeric_state\n    entity_id: ${battery}\n    above: 20\n` +
+          `  - trigger: homeassistant\n    event: start\nactions:\n  - choose:\n` +
+          `      - conditions:\n          - condition: numeric_state\n            entity_id: ${battery}\n            below: 20\n` +
+          `        sequence:\n          - action: persistent_notification.create\n            data:\n              notification_id: ${note}\n` +
+          `              title: ${q(name)}\n              message: ${q(t.autoBatteryText)}\n` +
+          `      - conditions:\n          - condition: numeric_state\n            entity_id: ${battery}\n            above: 20\n` +
+          `        sequence:\n          - action: persistent_notification.dismiss\n            data:\n              notification_id: ${note}\n`]);
       }
       return out;
     }

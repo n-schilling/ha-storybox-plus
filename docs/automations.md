@@ -18,7 +18,7 @@ actions:
       entity_id: media_player.kids_room
 ```
 
-A message to the phone when a creative figure is nearly full:
+A message to the phone when a creative figure is nearly full, cleared once it has room again (events raised while Home Assistant is off are missed):
 
 ```yaml
 triggers:
@@ -27,34 +27,52 @@ triggers:
     # Only a new event, not the entity coming back after a restart
     not_from: unavailable
     not_to: unavailable
-conditions:
-  - "{{ trigger.to_state.attributes.event_type == 'nearly_full' }}"
 actions:
-  - action: notify.mobile_app_phone
-    data:
-      message: "{{ trigger.to_state.attributes.tonie }} has {{ trigger.to_state.attributes.minutes_left }} minutes left."
+  - choose:
+      - conditions: "{{ trigger.to_state.attributes.event_type == 'nearly_full' }}"
+        sequence:
+          - action: notify.mobile_app_phone
+            data:
+              message: "{{ trigger.to_state.attributes.tonie }} has {{ trigger.to_state.attributes.minutes_left }} minutes left."
+              data:
+                tag: "nearly-full-{{ trigger.to_state.attributes.tonie_id }}"
+      - conditions: "{{ trigger.to_state.attributes.event_type == 'converted' and trigger.to_state.attributes.minutes_left | int(0) >= 10 }}"
+        sequence:
+          - action: notify.mobile_app_phone
+            data:
+              message: clear_notification
+              data:
+                tag: "nearly-full-{{ trigger.to_state.attributes.tonie_id }}"
 ```
 
-A notification when the cloud does not finish converting a chapter:
+A notification when the cloud does not finish converting a chapter, cleared once the figure is converted:
 
 ```yaml
+mode: queued
 triggers:
   - trigger: state
     entity_id: event.family_creative_figure
     not_from: unavailable
     not_to: unavailable
-conditions:
-  - "{{ trigger.to_state.attributes.event_type == 'conversion_stuck' }}"
 actions:
-  - action: persistent_notification.create
-    data:
-      title: Storybox Plus
-      message: >-
-        The Tonie cloud does not finish converting
-        {{ trigger.to_state.attributes.chapters | join(', ') }} on
-        {{ trigger.to_state.attributes.tonie }}.
-        {{ 'Use Upload again on the figure page.' if trigger.to_state.attributes.upload_again
-           else 'Remove the chapter and upload the file again.' }}
+  - choose:
+      - conditions: "{{ trigger.to_state.attributes.event_type == 'conversion_stuck' }}"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              notification_id: "conversion_stuck_{{ trigger.to_state.attributes.tonie_id }}"
+              title: Storybox Plus
+              message: >-
+                The Tonie cloud does not finish converting
+                {{ trigger.to_state.attributes.chapters | join(', ') }} on
+                {{ trigger.to_state.attributes.tonie }}.
+                {{ 'Use Upload again on the figure page.' if trigger.to_state.attributes.upload_again
+                   else 'Remove the chapter and upload the file again.' }}
+      - conditions: "{{ trigger.to_state.attributes.event_type == 'converted' }}"
+        sequence:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: "conversion_stuck_{{ trigger.to_state.attributes.tonie_id }}"
 ```
 
 A 45-minute sleep timer when the bedtime figure is placed, cancelled when a figure is taken off:
@@ -95,21 +113,51 @@ actions:
       entity_id: light.christmas_tree
 ```
 
-A notification when the battery runs low and the box is not on the charger:
+A notification when the battery runs low and the box is not on the charger, cleared once it charges or is charged:
 
 ```yaml
 triggers:
   - trigger: numeric_state
     entity_id: sensor.kids_room_battery
     below: 15
-conditions:
-  - condition: state
+  - trigger: numeric_state
+    entity_id: sensor.kids_room_battery
+    above: 15
+  - trigger: state
     entity_id: binary_sensor.kids_room_charging
-    state: "off"
+    to:
+      - "on"
+      - "off"
+  - trigger: homeassistant
+    event: start
 actions:
-  - action: notify.notify
-    data:
-      message: "The box in the kids' room needs charging."
+  - choose:
+      - conditions:
+          - condition: or
+            conditions:
+              - condition: state
+                entity_id: binary_sensor.kids_room_charging
+                state: "on"
+              - condition: numeric_state
+                entity_id: sensor.kids_room_battery
+                above: 15
+        sequence:
+          - action: persistent_notification.dismiss
+            data:
+              notification_id: kids_room_battery
+      - conditions:
+          - condition: numeric_state
+            entity_id: sensor.kids_room_battery
+            below: 15
+          - condition: state
+            entity_id: binary_sensor.kids_room_charging
+            state: "off"
+        sequence:
+          - action: persistent_notification.create
+            data:
+              notification_id: kids_room_battery
+              title: Storybox Plus
+              message: The box in the kids' room needs charging.
 ```
 
 A greeting spoken onto a creative figure every evening, replacing yesterday's; with the figure's live mode on (on the page), it plays first when the figure is placed:

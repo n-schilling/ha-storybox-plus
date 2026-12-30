@@ -1749,6 +1749,12 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         )
         expect(creative[2]["conditions"][1]["condition"] == "time", str(creative[2]))
         expect("trigger.id" in creative[3]["actions"][0]["data"]["message"], str(creative[3]))
+        # A note about something that happened once: the next one replaces it
+        expect(
+            creative[3]["actions"][0]["data"]["notification_id"]
+            == "storybox_plus_placed_fig-grandma",
+            str(creative[3]),
+        )
         expect(
             [a["action"] for item in creative[4:] for a in item["actions"]]
             == [
@@ -1771,6 +1777,21 @@ async def check_page(browser: Browser, instance: Instance, api: Api, shots: Path
         expect(sleep["conditions"][0]["state"] == "playing", str(sleep))
         expect(battery["triggers"][0]["entity_id"].startswith("sensor."), str(battery))
         expect(battery["triggers"][0]["below"] == 20, str(battery))
+        # Charged again, and at the start of Home Assistant, the note is cleared
+        expect(battery["triggers"][1]["above"] == 20, str(battery))
+        expect(battery["triggers"][2]["event"] == "start", str(battery))
+        low, charged = battery["actions"][0]["choose"]
+        expect(low["conditions"][0]["below"] == 20, str(low))
+        expect(low["sequence"][0]["action"] == "persistent_notification.create", str(low))
+        expect(charged["conditions"][0]["above"] == 20, str(charged))
+        expect(
+            charged["sequence"][0]
+            == {
+                "action": "persistent_notification.dismiss",
+                "data": {"notification_id": low["sequence"][0]["data"]["notification_id"]},
+            },
+            str(charged),
+        )
         await page.locator(f"{PANEL} [data-act='autocopy:0']").click()
         await _until(
             lambda: _attr(page.locator(f"{PANEL} ha-alert").first, "alert-type", "success"),

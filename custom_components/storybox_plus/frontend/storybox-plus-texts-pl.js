@@ -103,7 +103,7 @@ export default {
   "autoSleepHint": "Jeśli o 19:30 pudełko gra, pół godziny później samo zasypia.",
   "autoSleepAlias": "{n}: wyłącznik czasowy co wieczór",
   "autoBatteryTitle": "Powiadomienie o słabej baterii",
-  "autoBatteryHint": "Zapisuje powiadomienie w powiadomieniach Home Assistant, gdy bateria spadnie poniżej 20 procent. Zastąp akcję wiadomością na telefon.",
+  "autoBatteryHint": "Zapisuje powiadomienie w powiadomieniach Home Assistant, gdy bateria spadnie poniżej 20 procent, i usuwa je po naładowaniu. Zastąp obie akcje wiadomościami na telefon.",
   "autoBatteryAlias": "{n}: słaba bateria",
   "autoBatteryText": "Bateria ma mniej niż 20 procent. Pora na ładowarkę.",
   "grpGeneral": "Ogólne",

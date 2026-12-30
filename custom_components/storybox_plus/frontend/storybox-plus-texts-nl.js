@@ -103,7 +103,7 @@ export default {
   "autoSleepHint": "Speelt de box om 19:30, dan valt hij een half uur later vanzelf in slaap.",
   "autoSleepAlias": "{n}: elke avond een slaaptimer",
   "autoBatteryTitle": "Een melding bij een bijna lege accu",
-  "autoBatteryHint": "Schrijft een melding in de meldingen van Home Assistant zodra de accu onder 20 procent komt. Vervang de actie door een bericht naar je telefoon.",
+  "autoBatteryHint": "Schrijft een melding in de meldingen van Home Assistant zodra de accu onder 20 procent komt, en haalt die weg zodra de accu is opgeladen. Vervang beide acties door berichten naar je telefoon.",
   "autoBatteryAlias": "{n}: accu bijna leeg",
   "autoBatteryText": "De accu zit onder 20 procent. Tijd voor de oplader.",
   "grpGeneral": "Algemeen",

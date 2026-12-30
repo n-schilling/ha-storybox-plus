@@ -103,7 +103,7 @@ export default {
   "autoSleepHint": "Alle 19:30, se la box sta suonando, si addormenta da sola mezz'ora dopo.",
   "autoSleepAlias": "{n}: timer di spegnimento ogni sera",
   "autoBatteryTitle": "Un avviso quando la batteria è scarica",
-  "autoBatteryHint": "Scrive un avviso nelle notifiche di Home Assistant appena la batteria scende sotto il 20 per cento. Sostituisci l'azione con un messaggio al telefono.",
+  "autoBatteryHint": "Scrive un avviso nelle notifiche di Home Assistant appena la batteria scende sotto il 20 per cento e lo rimuove quando è carica. Sostituisci entrambe le azioni con messaggi al telefono.",
   "autoBatteryAlias": "{n}: batteria scarica",
   "autoBatteryText": "La batteria è sotto il 20 per cento. È ora del caricatore.",
   "grpGeneral": "Generali",

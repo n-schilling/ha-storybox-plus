@@ -103,7 +103,7 @@ export default {
   "autoSleepHint": "Às 19:30, se a caixa estiver tocando, ela adormece sozinha meia hora depois.",
   "autoSleepAlias": "{n}: temporizador de sono toda noite",
   "autoBatteryTitle": "Um aviso quando a bateria estiver fraca",
-  "autoBatteryHint": "Escreve um aviso nas notificações do Home Assistant assim que a bateria cair abaixo de 20 por cento. Troque a ação por uma mensagem no celular.",
+  "autoBatteryHint": "Escreve um aviso nas notificações do Home Assistant assim que a bateria cair abaixo de 20 por cento e o remove quando ela estiver carregada. Troque as duas ações por mensagens no celular.",
   "autoBatteryAlias": "{n}: bateria fraca",
   "autoBatteryText": "A bateria está abaixo de 20 por cento. Hora do carregador.",
   "grpGeneral": "Geral",

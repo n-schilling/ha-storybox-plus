@@ -103,7 +103,7 @@ export default {
   "autoSleepHint": "À 19 h 30, si la boîte joue, elle s'endort d'elle-même une demi-heure plus tard.",
   "autoSleepAlias": "{n} : minuterie de sommeil chaque soir",
   "autoBatteryTitle": "Un message quand la batterie faiblit",
-  "autoBatteryHint": "Écrit un message dans les notifications de Home Assistant dès que la batterie passe sous 20 pour cent. Remplacez l'action par un message sur votre téléphone.",
+  "autoBatteryHint": "Écrit un message dans les notifications de Home Assistant dès que la batterie passe sous 20 pour cent, et l'efface une fois la batterie rechargée. Remplacez les deux actions par des messages sur votre téléphone.",
   "autoBatteryAlias": "{n} : batterie faible",
   "autoBatteryText": "La batterie est sous 20 pour cent. C'est l'heure du chargeur.",
   "grpGeneral": "Général",

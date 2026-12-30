@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), the versions
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- The automations the page offers, and those in the documentation, clear their notifications once the reason is over: the box is charging or charged, the conversion is done, there is space again. The ones about a figure or a suggestion replace the last one instead of piling up.
+
 ## [2.17.2] - 2026-12-26
 
 ### Fixed

@@ -103,7 +103,7 @@ export default {
   "autoSleepHint": "A las 19:30, si la caja está sonando, se duerme sola media hora después.",
   "autoSleepAlias": "{n}: temporizador de sueño cada noche",
   "autoBatteryTitle": "Un aviso cuando queda poca batería",
-  "autoBatteryHint": "Escribe un aviso en las notificaciones de Home Assistant en cuanto la batería baja del 20 por ciento. Sustituye la acción por un mensaje a tu teléfono.",
+  "autoBatteryHint": "Escribe un aviso en las notificaciones de Home Assistant en cuanto la batería baja del 20 por ciento y lo quita cuando se ha cargado. Sustituye ambas acciones por mensajes a tu teléfono.",
   "autoBatteryAlias": "{n}: batería baja",
   "autoBatteryText": "La batería está por debajo del 20 por ciento. Hora del cargador.",
   "grpGeneral": "General",
